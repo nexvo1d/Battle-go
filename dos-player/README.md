@@ -23,6 +23,8 @@ To use it on a phone, put the folder on any static host with **HTTPS**, for exam
 3. On the page, tap **«اختر ملف ZIP للعبة»** and choose it. You can also pick all the loose files at once.
 4. `PRINCE.EXE` is chosen automatically. For another game, the page lists the `.EXE`/`.COM`/`.BAT` files for you to choose.
 
+**Or keep the game next to the page:** put the ZIP at `game/game.zip`. The page then shows «تشغيل اللعبة الموجودة مع المشغّل» and starts it directly. The `game/` folder is in `.gitignore`, so the game files are never committed. Put it on a host only if you may share the files.
+
 The files stay in the browser's storage (IndexedDB) on that device only, so you add them once. «حذف ملفات اللعبة» removes them.
 
 ## Controls (Prince of Persia, DOS)
@@ -69,7 +71,11 @@ Tested in headless Chromium (Playwright) with a small DOS test program written f
 - pause on leaving the page, resume, mute, the rotate message in portrait
 - layout at 844×390, 667×375 and 1366×860, with no control over the picture
 
-**Not tested:** Prince of Persia itself (no files here), a real iPhone/Safari or Android/Chrome device, and audible sound. Please try your copy on your phone.
+Also tested with the owner's DOS copy of Prince of Persia (1990), placed in `game/game.zip` locally and not committed:
+- `PRINCE.EXE` starts in the emulator: intro and title at 320×200, and the first level opens after Shift
+- holding → on the touch D-pad makes the prince run, no page errors
+
+**Not tested:** a full play-through, a real iPhone/Safari or Android/Chrome device, and audible sound. Please try your copy on your phone.
 
 ## Licenses
 

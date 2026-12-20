@@ -492,6 +492,37 @@ async function refreshSetup() {
   if (game) $('game-name').textContent = game.name + ' — ' + game.exe;
 }
 
+/* A copy placed next to the page as game/game.zip (not part of the project files) */
+async function checkBundled() {
+  try {
+    const r = await fetch('game/game.zip', { method: 'HEAD', cache: 'no-store' });
+    ui.show('bundled', r.ok && (r.headers.get('content-type') || '').indexOf('html') < 0);
+  } catch { ui.show('bundled', false); }
+}
+async function playBundled() {
+  ui.msg('جارٍ تحميل ملفات اللعبة…');
+  try {
+    const r = await fetch('game/game.zip', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const buf = await r.arrayBuffer();
+    const names = zipNames(new Uint8Array(buf));
+    const progs = programs(names);
+    const pick = preferred(progs);
+    if (!pick) { ui.msg('لم أجد PRINCE.EXE داخل game/game.zip.', true); return; }
+    const g = { name: 'game.zip', kind: 'zip', zip: buf, exe: pick, bundled: true };
+    const prev = await DB.get('game').catch(() => null);
+    if (!prev || !prev.bundled || prev.zip.byteLength !== buf.byteLength) {
+      await DB.set('game', g).catch(() => {});
+      if (prev && !prev.bundled) await DB.del('changes').catch(() => {});
+    }
+    game = g;
+    ui.msg('');
+    start();
+  } catch (e) {
+    ui.msg('تعذّر تحميل game/game.zip.', true);
+  }
+}
+
 async function takeFiles(kind, files) {
   ui.msg('جارٍ قراءة الملفات…');
   try {
@@ -554,6 +585,7 @@ $('in-files').addEventListener('change', (e) => {
 
 const ACT = {
   play: () => start(),
+  bundled: () => playBundled(),
   forget: async () => {
     if (!$('confirm-forget')) {
       const b = document.querySelector('[data-act=forget]');
@@ -599,6 +631,7 @@ $('s-vib').addEventListener('change', (e) => { settings.vib = e.target.checked; 
 
 new ResizeObserver(layout).observe($('screen-wrap'));
 ui.applySettings();
+checkBundled();
 refreshSetup().catch(() => ui.msg('التخزين في هذا المتصفح غير متاح. يمكنك اختيار الملفات وتشغيلها، لكنها لن تبقى بعد إغلاق الصفحة.', true));
 
 // for automated checks

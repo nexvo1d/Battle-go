@@ -66,7 +66,7 @@ table.keys td:nth-child(2) { direction: ltr; text-align: right; white-space: now
 #pad-right .down { right: calc(14px + 112px * var(--size)); bottom: calc(18px); width: calc(70px * var(--size)); height: calc(70px * var(--size)); }
 #pad-right .act.on { background: rgba(224,164,67,.55); border-color: var(--accent); color: #fff; }
 
-#bar { position: absolute; top: calc(6px + var(--st)); right: calc(8px + var(--sr)); display: flex; gap: 6px; direction: ltr; z-index: 10; }
+#bar { position: absolute; top: calc(6px + var(--st)); right: calc(8px + var(--sr)); display: grid; grid-template-columns: repeat(2, 44px); gap: 6px; direction: ltr; z-index: 10; }
 #bar button { touch-action: manipulation; width: 44px; height: 44px; padding: 0; margin: 0; border-radius: 10px; background: rgba(30,34,40,.65); font-size: 18px; }
 
 .sheet { position: absolute; inset: 0; z-index: 20; background: rgba(5,6,8,.7); display: grid; place-items: center; padding: calc(8px + var(--st)) calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl)); }
