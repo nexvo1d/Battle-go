@@ -318,7 +318,7 @@ const game = new Phaser.Game({
   input: { keyboard: false, mouse: false, touch: false, gamepad: false },
   audio: { noAudio: true },
   banner: false,
-  fps: { target: 60, smoothStep: true },
+  fps: { target: 60, smoothStep: false },
   scene: [],
   callbacks: {
     preBoot: (g) => g.registry.set('host', session),

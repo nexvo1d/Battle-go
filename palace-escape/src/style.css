@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 #hint {
-  position: absolute; bottom: calc(10px + var(--sa-b)); left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100vw - 340px * var(--ctrl)));
+  position: absolute; bottom: calc(10px + var(--sa-b)); left: 50%; transform: translateX(-50%); max-width: min(560px, 90vw);
   padding: 8px 14px; border-radius: 12px; background: rgba(15, 10, 25, 0.82); border: 1px solid rgba(232, 194, 106, 0.55);
   font-size: 15px; line-height: 1.5; text-align: center; z-index: 21; pointer-events: none; animation: fadein 0.25s ease-out;
 }
@@ -49,6 +49,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [dir='rtl'] #toast { right: auto; left: calc(12px + var(--sa-l)); }
 @keyframes fadein { from { opacity: 0; transform: translate(-50%, 6px); } }
 @media (pointer: fine) { #hint { max-width: min(620px, 86vw); } }
+#hint.top { bottom: auto; top: calc(50px + var(--sa-t)); max-width: min(620px, 80vw); }
 @media (max-width: 700px) { #hint { font-size: 13px; padding: 6px 10px; } }
 #toast { animation-name: fadein2; }
 @keyframes fadein2 { from { opacity: 0; } }

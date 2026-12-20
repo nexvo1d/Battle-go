@@ -257,9 +257,15 @@ export class GameScene extends Phaser.Scene {
     this.built = w;
   }
 
-  update(_t: number, deltaMs: number) {
+  private lastNow = 0;
+
+  update() {
     const host = this.host;
-    host.frame(deltaMs / 1000);
+    // real elapsed time (Phaser's own delta is smoothed, which would slow the game down on weak devices)
+    const now = performance.now();
+    const dt = this.lastNow ? (now - this.lastNow) / 1000 : 0;
+    this.lastNow = now;
+    host.frame(dt);
     const w = host.world;
     if (!w) return;
     if (w !== this.built) this.build(w);

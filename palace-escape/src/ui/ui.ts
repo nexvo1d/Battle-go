@@ -79,7 +79,14 @@ export class UI {
     const el = $('#hint');
     el.textContent = tr(keyboard ? h.keys : h.touch, this.lang);
     el.classList.remove('hidden');
+    el.classList.remove('top');
     el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    // between the two groups of touch buttons if it fits, otherwise at the top
+    const pads = document.querySelectorAll<HTMLElement>('#touch:not(.hidden) .pad');
+    if (pads.length === 2) {
+      const gap = pads[1].getBoundingClientRect().left - pads[0].getBoundingClientRect().right;
+      if (el.getBoundingClientRect().width > gap - 16) el.classList.add('top');
+    }
     clearTimeout(this.hintTimer);
     this.hintTimer = window.setTimeout(() => this.hideHint(), 7000);
     return h.buttons;
