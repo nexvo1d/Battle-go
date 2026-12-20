@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0a14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Palace Escape" />
+  <meta name="description" content="Palace Escape — a cinematic platformer: leap, climb, dodge traps and duel the guards. Plays offline on phone and computer." />
+  <title>هروب القصر — Palace Escape</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+</head>
+<body>
+  <div id="app">
+    <div id="game"></div>
+
+    <!-- in-game heads-up display -->
+    <div id="hud" class="hidden">
+      <div class="hud-start">
+        <div id="hearts" aria-label="health"></div>
+        <div id="keys" class="hidden"></div>
+      </div>
+      <div id="lvl-name"></div>
+      <button id="btn-pause" class="hud-btn" data-act="pause" aria-label="pause">II</button>
+    </div>
+    <div id="hint" class="hidden" role="status"></div>
+    <div id="toast" class="hidden" role="status"></div>
+
+    <!-- touch controls (always laid out left-to-right, whatever the language) -->
+    <div id="touch" class="hidden" dir="ltr">
+      <div class="pad pad-left">
+        <div class="tb" data-btn="left" aria-label="left">◀</div>
+        <div class="tb" data-btn="down" aria-label="down">▼</div>
+        <div class="tb" data-btn="right" aria-label="right">▶</div>
+      </div>
+      <div class="pad pad-right">
+        <div class="tb" data-btn="block" aria-label="block"><span id="block-icon">🛡</span></div>
+        <div class="tb" data-btn="attack" aria-label="attack">⚔</div>
+        <div class="tb big" data-btn="jump" aria-label="jump">▲</div>
+      </div>
+    </div>
+
+    <!-- screens -->
+    <section id="s-boot" class="screen show"><div class="boot-title">هروب القصر<br><small>Palace Escape</small></div><div class="boot-sub" data-t="loading">…</div></section>
+
+    <section id="s-title" class="screen">
+      <div class="title-art"></div>
+      <h1 class="logo"><span data-t="title"></span></h1>
+      <p class="tagline" data-t="tagline"></p>
+      <p id="damaged" class="notice hidden" data-t="damagedSave"></p>
+      <div class="menu">
+        <button data-act="continue" id="btn-continue" class="hidden"><span data-t="continue"></span><small id="continue-info"></small></button>
+        <button data-act="new" data-t="newGame"></button>
+        <button data-act="settings" data-t="settings"></button>
+        <button data-act="howto" data-t="howTo"></button>
+      </div>
+      <button class="lang-toggle" data-act="lang">English / العربية</button>
+    </section>
+
+    <section id="s-settings" class="screen">
+      <div class="panel">
+        <h2 data-t="settings"></h2>
+        <div class="row"><span data-t="language"></span>
+          <div class="seg"><button data-act="setLang" data-arg="ar">العربية</button><button data-act="setLang" data-arg="en">English</button></div></div>
+        <div class="row"><span data-t="sound"></span><button class="toggle" data-act="toggle" data-arg="sfx"></button></div>
+        <div class="row"><span data-t="music"></span><button class="toggle" data-act="toggle" data-arg="music"></button></div>
+        <div class="row"><span data-t="shake"></span><button class="toggle" data-act="toggle" data-arg="shake"></button></div>
+        <div class="row"><span data-t="ctrlSize"></span><input type="range" id="in-size" min="0.7" max="1.5" step="0.05" /></div>
+        <div class="row"><span data-t="ctrlOpacity"></span><input type="range" id="in-opacity" min="0.15" max="0.9" step="0.05" /></div>
+        <div class="row center"><button class="danger" data-act="reset" data-t="resetProgress"></button></div>
+        <div class="row center"><button data-act="back" data-t="back"></button></div>
+      </div>
+    </section>
+
+    <section id="s-howto" class="screen">
+      <div class="panel wide">
+        <h2 data-t="howToTitle"></h2>
+        <p data-t="howToGoal"></p>
+        <table id="howto-table"></table>
+        <div class="row center"><button data-act="back" data-t="back"></button></div>
+      </div>
+    </section>
+
+    <section id="s-pause" class="screen dim">
+      <div class="panel">
+        <h2 data-t="paused"></h2>
+        <div class="menu">
+          <button data-act="resume" data-t="resume"></button>
+          <button data-act="restartCp" data-t="restartCp"></button>
+          <button data-act="settings" data-t="settings"></button>
+          <button data-act="howto" data-t="howTo"></button>
+          <button data-act="quit" data-t="quit"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="s-dead" class="screen dim">
+      <div class="panel">
+        <h2 data-t="youDied"></h2>
+        <p id="dead-cause"></p>
+        <div class="menu"><button data-act="retry" data-t="retry"></button></div>
+      </div>
+    </section>
+
+    <section id="s-card" class="screen card" data-act="skipCard">
+      <div class="card-in">
+        <div id="card-num"></div>
+        <h2 id="card-name"></h2>
+        <p id="card-sub"></p>
+      </div>
+    </section>
+
+    <section id="s-end" class="screen">
+      <div class="panel">
+        <h2 data-t="winTitle"></h2>
+        <p data-t="winText"></p>
+        <div class="stats"><div><span data-t="time"></span><b id="end-time"></b></div><div><span data-t="attempts"></span><b id="end-attempts"></b></div></div>
+        <div class="menu"><button data-act="playAgain" data-t="playAgain"></button></div>
+      </div>
+    </section>
+
+    <section id="s-confirm" class="screen dim">
+      <div class="panel">
+        <p id="confirm-text"></p>
+        <div class="menu row2"><button class="danger" data-act="confirmYes" data-t="yes"></button><button data-act="confirmNo" data-t="no"></button></div>
+      </div>
+    </section>
+
+    <div id="rotate"><div class="phone"></div><h2 data-t="rotate"></h2><p data-t="rotateSub"></p></div>
+  </div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

@@ -368,7 +368,7 @@ export class World {
     }
     for (const h of this.lvl.hints) {
       if (this.hintsShown.has(h.id)) continue;
-      if (Math.abs(p.x - (h.cx * TILE + 8)) < 14 && Math.abs(p.y - (h.cy + 1) * TILE) < 40) {
+      if (Math.abs(p.x - (h.cx * TILE + 8)) < 22 && Math.abs(p.y - (h.cy + 1) * TILE) < 40) {
         this.hintsShown.add(h.id);
         this.emit({ type: 'hint', id: h.hint });
       }
