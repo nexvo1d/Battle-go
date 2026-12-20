@@ -1,0 +1,5 @@
+These files are the unmodified "emulators" package, version 8.5.3, by Alexander Guryanov
+(the DOSBox build used by js-dos). License: GNU GPL version 2 (see LICENSE-GPL-2.0.txt).
+Source code: https://github.com/caiiiycuk/emulators  (npm: emulators@8.5.3)
+DOSBox source: https://www.dosbox.com
+Only change: the source-map comment at the end of emulators.js was removed.

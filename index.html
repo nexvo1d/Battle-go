@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>مشغّل DOS للهاتف</title>
+<meta name="claude:search" content="A phone-friendly player for old DOS games. You load your own copy of a DOS game from your device and it runs inside a DOS emulator in the browser, with an on-screen d-pad and action buttons. Dark screen with the game in the middle and large translucent touch controls at the sides.">
+<meta name="theme-color" content="#0d0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Setup screen: choose the game files -->
+<section id="setup" class="screen">
+  <div class="panel">
+    <h1>مشغّل DOS للهاتف</h1>
+    <p class="lead">يشغّل نسختك من لعبة DOS كما هي داخل محاكي DOS في المتصفح. لا توجد ملفات ألعاب داخل هذا المشغّل: أضف ملفات نسختك من جهازك.</p>
+
+    <div id="have-game" hidden>
+      <p class="game-line">اللعبة المحفوظة: <b id="game-name"></b></p>
+      <button class="primary" data-act="play">▶ تشغيل</button>
+      <button data-act="forget">حذف ملفات اللعبة من هذا الجهاز</button>
+    </div>
+
+    <div id="bundled" hidden>
+      <button class="primary" data-act="bundled">▶ تشغيل اللعبة الموجودة مع المشغّل</button>
+    </div>
+
+    <div id="pick">
+      <label class="primary file">📦 اختر ملف ZIP للعبة
+        <input id="in-zip" type="file" accept=".zip,application/zip,application/x-zip-compressed">
+      </label>
+      <label class="file">📄 أو اختر الملفات نفسها (كلها معًا)
+        <input id="in-files" type="file" multiple>
+      </label>
+      <details>
+        <summary>ما الملفات المطلوبة؟</summary>
+        <p>كل ملفات مجلد اللعبة الأصلي. لـ Prince of Persia لنظام DOS يكون فيه عادةً <code>PRINCE.EXE</code> وملفات <code>.DAT</code> (مثل <code>VDUNGEON.DAT</code> و<code>LEVELS.DAT</code>). الأسهل: اضغط المجلد في ملف ZIP على الكمبيوتر، وانقله إلى الهاتف، ثم اختره هنا.</p>
+      </details>
+    </div>
+
+    <div id="exe-pick" hidden>
+      <p>اختر الملف الذي يشغّل اللعبة:</p>
+      <div id="exe-list" class="exe-list"></div>
+    </div>
+
+    <p id="setup-msg" class="msg" role="status"></p>
+    <p class="small"><a href="#" data-act="help">طريقة اللعب والمفاتيح</a> · <a href="#" data-act="settings">الإعدادات</a></p>
+  </div>
+</section>
+
+<!-- Player -->
+<section id="player" class="screen" hidden>
+  <div id="stage">
+    <div id="pad-left" class="side">
+      <div id="dpad" class="dpad" aria-label="اتجاهات">
+        <span class="arr u">▲</span><span class="arr d">▼</span><span class="arr l">◀</span><span class="arr r">▶</span>
+        <span class="arr ul">◤</span><span class="arr ur">◥</span><span class="arr dl">◣</span><span class="arr dr">◢</span>
+        <span id="dpad-dot"></span>
+      </div>
+    </div>
+    <div id="screen-wrap">
+      <canvas id="screen" width="320" height="200"></canvas>
+      <div id="status" class="status"></div>
+    </div>
+    <div id="pad-right" class="side">
+      <button class="act shift" data-key="shift"><b>Shift</b><small>إمساك · حذر · ضربة</small></button>
+      <button class="act up" data-key="up"><b>▲</b><small>قفز · تسلّق · صد</small></button>
+      <button class="act down" data-key="down"><b>▼</b><small>انحناء · نزول</small></button>
+    </div>
+  </div>
+
+  <div id="bar">
+    <button data-act="pause" id="b-pause" aria-label="إيقاف">⏸</button>
+    <button data-act="mute" id="b-mute" aria-label="الصوت">🔊</button>
+    <button data-act="keys" aria-label="مفاتيح أخرى">⌨</button>
+    <button data-act="menu" aria-label="القائمة">☰</button>
+  </div>
+
+  <div id="keys-panel" class="sheet" hidden>
+    <div class="sheet-body">
+      <h2>مفاتيح أخرى</h2>
+      <div class="key-grid">
+        <button data-tap="esc"><b>Esc</b><small>إيقاف اللعبة</small></button>
+        <button data-tap="space"><b>Space</b><small>الوقت المتبقي</small></button>
+        <button data-tap="enter"><b>Enter</b></button>
+        <button data-tap="ctrl+g"><b>Ctrl+G</b><small>حفظ داخل اللعبة (من المرحلة 3)</small></button>
+        <button data-tap="ctrl+l"><b>Ctrl+L</b><small>تحميل الحفظ (في المقدمة)</small></button>
+        <button data-tap="ctrl+a"><b>Ctrl+A</b><small>إعادة المرحلة</small></button>
+        <button data-tap="ctrl+r"><b>Ctrl+R</b><small>العودة إلى المقدمة</small></button>
+        <button data-tap="ctrl+s"><b>Ctrl+S</b><small>صوت اللعبة تشغيل/إيقاف</small></button>
+        <button data-tap="y"><b>Y</b></button>
+        <button data-tap="n"><b>N</b></button>
+        <button data-tap="1"><b>1</b></button>
+        <button data-tap="2"><b>2</b></button>
+      </div>
+      <button class="primary" data-act="close-sheet">إغلاق</button>
+    </div>
+  </div>
+</section>
+
+<!-- Pause / menu -->
+<section id="menu" class="overlay" hidden>
+  <div class="panel">
+    <h2 id="menu-title">متوقفة</h2>
+    <button class="primary" data-act="resume">▶ متابعة</button>
+    <button data-act="settings">الإعدادات</button>
+    <button data-act="help">طريقة اللعب والمفاتيح</button>
+    <button data-act="restart">إعادة تشغيل المحاكي</button>
+    <button data-act="exit">الخروج إلى شاشة الملفات</button>
+    <p id="save-line" class="small"></p>
+  </div>
+</section>
+
+<!-- Settings -->
+<section id="settings" class="overlay" hidden>
+  <div class="panel">
+    <h2>الإعدادات</h2>
+    <label class="row">حجم الأزرار <input id="s-size" type="range" min="0.7" max="1.5" step="0.05"></label>
+    <label class="row">شفافية الأزرار <input id="s-op" type="range" min="0.15" max="0.9" step="0.05"></label>
+    <label class="row">شكل الصورة
+      <select id="s-aspect">
+        <option value="4:3">4:3 كما على شاشة الكمبيوتر القديمة</option>
+        <option value="px">بكسلات مربعة (320×200)</option>
+      </select>
+    </label>
+    <label class="row">سرعة المعالج المحاكى
+      <select id="s-cycles">
+        <option value="3000">3000 دورة (الافتراضي، مثل DOSBox)</option>
+        <option value="6000">6000 دورة</option>
+        <option value="12000">12000 دورة</option>
+      </select>
+    </label>
+    <p class="small">تغيير سرعة المعالج يُطبَّق عند إعادة تشغيل المحاكي.</p>
+    <label class="row check"><input id="s-vib" type="checkbox"> اهتزاز خفيف عند لمس الأزرار (Android)</label>
+    <button class="primary" data-act="close-settings">تم</button>
+  </div>
+</section>
+
+<!-- Help -->
+<section id="help" class="overlay" hidden>
+  <div class="panel wide">
+    <h2>طريقة اللعب</h2>
+    <p>هذه مفاتيح Prince of Persia لنظام DOS، وكل زر على الشاشة يضغط المفتاح الحقيقي نفسه:</p>
+    <table class="keys">
+      <tr><th>الزر</th><th>المفتاح</th><th>في اللعبة</th></tr>
+      <tr><td>◀ ▶</td><td>← →</td><td>استدارة وجري. في القتال: تقدّم وتراجع</td></tr>
+      <tr><td>▲</td><td>↑</td><td>قفز للأعلى وتسلّق. في القتال: صد</td></tr>
+      <tr><td>◤ ◥</td><td>↑ مع ← أو →</td><td>قفزة إلى الأمام. ▲ أثناء الجري = قفزة جري</td></tr>
+      <tr><td>▼</td><td>↓</td><td>انحناء ونزول عن الحافة. في القتال: إعادة السيف إلى غمده</td></tr>
+      <tr><td>◣ ◢</td><td>↓ مع ← أو →</td><td>خطوة قصيرة منحنية</td></tr>
+      <tr><td>Shift</td><td>Shift</td><td>التقاط الأشياء، والإمساك بالحافة أثناء السقوط (اضغط مطولًا)، ومع اتجاه: خطوة حذرة. في القتال: ضربة، وتُخرج السيف</td></tr>
+    </table>
+    <p>من زر ⌨: Esc يوقف اللعبة، وSpace يعرض الوقت، وCtrl+A يعيد المرحلة، وCtrl+G يحفظ داخل اللعبة (من المرحلة 3)، وCtrl+L يحمّل الحفظ من شاشة المقدمة.</p>
+    <p>على الكمبيوتر تعمل لوحة المفاتيح مباشرة. P يوقف المحاكي، وM يكتم الصوت.</p>
+    <p class="small">يمكنك الضغط على الاتجاه وShift أو ▲ معًا، وتحريك إصبعك على لوحة الاتجاهات دون رفعه.</p>
+    <button class="primary" data-act="close-help">تم</button>
+  </div>
+</section>
+
+<div id="rotate" hidden><div><div class="phone">📱</div><p>أدر الهاتف للوضع الأفقي</p></div></div>
+
+<script src="emu/emulators.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
