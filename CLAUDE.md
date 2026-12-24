@@ -26,6 +26,14 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - `merge()` keeps only keys it knows. A new top-level save key must be added to `XKEYS`, and the module that adds it wraps `merge()` to fill in defaults.
 - Save codes (System tab) are the compressed save. Old and new code formats both import.
 - Parental Controls are stored apart from the save, under `battlego_parent_v1`, so resetting progress does not remove the parent PIN.
+- The chosen language is stored apart from the save, under `battlego_lang_v1`, so it is not in save codes and survives a progress reset.
+
+## Languages
+
+- The language module (just before BOOT) translates the page text after it is drawn. `I18K` is the list of English source strings, one per line. Each language in `I18T` is a block with exactly one line per `I18K` line, in the same order, keeping `{0}`/`{1}` placeholders. `I18P` holds patterns for text with numbers or names in it (`WAVE 3 / 10`, `Lv 12`).
+- English is the source text and the fallback: anything not in `I18K` stays in English. Adding a string to `I18K` means adding a line to every language block at the same position.
+- Lore, item, sector and enemy names, item descriptions and text drawn on the game canvas are not translated.
+- Arabic, Hebrew and Persian switch the page to right-to-left. The mission HUD and touch controls are kept left-to-right so the joystick and buttons stay where players expect them.
 
 ## Premium Shop and payments
 
@@ -36,4 +44,5 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 ## Checking changes
 
 - Changes so far were checked with Playwright driving Chrome at 1366x860 and 390x820, watching for page errors.
+- The first time the game opens (no `battlego_lang_v1` stored), a language screen covers the title. Close it (`[data-act=langClose]`) or pick a language before clicking anything else, or set `battlego_lang_v1` to `en` before loading.
 - After pressing "Enter battle" on a new game there is a loading screen (`s-load`); tapping it after about half a second skips it.
