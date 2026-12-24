@@ -3479,6 +3479,6680 @@ function loadTick(ts){if(!LD||cur!=='s-load')return;const now=performance.now(),
  requestAnimationFrame(loadTick)}
 function loadFinish(){if(!LD)return;const d=LD.done;LD=null;d()}
 ACT.loadSkip=function(){if(LD&&performance.now()-LD.t0>600)loadFinish()};
+
+/* ================= LANGUAGES (all translations are bundled here: no network, no paid service) =================
+ English is the source text everywhere. The game keeps writing English; this module watches the page and swaps
+ any text node or label (aria-label, placeholder, title) whose English matches I18K for the chosen language.
+ Each I18T entry has one line per I18K line, in the same order; an empty line falls back to English.
+ {0} {1} are numbers or names carried over from the English text.
+ The choice is stored under battlego_lang_v1, apart from the save, so old saves load untouched and a reset keeps it. */
+const LKEY='battlego_lang_v1';
+const LANGS=[['en','English','English'],['ar','العربية','Arabic',1],['he','עברית','Hebrew',1],['fa','فارسی','Persian',1],['es','Español','Spanish'],['fr','Français','French'],['de','Deutsch','German'],['pt','Português','Portuguese'],['it','Italiano','Italian'],['nl','Nederlands','Dutch'],['pl','Polski','Polish'],['ru','Русский','Russian'],['uk','Українська','Ukrainian'],['tr','Türkçe','Turkish'],['el','Ελληνικά','Greek'],['cs','Čeština','Czech'],['ro','Română','Romanian'],['sv','Svenska','Swedish'],['zh','简体中文','Chinese (Simplified)'],['zh-TW','繁體中文','Chinese (Traditional)'],['ja','日本語','Japanese'],['ko','한국어','Korean'],['hi','हिन्दी','Hindi'],['id','Bahasa Indonesia','Indonesian'],['ms','Bahasa Melayu','Malay'],['vi','Tiếng Việt','Vietnamese'],['th','ไทย','Thai']];
+const langDef=c=>LANGS.find(l=>l[0]===c);
+const I18K=`Cyborg arena combat
+Choose your element. Rebuild your body. Become the Omega.
+Play
+Continue
+New game
+Sound
+on
+off
+Progress saves automatically in this browser.
+Language
+Choose your language
+You can change it any time in the System tab.
+Change language
+Close
+Choose your starting power
+Reforge your power
+Your element sets your main attack and your special ability. You can reforge it later.
+Switching element costs 1,000 coins. Your level, parts and gear stay.
+Damage
+Speed
+Control
+Pilot callsign
+Back
+Enter battle
+Reforge
+Passive: {0}
+Unlocks at level {0}
+Fire
+Ice
+Lightning
+Shadow
+Earth
+Cosmic
+Air
+Water
+Nature
+Gravity
+Plasma
+Heavenly
+Void
+Time
+Tap to skip
+TIP
+Ready
+Loading
+{0} core
+Booting {0} core
+Calibrating cybernetic body
+Loading sectors
+Charging {0}
+Opening the Cyber Lab
+Install your free Metal Arm in the Cyber Lab first.
+Bosses arrive on waves 5 and 10. Save your special for them.
+Dash makes you untouchable for a moment.
+Blue orbs give XP. Gold orbs give coins.
+Your robotic hands attack on their own. Upgrade them early.
+Start with the Tutorial: enemies there never shoot.
+Every 5 levels brings a new milestone reward.
+{0} pilot
+LV {0}
+MAX LEVEL
+Deploy
+Cyber Lab
+Robotic Hands
+Arsenal
+Evolution
+Levels
+Companions
+Workshop
+World Bosses
+Events
+Inventory
+Shop
+Premium Shop
+Rewards
+Quests
+Skins
+System
+Power
+Max HP
+Crit
+Armor
+Special
+Dash
+Online
+Locked
+Wave
+Flex
+Salute
+Dance
+Spin
+Jump
+Laugh
+Your cyborg
+Difficulty
+Change difficulty
+Tutorial
+Easy
+Normal
+Medium
+Hard
+Insane
+Impossible
+TUTORIAL MODE
+Select a sector
+10 waves
+bosses on waves 5 and 10
+Endless waves
+boss every 5th wave
+3 boss fights back to back
+Boss
+Relic
+Required level {0}
+first clear pays double
+Cleared
+Lv {0}
+Mission boosters
+XP Booster
+Coin Magnet
+owned
+Boosters switched on are used up when the mission starts. Buy more in the Shop.
+Settings
+Sound effects
+Music
+Screen shake
+On
+Off
+Pilot
+Callsign
+Save
+Element: {0}
+Reforge power
+Secret terminal
+Enter an access code. Hints live in Quests, under secret upgrades.
+Transmit
+ACCESS CODE
+Parental Controls
+Real-money purchases are locked until a parent or guardian sets a PIN.
+Set up (parents only)
+Save data
+Save now
+Export short code
+Import save code
+Reset progress
+Service record
+Missions
+Enemies defeated
+Bosses defeated
+Best wave
+Coins earned
+Crates opened
+Power uses
+Sectors cleared
+Controls
+PC
+Mobile
+WAVE {0} / {1}
+WAVE {0}
+{0} KO
+POWER
+DASH
+DUAL
+FIX
+EVOLVE
+PHASE {0}
+WAVE CLEAR
+WARNING
+BOSS
+BOSS DEFEATED
+WORLD BOSS INCOMING
+WORLD BOSS DEFEATED
+CHAMPION INCOMING
+SECTOR CLEARED
+MISSION ABORTED
+SYSTEM FAILURE
+LEVEL {0}
+DOUBLE XP
+{0} COMBO
+Pause
+Emotes
+Paused
+Resume
+Abandon mission
+Sector cleared
+Mission aborted
+System failure
+First clear
+double bonus paid.
+Outstanding work, pilot.
+Your XP, coins and drops are kept.
+Sector
+Wave reached
+XP gained
+Coins gained
+Level
+Drops
+Deploy again
+Return to base
+OK
+Cancel
+Later
+Not enough coins!
+You have
+You need
+Missing
+Back to shop
+Get More Coins
+Equip
+Equip now
+Equipped
+Unequip
+Buy
+Upgrade
+Open
+Install
+Free
+Owned
+Use
+Active
+Unlocks at Lv {0}
+Level {0}
+Requires Lv {0}
+{0} coins
+Max
+Maxed
+Complete
+Claim reward
+Awesome
+Nice
+Let's go
+Welcome, {0}
+Scrap
+Need {0} more coins
+Requires level {0}
+Progress saved
+Progress reset
+Copied
+That code is not valid
+Wrong PIN
+Install Metal Legs to dash
+No repair kits
+buy them in the Shop
+Sector locked
+Save loaded
+Unlocked`.split('\n');
+const I18T={
+hi:`साइबोर्ग एरीना युद्ध
+अपना तत्व चुनो। अपना शरीर दोबारा बनाओ। ओमेगा बनो।
+खेलें
+जारी रखें
+नया गेम
+आवाज़
+चालू
+बंद
+प्रगति इस ब्राउज़र में अपने-आप सेव होती है।
+भाषा
+अपनी भाषा चुनें
+आप इसे कभी भी सिस्टम टैब में बदल सकते हैं।
+भाषा बदलें
+बंद करें
+अपनी शुरुआती शक्ति चुनें
+अपनी शक्ति फिर से गढ़ें
+आपका तत्व आपका मुख्य हमला और विशेष क्षमता तय करता है। आप इसे बाद में फिर से गढ़ सकते हैं।
+तत्व बदलने में 1,000 सिक्के लगते हैं। आपका लेवल, पुर्ज़े और उपकरण बने रहते हैं।
+नुकसान
+गति
+नियंत्रण
+पायलट कॉलसाइन
+वापस
+युद्ध में उतरें
+फिर से गढ़ें
+निष्क्रिय: {0}
+लेवल {0} पर खुलेगा
+अग्नि
+बर्फ़
+बिजली
+छाया
+पृथ्वी
+ब्रह्मांड
+वायु
+जल
+प्रकृति
+गुरुत्व
+प्लाज़्मा
+दिव्य
+शून्य
+समय
+छोड़ने के लिए टैप करें
+सुझाव
+तैयार
+लोड हो रहा है
+{0} कोर
+{0} कोर चालू हो रहा है
+साइबरनेटिक शरीर कैलिब्रेट हो रहा है
+सेक्टर लोड हो रहे हैं
+{0} चार्ज हो रहा है
+साइबर लैब खुल रही है
+पहले साइबर लैब में अपनी मुफ़्त मेटल आर्म लगाएँ।
+बॉस वेव 5 और 10 में आते हैं। अपनी विशेष क्षमता उनके लिए बचाकर रखें।
+डैश आपको एक पल के लिए अछूता बना देता है।
+नीले गोले XP देते हैं। सुनहरे गोले सिक्के देते हैं।
+आपके रोबोटिक हाथ खुद हमला करते हैं। उन्हें जल्दी अपग्रेड करें।
+ट्यूटोरियल से शुरुआत करें: वहाँ दुश्मन कभी गोली नहीं चलाते।
+हर 5 लेवल पर एक नया इनाम मिलता है।
+{0} पायलट
+LV {0}
+अधिकतम लेवल
+रवाना हों
+साइबर लैब
+रोबोटिक हाथ
+शस्त्रागार
+विकास
+लेवल
+साथी
+वर्कशॉप
+विश्व बॉस
+इवेंट
+सामान
+दुकान
+प्रीमियम दुकान
+इनाम
+क्वेस्ट
+स्किन
+सिस्टम
+शक्ति
+अधिकतम HP
+क्रिटिकल
+कवच
+विशेष
+डैश
+उपलब्ध
+बंद
+हाथ हिलाना
+मसल्स दिखाना
+सलामी
+नाच
+घूमना
+कूदना
+हँसना
+आपका साइबोर्ग
+कठिनाई
+कठिनाई बदलें
+ट्यूटोरियल
+आसान
+सामान्य
+मध्यम
+कठिन
+पागलपन
+असंभव
+ट्यूटोरियल मोड
+एक सेक्टर चुनें
+10 वेव
+वेव 5 और 10 में बॉस
+अनंत वेव
+हर 5वीं वेव में बॉस
+लगातार 3 बॉस लड़ाइयाँ
+बॉस
+अवशेष
+ज़रूरी लेवल {0}
+पहली जीत पर दोगुना
+पूरा
+Lv {0}
+मिशन बूस्टर
+XP बूस्टर
+सिक्का चुंबक
+आपके पास
+चालू बूस्टर मिशन शुरू होते ही खर्च हो जाते हैं। दुकान से और खरीदें।
+सेटिंग्स
+साउंड इफ़ेक्ट
+संगीत
+स्क्रीन हिलना
+चालू
+बंद
+पायलट
+कॉलसाइन
+सेव करें
+तत्व: {0}
+शक्ति फिर से गढ़ें
+गुप्त टर्मिनल
+एक्सेस कोड डालें। संकेत क्वेस्ट में, गुप्त अपग्रेड के नीचे हैं।
+भेजें
+एक्सेस कोड
+पैरेंटल कंट्रोल
+जब तक माता-पिता या अभिभावक PIN सेट न करें, असली पैसे से ख़रीदारी बंद रहती है।
+सेट करें (केवल माता-पिता)
+सेव डेटा
+अभी सेव करें
+छोटा कोड एक्सपोर्ट करें
+सेव कोड इम्पोर्ट करें
+प्रगति रीसेट करें
+सेवा रिकॉर्ड
+मिशन
+हराए गए दुश्मन
+हराए गए बॉस
+सबसे अच्छी वेव
+कमाए गए सिक्के
+खोले गए क्रेट
+शक्ति का उपयोग
+पूरे किए गए सेक्टर
+कंट्रोल
+PC
+मोबाइल
+वेव {0} / {1}
+वेव {0}
+{0} KO
+शक्ति
+डैश
+डुअल
+मरम्मत
+विकास
+चरण {0}
+वेव पूरी
+चेतावनी
+बॉस
+बॉस हारा
+विश्व बॉस आ रहा है
+विश्व बॉस हारा
+चैंपियन आ रहा है
+सेक्टर आज़ाद
+मिशन रद्द
+सिस्टम फ़ेल
+लेवल {0}
+दोगुना XP
+{0} कॉम्बो
+रोकें
+इमोट
+रुका हुआ
+फिर शुरू करें
+मिशन छोड़ें
+सेक्टर आज़ाद
+मिशन रद्द
+सिस्टम फ़ेल
+पहली जीत
+दोगुना बोनस मिला।
+शानदार काम, पायलट।
+आपका XP, सिक्के और लूट आपके पास रहते हैं।
+सेक्टर
+पहुँची वेव
+मिला XP
+मिले सिक्के
+लेवल
+लूट
+फिर से रवाना हों
+बेस पर लौटें
+ठीक है
+रद्द करें
+बाद में
+पर्याप्त सिक्के नहीं!
+आपके पास
+चाहिए
+कम
+दुकान पर लौटें
+और सिक्के पाएँ
+लगाएँ
+अभी लगाएँ
+लगा हुआ
+हटाएँ
+ख़रीदें
+अपग्रेड
+खोलें
+इंस्टॉल
+मुफ़्त
+आपके पास है
+उपयोग करें
+सक्रिय
+Lv {0} पर खुलेगा
+लेवल {0}
+Lv {0} चाहिए
+{0} सिक्के
+अधिकतम
+पूरा अपग्रेड
+पूरा
+इनाम लें
+ज़बरदस्त
+बढ़िया
+चलो चलें
+स्वागत है, {0}
+कबाड़ करें
+{0} और सिक्के चाहिए
+लेवल {0} चाहिए
+प्रगति सेव हुई
+प्रगति रीसेट हुई
+कॉपी हुआ
+यह कोड मान्य नहीं है
+गलत PIN
+डैश के लिए मेटल लेग्स लगाएँ
+कोई रिपेयर किट नहीं
+उन्हें दुकान से ख़रीदें
+सेक्टर बंद है
+सेव लोड हुआ
+खुल गया`,
+id:`Pertarungan cyborg di arena
+Pilih elemenmu. Bangun ulang tubuhmu. Jadilah Omega.
+Main
+Lanjutkan
+Game baru
+Suara
+nyala
+mati
+Progres tersimpan otomatis di browser ini.
+Bahasa
+Pilih bahasamu
+Kamu bisa mengubahnya kapan saja di tab Sistem.
+Ubah bahasa
+Tutup
+Pilih kekuatan awalmu
+Tempa ulang kekuatanmu
+Elemenmu menentukan serangan utama dan kemampuan spesialmu. Kamu bisa menempanya ulang nanti.
+Mengganti elemen butuh 1,000 koin. Level, komponen, dan perlengkapanmu tetap ada.
+Kerusakan
+Kecepatan
+Kontrol
+Nama sandi pilot
+Kembali
+Masuk pertempuran
+Tempa ulang
+Pasif: {0}
+Terbuka di level {0}
+Api
+Es
+Petir
+Bayangan
+Bumi
+Kosmik
+Udara
+Air
+Alam
+Gravitasi
+Plasma
+Surgawi
+Hampa
+Waktu
+Ketuk untuk lewati
+TIPS
+Siap
+Memuat
+Inti {0}
+Menyalakan inti {0}
+Mengkalibrasi tubuh sibernetik
+Memuat sektor
+Mengisi {0}
+Membuka Lab Siber
+Pasang dulu Lengan Logam gratismu di Lab Siber.
+Bos datang di gelombang 5 dan 10. Simpan kemampuan spesialmu untuk mereka.
+Dash membuatmu kebal sesaat.
+Bola biru memberi XP. Bola emas memberi koin.
+Tangan robotikmu menyerang sendiri. Tingkatkan sejak awal.
+Mulailah dengan Tutorial: musuh di sana tidak pernah menembak.
+Setiap 5 level ada hadiah baru.
+Pilot {0}
+LV {0}
+LEVEL MAKS
+Berangkat
+Lab Siber
+Tangan Robotik
+Gudang Senjata
+Evolusi
+Level
+Rekan
+Bengkel
+Bos Dunia
+Event
+Inventaris
+Toko
+Toko Premium
+Hadiah
+Misi
+Skin
+Sistem
+Kekuatan
+HP maks
+Kritis
+Zirah
+Spesial
+Dash
+Siap
+Terkunci
+Lambai
+Pamer otot
+Hormat
+Menari
+Berputar
+Lompat
+Tertawa
+Cyborg-mu
+Kesulitan
+Ubah kesulitan
+Tutorial
+Mudah
+Normal
+Sedang
+Sulit
+Gila
+Mustahil
+MODE TUTORIAL
+Pilih sektor
+10 gelombang
+bos di gelombang 5 dan 10
+Gelombang tanpa akhir
+bos setiap 5 gelombang
+3 pertarungan bos berturut-turut
+Bos
+Relik
+Level dibutuhkan {0}
+kemenangan pertama dibayar dua kali
+Selesai
+Lv {0}
+Penguat misi
+Penguat XP
+Magnet Koin
+dimiliki
+Penguat yang dinyalakan terpakai saat misi dimulai. Beli lagi di Toko.
+Pengaturan
+Efek suara
+Musik
+Guncangan layar
+Nyala
+Mati
+Pilot
+Nama sandi
+Simpan
+Elemen: {0}
+Tempa ulang kekuatan
+Terminal rahasia
+Masukkan kode akses. Petunjuknya ada di Misi, bagian peningkatan rahasia.
+Kirim
+KODE AKSES
+Kontrol Orang Tua
+Pembelian dengan uang sungguhan terkunci sampai orang tua atau wali memasang PIN.
+Atur (khusus orang tua)
+Data simpanan
+Simpan sekarang
+Ekspor kode pendek
+Impor kode simpanan
+Reset progres
+Catatan dinas
+Operasi
+Musuh dikalahkan
+Bos dikalahkan
+Gelombang terbaik
+Koin didapat
+Peti dibuka
+Penggunaan kekuatan
+Sektor selesai
+Kontrol
+PC
+Ponsel
+GELOMBANG {0} / {1}
+GELOMBANG {0}
+{0} KO
+KEKUATAN
+DASH
+GANDA
+PERBAIKI
+EVOLUSI
+FASE {0}
+GELOMBANG SELESAI
+PERINGATAN
+BOS
+BOS DIKALAHKAN
+BOS DUNIA DATANG
+BOS DUNIA DIKALAHKAN
+JAGOAN DATANG
+SEKTOR DIBEBASKAN
+MISI DIBATALKAN
+SISTEM GAGAL
+LEVEL {0}
+XP GANDA
+{0} KOMBO
+Jeda
+Emote
+Dijeda
+Lanjutkan
+Tinggalkan misi
+Sektor dibebaskan
+Misi dibatalkan
+Sistem gagal
+Kemenangan pertama
+bonus ganda dibayar.
+Kerja bagus, pilot.
+XP, koin, dan jarahanmu tetap tersimpan.
+Sektor
+Gelombang dicapai
+XP didapat
+Koin didapat
+Level
+Jarahan
+Berangkat lagi
+Kembali ke markas
+OK
+Batal
+Nanti
+Koin tidak cukup!
+Kamu punya
+Kamu butuh
+Kurang
+Kembali ke toko
+Dapatkan lebih banyak koin
+Pasang
+Pasang sekarang
+Terpasang
+Lepas
+Beli
+Tingkatkan
+Buka
+Instal
+Gratis
+Dimiliki
+Gunakan
+Aktif
+Terbuka di Lv {0}
+Level {0}
+Butuh Lv {0}
+{0} koin
+Maks
+Maksimal
+Selesai
+Klaim hadiah
+Keren
+Mantap
+Ayo
+Selamat datang, {0}
+Bongkar
+Butuh {0} koin lagi
+Butuh level {0}
+Progres tersimpan
+Progres direset
+Disalin
+Kode itu tidak valid
+PIN salah
+Pasang Kaki Logam untuk dash
+Tidak ada kit perbaikan
+beli di Toko
+Sektor terkunci
+Simpanan dimuat
+Terbuka`,
+ms:`Pertarungan cyborg di arena
+Pilih unsur anda. Bina semula tubuh anda. Jadilah Omega.
+Main
+Teruskan
+Permainan baharu
+Bunyi
+hidup
+mati
+Kemajuan disimpan secara automatik dalam pelayar ini.
+Bahasa
+Pilih bahasa anda
+Anda boleh menukarnya bila-bila masa di tab Sistem.
+Tukar bahasa
+Tutup
+Pilih kuasa permulaan anda
+Tempa semula kuasa anda
+Unsur anda menentukan serangan utama dan kebolehan istimewa anda. Anda boleh menempanya semula kemudian.
+Menukar unsur berharga 1,000 syiling. Tahap, komponen dan kelengkapan anda kekal.
+Kerosakan
+Kelajuan
+Kawalan
+Nama panggilan juruterbang
+Kembali
+Masuk pertempuran
+Tempa semula
+Pasif: {0}
+Dibuka pada tahap {0}
+Api
+Ais
+Kilat
+Bayang
+Bumi
+Kosmik
+Udara
+Air
+Alam
+Graviti
+Plasma
+Syurgawi
+Hampa
+Masa
+Ketik untuk langkau
+PETUA
+Sedia
+Memuatkan
+Teras {0}
+Menghidupkan teras {0}
+Menentukur tubuh sibernetik
+Memuatkan sektor
+Mengecas {0}
+Membuka Makmal Siber
+Pasang dahulu Lengan Logam percuma anda di Makmal Siber.
+Bos tiba pada gelombang 5 dan 10. Simpan kebolehan istimewa anda untuk mereka.
+Pecutan menjadikan anda kebal seketika.
+Bola biru memberi XP. Bola emas memberi syiling.
+Tangan robotik anda menyerang sendiri. Naik tarafkannya awal-awal.
+Mulakan dengan Tutorial: musuh di sana tidak pernah menembak.
+Setiap 5 tahap membawa ganjaran baharu.
+Juruterbang {0}
+TP {0}
+TAHAP MAKS
+Berangkat
+Makmal Siber
+Tangan Robotik
+Gudang Senjata
+Evolusi
+Tahap
+Rakan
+Bengkel
+Bos Dunia
+Acara
+Inventori
+Kedai
+Kedai Premium
+Ganjaran
+Misi
+Kulit
+Sistem
+Kuasa
+HP maks
+Kritikal
+Perisai
+Istimewa
+Pecutan
+Sedia
+Dikunci
+Lambai
+Tunjuk otot
+Tabik
+Menari
+Berpusing
+Lompat
+Ketawa
+Cyborg anda
+Kesukaran
+Tukar kesukaran
+Tutorial
+Mudah
+Biasa
+Sederhana
+Sukar
+Gila
+Mustahil
+MOD TUTORIAL
+Pilih sektor
+10 gelombang
+bos pada gelombang 5 dan 10
+Gelombang tanpa henti
+bos setiap 5 gelombang
+3 pertarungan bos berturut-turut
+Bos
+Relik
+Tahap diperlukan {0}
+kemenangan pertama dibayar dua kali ganda
+Selesai
+Tp {0}
+Penggalak misi
+Penggalak XP
+Magnet Syiling
+dimiliki
+Penggalak yang dihidupkan digunakan apabila misi bermula. Beli lagi di Kedai.
+Tetapan
+Kesan bunyi
+Muzik
+Gegaran skrin
+Hidup
+Mati
+Juruterbang
+Nama panggilan
+Simpan
+Unsur: {0}
+Tempa semula kuasa
+Terminal rahsia
+Masukkan kod akses. Petunjuk ada di Misi, di bawah naik taraf rahsia.
+Hantar
+KOD AKSES
+Kawalan Ibu Bapa
+Pembelian dengan wang sebenar dikunci sehingga ibu bapa atau penjaga menetapkan PIN.
+Sediakan (ibu bapa sahaja)
+Data simpanan
+Simpan sekarang
+Eksport kod pendek
+Import kod simpanan
+Set semula kemajuan
+Rekod perkhidmatan
+Operasi
+Musuh dikalahkan
+Bos dikalahkan
+Gelombang terbaik
+Syiling diperoleh
+Peti dibuka
+Penggunaan kuasa
+Sektor selesai
+Kawalan
+PC
+Telefon
+GELOMBANG {0} / {1}
+GELOMBANG {0}
+{0} KO
+KUASA
+PECUT
+BERGANDA
+BAIKI
+EVOLUSI
+FASA {0}
+GELOMBANG SELESAI
+AMARAN
+BOS
+BOS DIKALAHKAN
+BOS DUNIA DATANG
+BOS DUNIA DIKALAHKAN
+JUARA DATANG
+SEKTOR DIBEBASKAN
+MISI DIBATALKAN
+KEGAGALAN SISTEM
+TAHAP {0}
+XP BERGANDA
+{0} KOMBO
+Jeda
+Emosi
+Dijeda
+Sambung
+Tinggalkan misi
+Sektor dibebaskan
+Misi dibatalkan
+Kegagalan sistem
+Kemenangan pertama
+bonus berganda dibayar.
+Kerja cemerlang, juruterbang.
+XP, syiling dan rampasan anda kekal.
+Sektor
+Gelombang dicapai
+XP diperoleh
+Syiling diperoleh
+Tahap
+Rampasan
+Berangkat semula
+Kembali ke pangkalan
+OK
+Batal
+Nanti
+Syiling tidak cukup!
+Anda ada
+Anda perlu
+Kurang
+Kembali ke kedai
+Dapatkan lebih banyak syiling
+Lengkapkan
+Lengkapkan sekarang
+Dilengkapkan
+Tanggalkan
+Beli
+Naik taraf
+Buka
+Pasang
+Percuma
+Dimiliki
+Guna
+Aktif
+Dibuka pada Tp {0}
+Tahap {0}
+Perlu Tp {0}
+{0} syiling
+Maks
+Maksimum
+Selesai
+Tuntut ganjaran
+Hebat
+Bagus
+Jom
+Selamat datang, {0}
+Lerai
+Perlu {0} syiling lagi
+Perlu tahap {0}
+Kemajuan disimpan
+Kemajuan diset semula
+Disalin
+Kod itu tidak sah
+PIN salah
+Pasang Kaki Logam untuk memecut
+Tiada kit pembaikan
+beli di Kedai
+Sektor dikunci
+Simpanan dimuatkan
+Dibuka`,
+vi:`Chiến đấu cyborg trên đấu trường
+Chọn nguyên tố của bạn. Tái tạo cơ thể. Trở thành Omega.
+Chơi
+Tiếp tục
+Trò chơi mới
+Âm thanh
+bật
+tắt
+Tiến trình được lưu tự động trong trình duyệt này.
+Ngôn ngữ
+Chọn ngôn ngữ
+Bạn có thể đổi bất cứ lúc nào trong thẻ Hệ thống.
+Đổi ngôn ngữ
+Đóng
+Chọn sức mạnh khởi đầu
+Rèn lại sức mạnh
+Nguyên tố quyết định đòn tấn công chính và kỹ năng đặc biệt của bạn. Bạn có thể rèn lại sau.
+Đổi nguyên tố tốn 1,000 xu. Cấp độ, bộ phận và trang bị vẫn giữ nguyên.
+Sát thương
+Tốc độ
+Khống chế
+Mật danh phi công
+Quay lại
+Vào trận
+Rèn lại
+Bị động: {0}
+Mở khóa ở cấp {0}
+Lửa
+Băng
+Sấm sét
+Bóng tối
+Đất
+Vũ trụ
+Gió
+Nước
+Thiên nhiên
+Trọng lực
+Plasma
+Thiên giới
+Hư không
+Thời gian
+Chạm để bỏ qua
+MẸO
+Sẵn sàng
+Đang tải
+Lõi {0}
+Đang khởi động lõi {0}
+Đang hiệu chỉnh cơ thể điều khiển học
+Đang tải khu vực
+Đang nạp {0}
+Đang mở Phòng thí nghiệm Cyber
+Hãy lắp Cánh tay kim loại miễn phí trong Phòng thí nghiệm Cyber trước.
+Trùm xuất hiện ở đợt 5 và 10. Hãy để dành kỹ năng đặc biệt cho chúng.
+Lướt giúp bạn bất khả xâm phạm trong chốc lát.
+Quả cầu xanh cho XP. Quả cầu vàng cho xu.
+Tay robot tự tấn công. Hãy nâng cấp chúng sớm.
+Hãy bắt đầu với Hướng dẫn: kẻ địch ở đó không bao giờ bắn.
+Cứ mỗi 5 cấp lại có phần thưởng mới.
+Phi công {0}
+CẤP {0}
+CẤP TỐI ĐA
+Xuất kích
+Phòng thí nghiệm Cyber
+Tay robot
+Kho vũ khí
+Tiến hóa
+Cấp độ
+Đồng đội
+Xưởng
+Trùm thế giới
+Sự kiện
+Túi đồ
+Cửa hàng
+Cửa hàng cao cấp
+Phần thưởng
+Nhiệm vụ
+Trang phục
+Hệ thống
+Sức mạnh
+HP tối đa
+Chí mạng
+Giáp
+Đặc biệt
+Lướt
+Sẵn sàng
+Đã khóa
+Vẫy tay
+Khoe cơ
+Chào
+Nhảy múa
+Xoay
+Nhảy
+Cười
+Cyborg của bạn
+Độ khó
+Đổi độ khó
+Hướng dẫn
+Dễ
+Thường
+Vừa
+Khó
+Điên cuồng
+Bất khả thi
+CHẾ ĐỘ HƯỚNG DẪN
+Chọn khu vực
+10 đợt
+trùm ở đợt 5 và 10
+Đợt vô tận
+trùm mỗi 5 đợt
+3 trận đánh trùm liên tiếp
+Trùm
+Di vật
+Yêu cầu cấp {0}
+lần thắng đầu được gấp đôi
+Đã hoàn thành
+Cấp {0}
+Tăng cường nhiệm vụ
+Tăng cường XP
+Nam châm xu
+đang có
+Các tăng cường đang bật sẽ được dùng khi nhiệm vụ bắt đầu. Mua thêm ở Cửa hàng.
+Cài đặt
+Hiệu ứng âm thanh
+Nhạc
+Rung màn hình
+Bật
+Tắt
+Phi công
+Mật danh
+Lưu
+Nguyên tố: {0}
+Rèn lại sức mạnh
+Thiết bị đầu cuối bí mật
+Nhập mã truy cập. Gợi ý nằm trong Nhiệm vụ, ở phần nâng cấp bí mật.
+Gửi
+MÃ TRUY CẬP
+Kiểm soát của phụ huynh
+Giao dịch bằng tiền thật bị khóa cho đến khi phụ huynh hoặc người giám hộ đặt mã PIN.
+Thiết lập (chỉ phụ huynh)
+Dữ liệu lưu
+Lưu ngay
+Xuất mã ngắn
+Nhập mã lưu
+Đặt lại tiến trình
+Hồ sơ phục vụ
+Số lần xuất kích
+Kẻ địch bị hạ
+Trùm bị hạ
+Đợt tốt nhất
+Xu kiếm được
+Thùng đã mở
+Lần dùng sức mạnh
+Khu vực đã hoàn thành
+Điều khiển
+PC
+Điện thoại
+ĐỢT {0} / {1}
+ĐỢT {0}
+{0} HẠ GỤC
+SỨC MẠNH
+LƯỚT
+ĐÔI
+SỬA
+TIẾN HÓA
+GIAI ĐOẠN {0}
+HOÀN THÀNH ĐỢT
+CẢNH BÁO
+TRÙM
+ĐÃ HẠ TRÙM
+TRÙM THẾ GIỚI ĐANG ĐẾN
+ĐÃ HẠ TRÙM THẾ GIỚI
+NHÀ VÔ ĐỊCH ĐANG ĐẾN
+ĐÃ GIẢI PHÓNG KHU VỰC
+NHIỆM VỤ BỊ HỦY
+LỖI HỆ THỐNG
+CẤP {0}
+XP GẤP ĐÔI
+{0} COMBO
+Tạm dừng
+Biểu cảm
+Đã tạm dừng
+Tiếp tục
+Bỏ nhiệm vụ
+Đã giải phóng khu vực
+Nhiệm vụ bị hủy
+Lỗi hệ thống
+Lần thắng đầu tiên
+đã trả thưởng gấp đôi.
+Làm tốt lắm, phi công.
+XP, xu và chiến lợi phẩm của bạn được giữ lại.
+Khu vực
+Đợt đã đạt
+XP nhận được
+Xu nhận được
+Cấp độ
+Chiến lợi phẩm
+Xuất kích lần nữa
+Về căn cứ
+OK
+Hủy
+Để sau
+Không đủ xu!
+Bạn có
+Bạn cần
+Còn thiếu
+Về cửa hàng
+Nhận thêm xu
+Trang bị
+Trang bị ngay
+Đã trang bị
+Gỡ ra
+Mua
+Nâng cấp
+Mở
+Lắp đặt
+Miễn phí
+Đã có
+Dùng
+Đang bật
+Mở khóa ở Cấp {0}
+Cấp {0}
+Cần Cấp {0}
+{0} xu
+Tối đa
+Đã tối đa
+Hoàn thành
+Nhận thưởng
+Tuyệt vời
+Hay đấy
+Lên đường
+Chào mừng, {0}
+Tháo dỡ
+Cần thêm {0} xu
+Cần cấp {0}
+Đã lưu tiến trình
+Đã đặt lại tiến trình
+Đã sao chép
+Mã này không hợp lệ
+Sai mã PIN
+Lắp Chân kim loại để lướt
+Không có bộ sửa chữa
+mua ở Cửa hàng
+Khu vực bị khóa
+Đã tải bản lưu
+Đã mở khóa`,
+th:`การต่อสู้ไซบอร์กในอารีนา
+เลือกธาตุของคุณ สร้างร่างกายใหม่ กลายเป็นโอเมก้า
+เล่น
+เล่นต่อ
+เกมใหม่
+เสียง
+เปิด
+ปิด
+ความคืบหน้าจะถูกบันทึกอัตโนมัติในเบราว์เซอร์นี้
+ภาษา
+เลือกภาษาของคุณ
+เปลี่ยนได้ทุกเมื่อในแท็บระบบ
+เปลี่ยนภาษา
+ปิด
+เลือกพลังเริ่มต้นของคุณ
+หลอมพลังใหม่
+ธาตุของคุณกำหนดการโจมตีหลักและความสามารถพิเศษ คุณหลอมใหม่ได้ในภายหลัง
+การเปลี่ยนธาตุใช้ 1,000 เหรียญ เลเวล ชิ้นส่วน และอุปกรณ์ของคุณยังอยู่ครบ
+ความเสียหาย
+ความเร็ว
+การควบคุม
+ชื่อเรียกขานนักบิน
+กลับ
+เข้าสู่การต่อสู้
+หลอมใหม่
+ติดตัว: {0}
+ปลดล็อกที่เลเวล {0}
+ไฟ
+น้ำแข็ง
+สายฟ้า
+เงามืด
+ปฐพี
+จักรวาล
+ลม
+น้ำ
+ธรรมชาติ
+แรงโน้มถ่วง
+พลาสมา
+สวรรค์
+ความว่างเปล่า
+เวลา
+แตะเพื่อข้าม
+เคล็ดลับ
+พร้อม
+กำลังโหลด
+แกน{0}
+กำลังเริ่มแกน{0}
+กำลังปรับเทียบร่างไซเบอร์เนติก
+กำลังโหลดเขตต่างๆ
+กำลังชาร์จ {0}
+กำลังเปิดไซเบอร์แล็บ
+ติดตั้งแขนโลหะฟรีของคุณในไซเบอร์แล็บก่อน
+บอสจะมาในเวฟ 5 และ 10 เก็บความสามารถพิเศษไว้ใช้กับพวกมัน
+การพุ่งทำให้คุณไร้เทียมทานชั่วขณะ
+ลูกแก้วสีฟ้าให้ XP ลูกแก้วสีทองให้เหรียญ
+มือหุ่นยนต์ของคุณโจมตีเอง อัปเกรดตั้งแต่เนิ่นๆ
+เริ่มจากบทฝึกสอน: ศัตรูที่นั่นไม่เคยยิง
+ทุก 5 เลเวลจะมีรางวัลใหม่
+นักบิน{0}
+LV {0}
+เลเวลสูงสุด
+ออกรบ
+ไซเบอร์แล็บ
+มือหุ่นยนต์
+คลังอาวุธ
+วิวัฒนาการ
+เลเวล
+สหาย
+โรงช่าง
+บอสโลก
+กิจกรรม
+คลังของ
+ร้านค้า
+ร้านค้าพรีเมียม
+รางวัล
+เควสต์
+สกิน
+ระบบ
+พลัง
+HP สูงสุด
+คริติคอล
+เกราะ
+พิเศษ
+พุ่ง
+พร้อมใช้
+ล็อกอยู่
+โบกมือ
+อวดกล้าม
+วันทยหัตถ์
+เต้น
+หมุน
+กระโดด
+หัวเราะ
+ไซบอร์กของคุณ
+ระดับความยาก
+เปลี่ยนระดับความยาก
+บทฝึกสอน
+ง่าย
+ปกติ
+ปานกลาง
+ยาก
+บ้าคลั่ง
+เป็นไปไม่ได้
+โหมดฝึกสอน
+เลือกเขต
+10 เวฟ
+บอสในเวฟ 5 และ 10
+เวฟไม่สิ้นสุด
+บอสทุก 5 เวฟ
+สู้บอส 3 ตัวติดกัน
+บอส
+วัตถุโบราณ
+ต้องการเลเวล {0}
+ชนะครั้งแรกได้สองเท่า
+ผ่านแล้ว
+Lv {0}
+บูสเตอร์ภารกิจ
+บูสเตอร์ XP
+แม่เหล็กเหรียญ
+มีอยู่
+บูสเตอร์ที่เปิดไว้จะถูกใช้เมื่อเริ่มภารกิจ ซื้อเพิ่มได้ที่ร้านค้า
+การตั้งค่า
+เอฟเฟกต์เสียง
+เพลง
+จอสั่น
+เปิด
+ปิด
+นักบิน
+ชื่อเรียกขาน
+บันทึก
+ธาตุ: {0}
+หลอมพลังใหม่
+เทอร์มินัลลับ
+ใส่รหัสเข้าถึง คำใบ้อยู่ในเควสต์ ส่วนอัปเกรดลับ
+ส่ง
+รหัสเข้าถึง
+การควบคุมโดยผู้ปกครอง
+การซื้อด้วยเงินจริงจะถูกล็อกจนกว่าผู้ปกครองจะตั้ง PIN
+ตั้งค่า (เฉพาะผู้ปกครอง)
+ข้อมูลเซฟ
+บันทึกตอนนี้
+ส่งออกรหัสสั้น
+นำเข้ารหัสเซฟ
+รีเซ็ตความคืบหน้า
+ประวัติการรบ
+ภารกิจ
+ศัตรูที่ปราบได้
+บอสที่ปราบได้
+เวฟที่ดีที่สุด
+เหรียญที่ได้รับ
+กล่องที่เปิด
+จำนวนครั้งที่ใช้พลัง
+เขตที่ผ่านแล้ว
+การควบคุม
+PC
+มือถือ
+เวฟ {0} / {1}
+เวฟ {0}
+{0} KO
+พลัง
+พุ่ง
+คู่
+ซ่อม
+วิวัฒน์
+เฟส {0}
+ผ่านเวฟ
+คำเตือน
+บอส
+ปราบบอสแล้ว
+บอสโลกกำลังมา
+ปราบบอสโลกแล้ว
+แชมเปี้ยนกำลังมา
+ปลดปล่อยเขตแล้ว
+ยกเลิกภารกิจ
+ระบบล้มเหลว
+เลเวล {0}
+XP สองเท่า
+{0} คอมโบ
+หยุดชั่วคราว
+อีโมต
+หยุดชั่วคราว
+เล่นต่อ
+ละทิ้งภารกิจ
+ปลดปล่อยเขตแล้ว
+ยกเลิกภารกิจ
+ระบบล้มเหลว
+ชนะครั้งแรก
+ได้รับโบนัสสองเท่าแล้ว
+ยอดเยี่ยมมาก นักบิน
+XP เหรียญ และของดรอปของคุณยังอยู่ครบ
+เขต
+เวฟที่ไปถึง
+XP ที่ได้
+เหรียญที่ได้
+เลเวล
+ของดรอป
+ออกรบอีกครั้ง
+กลับฐาน
+ตกลง
+ยกเลิก
+ไว้ทีหลัง
+เหรียญไม่พอ!
+คุณมี
+ต้องการ
+ขาดอีก
+กลับไปร้านค้า
+รับเหรียญเพิ่ม
+สวมใส่
+สวมใส่ตอนนี้
+สวมใส่แล้ว
+ถอด
+ซื้อ
+อัปเกรด
+เปิด
+ติดตั้ง
+ฟรี
+มีแล้ว
+ใช้
+ใช้งานอยู่
+ปลดล็อกที่ Lv {0}
+เลเวล {0}
+ต้องการ Lv {0}
+{0} เหรียญ
+สูงสุด
+เต็มแล้ว
+สำเร็จ
+รับรางวัล
+สุดยอด
+เยี่ยม
+ไปกันเลย
+ยินดีต้อนรับ {0}
+แยกชิ้นส่วน
+ต้องการอีก {0} เหรียญ
+ต้องการเลเวล {0}
+บันทึกความคืบหน้าแล้ว
+รีเซ็ตความคืบหน้าแล้ว
+คัดลอกแล้ว
+รหัสนี้ไม่ถูกต้อง
+PIN ไม่ถูกต้อง
+ติดตั้งขาโลหะเพื่อพุ่ง
+ไม่มีชุดซ่อม
+ซื้อได้ที่ร้านค้า
+เขตนี้ล็อกอยู่
+โหลดเซฟแล้ว
+ปลดล็อกแล้ว`,
+zh:`赛博格竞技场战斗
+选择你的元素。重塑你的身体。成为欧米茄。
+开始游戏
+继续
+新游戏
+声音
+开
+关
+进度会自动保存在此浏览器中。
+语言
+选择你的语言
+你可以随时在“系统”页中更改。
+更改语言
+关闭
+选择你的初始能力
+重铸你的能力
+元素决定你的主要攻击和特殊技能。之后可以重铸。
+更换元素需要 1,000 金币。你的等级、部件和装备都会保留。
+伤害
+速度
+控制
+驾驶员代号
+返回
+进入战斗
+重铸
+被动：{0}
+{0} 级解锁
+火
+冰
+雷电
+暗影
+大地
+宇宙
+风
+水
+自然
+重力
+等离子
+天界
+虚空
+时间
+点击跳过
+提示
+就绪
+加载中
+{0}核心
+正在启动{0}核心
+正在校准赛博身体
+正在加载区域
+正在充能：{0}
+正在打开赛博实验室
+先在赛博实验室安装免费的金属手臂。
+首领会在第 5 和第 10 波出现。把特殊技能留给它们。
+冲刺能让你短暂无敌。
+蓝色光球提供经验。金色光球提供金币。
+你的机械手会自动攻击。尽早升级它们。
+从教学开始：那里的敌人从不射击。
+每 5 级都会带来新的奖励。
+{0}驾驶员
+等级 {0}
+最高等级
+出击
+赛博实验室
+机械手
+军械库
+进化
+等级
+伙伴
+工坊
+世界首领
+活动
+背包
+商店
+高级商店
+奖励
+任务
+皮肤
+系统
+战力
+最大生命
+暴击
+护甲
+特殊
+冲刺
+可用
+未解锁
+挥手
+秀肌肉
+敬礼
+跳舞
+转圈
+跳跃
+大笑
+你的赛博格
+难度
+更改难度
+教学
+简单
+普通
+中等
+困难
+疯狂
+不可能
+教学模式
+选择区域
+10 波
+第 5 和第 10 波有首领
+无尽波次
+每 5 波一个首领
+连续 3 场首领战
+首领
+遗物
+需要等级 {0}
+首次通关双倍奖励
+已通关
+等级 {0}
+任务增益
+经验加成
+金币磁铁
+拥有
+开启的增益会在任务开始时消耗。可在商店购买更多。
+设置
+音效
+音乐
+屏幕震动
+开
+关
+驾驶员
+代号
+保存
+元素：{0}
+重铸能力
+秘密终端
+输入访问代码。提示在“任务”的秘密升级中。
+发送
+访问代码
+家长控制
+在家长或监护人设置 PIN 之前，真实货币购买处于锁定状态。
+设置（仅限家长）
+存档数据
+立即保存
+导出短代码
+导入存档代码
+重置进度
+服役记录
+出击次数
+击败的敌人
+击败的首领
+最佳波次
+获得的金币
+开启的箱子
+能力使用次数
+通关区域
+操作
+电脑
+手机
+第 {0} / {1} 波
+第 {0} 波
+{0} 击倒
+能力
+冲刺
+双击
+修复
+进化
+第 {0} 阶段
+本波清除
+警告
+首领
+首领已击败
+世界首领来袭
+世界首领已击败
+冠军来袭
+区域已解放
+任务中止
+系统故障
+等级 {0}
+双倍经验
+{0} 连击
+暂停
+表情
+已暂停
+继续
+放弃任务
+区域已解放
+任务中止
+系统故障
+首次通关
+已发放双倍奖励。
+干得漂亮，驾驶员。
+你的经验、金币和掉落物都会保留。
+区域
+到达波次
+获得经验
+获得金币
+等级
+掉落
+再次出击
+返回基地
+确定
+取消
+稍后
+金币不足！
+你有
+需要
+还差
+返回商店
+获取更多金币
+装备
+立即装备
+已装备
+卸下
+购买
+升级
+打开
+安装
+免费
+已拥有
+使用
+已启用
+等级 {0} 解锁
+等级 {0}
+需要等级 {0}
+{0} 金币
+最大
+已满级
+已完成
+领取奖励
+太棒了
+不错
+出发吧
+欢迎，{0}
+拆解
+还需要 {0} 金币
+需要等级 {0}
+进度已保存
+进度已重置
+已复制
+该代码无效
+PIN 错误
+安装金属腿才能冲刺
+没有修理包
+去商店购买
+区域未解锁
+存档已载入
+已解锁`,
+'zh-TW':`賽博格競技場戰鬥
+選擇你的元素。重塑你的身體。成為歐米茄。
+開始遊戲
+繼續
+新遊戲
+聲音
+開
+關
+進度會自動儲存在此瀏覽器中。
+語言
+選擇你的語言
+你可以隨時在「系統」頁中變更。
+變更語言
+關閉
+選擇你的初始能力
+重鑄你的能力
+元素決定你的主要攻擊和特殊技能。之後可以重鑄。
+更換元素需要 1,000 金幣。你的等級、零件和裝備都會保留。
+傷害
+速度
+控制
+駕駛員代號
+返回
+進入戰鬥
+重鑄
+被動：{0}
+{0} 級解鎖
+火
+冰
+雷電
+暗影
+大地
+宇宙
+風
+水
+自然
+重力
+電漿
+天界
+虛空
+時間
+點擊跳過
+提示
+就緒
+載入中
+{0}核心
+正在啟動{0}核心
+正在校準賽博身體
+正在載入區域
+正在充能：{0}
+正在開啟賽博實驗室
+先在賽博實驗室安裝免費的金屬手臂。
+首領會在第 5 和第 10 波出現。把特殊技能留給它們。
+衝刺能讓你短暫無敵。
+藍色光球提供經驗。金色光球提供金幣。
+你的機械手會自動攻擊。盡早升級它們。
+從教學開始：那裡的敵人從不射擊。
+每 5 級都會帶來新的獎勵。
+{0}駕駛員
+等級 {0}
+最高等級
+出擊
+賽博實驗室
+機械手
+軍械庫
+進化
+等級
+夥伴
+工坊
+世界首領
+活動
+背包
+商店
+高級商店
+獎勵
+任務
+外觀
+系統
+戰力
+最大生命
+爆擊
+護甲
+特殊
+衝刺
+可用
+未解鎖
+揮手
+秀肌肉
+敬禮
+跳舞
+轉圈
+跳躍
+大笑
+你的賽博格
+難度
+變更難度
+教學
+簡單
+普通
+中等
+困難
+瘋狂
+不可能
+教學模式
+選擇區域
+10 波
+第 5 和第 10 波有首領
+無盡波次
+每 5 波一個首領
+連續 3 場首領戰
+首領
+遺物
+需要等級 {0}
+首次通關雙倍獎勵
+已通關
+等級 {0}
+任務增益
+經驗加成
+金幣磁鐵
+擁有
+開啟的增益會在任務開始時消耗。可在商店購買更多。
+設定
+音效
+音樂
+畫面震動
+開
+關
+駕駛員
+代號
+儲存
+元素：{0}
+重鑄能力
+秘密終端
+輸入存取代碼。提示在「任務」的秘密升級中。
+傳送
+存取代碼
+家長監護
+在家長或監護人設定 PIN 之前，真實金錢購買處於鎖定狀態。
+設定（僅限家長）
+存檔資料
+立即儲存
+匯出短代碼
+匯入存檔代碼
+重設進度
+服役紀錄
+出擊次數
+擊敗的敵人
+擊敗的首領
+最佳波次
+獲得的金幣
+開啟的箱子
+能力使用次數
+通關區域
+操作
+電腦
+手機
+第 {0} / {1} 波
+第 {0} 波
+{0} 擊倒
+能力
+衝刺
+雙擊
+修復
+進化
+第 {0} 階段
+本波清除
+警告
+首領
+首領已擊敗
+世界首領來襲
+世界首領已擊敗
+冠軍來襲
+區域已解放
+任務中止
+系統故障
+等級 {0}
+雙倍經驗
+{0} 連擊
+暫停
+表情
+已暫停
+繼續
+放棄任務
+區域已解放
+任務中止
+系統故障
+首次通關
+已發放雙倍獎勵。
+幹得漂亮，駕駛員。
+你的經驗、金幣和掉落物都會保留。
+區域
+到達波次
+獲得經驗
+獲得金幣
+等級
+掉落
+再次出擊
+返回基地
+確定
+取消
+稍後
+金幣不足！
+你有
+需要
+還差
+返回商店
+取得更多金幣
+裝備
+立即裝備
+已裝備
+卸下
+購買
+升級
+開啟
+安裝
+免費
+已擁有
+使用
+已啟用
+等級 {0} 解鎖
+等級 {0}
+需要等級 {0}
+{0} 金幣
+最大
+已滿級
+已完成
+領取獎勵
+太棒了
+不錯
+出發吧
+歡迎，{0}
+拆解
+還需要 {0} 金幣
+需要等級 {0}
+進度已儲存
+進度已重設
+已複製
+此代碼無效
+PIN 錯誤
+安裝金屬腿才能衝刺
+沒有修理包
+去商店購買
+區域未解鎖
+存檔已載入
+已解鎖`,
+ja:`サイボーグ・アリーナバトル
+属性を選べ。体を作り変えろ。オメガになれ。
+プレイ
+つづける
+ニューゲーム
+サウンド
+オン
+オフ
+進行状況はこのブラウザに自動で保存されます。
+言語
+言語を選んでください
+システムタブからいつでも変更できます。
+言語を変更
+閉じる
+最初の能力を選ぼう
+能力を鍛え直す
+属性によってメイン攻撃と特殊能力が決まります。あとで鍛え直せます。
+属性の変更には 1,000 コインかかります。レベル、パーツ、装備はそのままです。
+ダメージ
+スピード
+コントロール
+パイロットのコールサイン
+戻る
+バトル開始
+鍛え直す
+パッシブ：{0}
+レベル {0} で解放
+炎
+氷
+雷
+影
+大地
+宇宙
+風
+水
+自然
+重力
+プラズマ
+天界
+虚無
+時
+タップでスキップ
+ヒント
+準備完了
+読み込み中
+{0}コア
+{0}コアを起動中
+サイバネティックボディを調整中
+セクターを読み込み中
+{0}をチャージ中
+サイバーラボを開いています
+まずサイバーラボで無料のメタルアームを取り付けよう。
+ボスはウェーブ 5 と 10 に出現します。特殊能力はボスのために取っておこう。
+ダッシュすると一瞬だけ無敵になります。
+青いオーブで XP、金色のオーブでコインが手に入ります。
+ロボットハンドは自動で攻撃します。早めに強化しよう。
+まずはチュートリアルから：敵は決して撃ってきません。
+5 レベルごとに新しい報酬があります。
+{0}パイロット
+Lv {0}
+最大レベル
+出撃
+サイバーラボ
+ロボットハンド
+武器庫
+進化
+レベル
+仲間
+工房
+ワールドボス
+イベント
+インベントリ
+ショップ
+プレミアムショップ
+報酬
+クエスト
+スキン
+システム
+戦力
+最大HP
+クリティカル
+アーマー
+特殊
+ダッシュ
+使用可
+ロック中
+手を振る
+力こぶ
+敬礼
+ダンス
+スピン
+ジャンプ
+笑う
+あなたのサイボーグ
+難易度
+難易度を変更
+チュートリアル
+イージー
+ノーマル
+ミディアム
+ハード
+インセイン
+インポッシブル
+チュートリアルモード
+セクターを選択
+10 ウェーブ
+ウェーブ 5 と 10 にボス
+無限ウェーブ
+5 ウェーブごとにボス
+ボス戦 3 連続
+ボス
+レリック
+必要レベル {0}
+初回クリアで報酬 2 倍
+クリア済み
+Lv {0}
+ミッションブースター
+XP ブースター
+コインマグネット
+所持
+オンにしたブースターはミッション開始時に消費されます。ショップで追加購入できます。
+設定
+効果音
+音楽
+画面の揺れ
+オン
+オフ
+パイロット
+コールサイン
+保存
+属性：{0}
+能力を鍛え直す
+秘密のターミナル
+アクセスコードを入力してください。ヒントはクエストの秘密のアップグレードにあります。
+送信
+アクセスコード
+ペアレンタルコントロール
+保護者が PIN を設定するまで、実際のお金での購入はロックされています。
+設定する（保護者のみ）
+セーブデータ
+今すぐ保存
+短いコードを書き出す
+セーブコードを読み込む
+進行状況をリセット
+戦歴
+出撃回数
+倒した敵
+倒したボス
+最高ウェーブ
+獲得コイン
+開けたクレート
+能力の使用回数
+クリアしたセクター
+操作方法
+PC
+スマホ
+ウェーブ {0} / {1}
+ウェーブ {0}
+{0} 撃破
+パワー
+ダッシュ
+デュアル
+修理
+進化
+フェーズ {0}
+ウェーブクリア
+警告
+ボス
+ボス撃破
+ワールドボス接近
+ワールドボス撃破
+チャンピオン接近
+セクター解放
+ミッション中止
+システム障害
+レベル {0}
+XP 2 倍
+{0} コンボ
+一時停止
+エモート
+一時停止中
+再開
+ミッションを放棄
+セクター解放
+ミッション中止
+システム障害
+初回クリア
+2 倍ボーナスを獲得。
+見事だ、パイロット。
+XP、コイン、ドロップはそのまま残ります。
+セクター
+到達ウェーブ
+獲得 XP
+獲得コイン
+レベル
+ドロップ
+もう一度出撃
+基地に戻る
+OK
+キャンセル
+あとで
+コインが足りません！
+所持
+必要
+不足
+ショップに戻る
+コインを手に入れる
+装備
+今すぐ装備
+装備中
+外す
+購入
+強化
+開ける
+取り付け
+無料
+所持済み
+使う
+有効
+Lv {0} で解放
+レベル {0}
+Lv {0} が必要
+{0} コイン
+最大
+最大まで強化済み
+完了
+報酬を受け取る
+最高
+いいね
+行こう
+ようこそ、{0}
+分解
+あと {0} コイン必要です
+レベル {0} が必要
+進行状況を保存しました
+進行状況をリセットしました
+コピーしました
+そのコードは無効です
+PIN が違います
+ダッシュするにはメタルレッグを取り付けてください
+修理キットがありません
+ショップで購入してください
+セクターはロック中です
+セーブデータを読み込みました
+解放`,
+ko:`사이보그 아레나 전투
+원소를 선택하라. 몸을 재구성하라. 오메가가 되어라.
+플레이
+계속하기
+새 게임
+사운드
+켬
+끔
+진행 상황은 이 브라우저에 자동으로 저장됩니다.
+언어
+언어를 선택하세요
+시스템 탭에서 언제든지 바꿀 수 있습니다.
+언어 변경
+닫기
+시작 능력을 선택하세요
+능력 재련
+원소에 따라 주 공격과 특수 능력이 정해집니다. 나중에 재련할 수 있습니다.
+원소를 바꾸려면 1,000 코인이 듭니다. 레벨, 부품, 장비는 그대로 유지됩니다.
+피해
+속도
+제어
+파일럿 콜사인
+뒤로
+전투 시작
+재련
+패시브: {0}
+레벨 {0}에 해금
+불
+얼음
+번개
+그림자
+대지
+우주
+바람
+물
+자연
+중력
+플라즈마
+천상
+공허
+시간
+탭하여 건너뛰기
+팁
+준비 완료
+로딩 중
+{0} 코어
+{0} 코어 부팅 중
+사이버네틱 신체 보정 중
+섹터 불러오는 중
+{0} 충전 중
+사이버 연구소 여는 중
+먼저 사이버 연구소에서 무료 금속 팔을 장착하세요.
+보스는 웨이브 5와 10에 등장합니다. 특수 능력은 보스를 위해 아껴 두세요.
+대시를 하면 잠시 무적이 됩니다.
+파란 구슬은 XP를, 금색 구슬은 코인을 줍니다.
+로봇 손은 스스로 공격합니다. 일찍 강화하세요.
+튜토리얼부터 시작하세요: 그곳의 적은 절대 총을 쏘지 않습니다.
+5레벨마다 새로운 보상이 있습니다.
+{0} 파일럿
+LV {0}
+최대 레벨
+출격
+사이버 연구소
+로봇 손
+무기고
+진화
+레벨
+동료
+작업장
+월드 보스
+이벤트
+인벤토리
+상점
+프리미엄 상점
+보상
+퀘스트
+스킨
+시스템
+전투력
+최대 HP
+치명타
+방어구
+특수
+대시
+사용 가능
+잠김
+손 흔들기
+근육 자랑
+경례
+춤
+회전
+점프
+웃기
+나의 사이보그
+난이도
+난이도 변경
+튜토리얼
+쉬움
+보통
+중간
+어려움
+광기
+불가능
+튜토리얼 모드
+섹터 선택
+10 웨이브
+웨이브 5와 10에 보스
+끝없는 웨이브
+5웨이브마다 보스
+보스전 3연속
+보스
+유물
+필요 레벨 {0}
+첫 클리어 보상 2배
+클리어함
+Lv {0}
+임무 부스터
+XP 부스터
+코인 자석
+보유
+켜 둔 부스터는 임무가 시작될 때 소모됩니다. 상점에서 더 구매하세요.
+설정
+효과음
+음악
+화면 흔들림
+켬
+끔
+파일럿
+콜사인
+저장
+원소: {0}
+능력 재련
+비밀 터미널
+접근 코드를 입력하세요. 힌트는 퀘스트의 비밀 업그레이드에 있습니다.
+전송
+접근 코드
+자녀 보호
+부모나 보호자가 PIN을 설정할 때까지 실제 돈 결제는 잠겨 있습니다.
+설정 (부모 전용)
+저장 데이터
+지금 저장
+짧은 코드 내보내기
+저장 코드 가져오기
+진행 초기화
+복무 기록
+임무
+처치한 적
+처치한 보스
+최고 웨이브
+획득한 코인
+연 상자
+능력 사용 횟수
+클리어한 섹터
+조작
+PC
+모바일
+웨이브 {0} / {1}
+웨이브 {0}
+{0} 처치
+능력
+대시
+듀얼
+수리
+진화
+페이즈 {0}
+웨이브 클리어
+경고
+보스
+보스 처치
+월드 보스 접근 중
+월드 보스 처치
+챔피언 접근 중
+섹터 해방
+임무 중단
+시스템 고장
+레벨 {0}
+XP 2배
+{0} 콤보
+일시정지
+이모트
+일시정지됨
+계속
+임무 포기
+섹터 해방
+임무 중단
+시스템 고장
+첫 클리어
+2배 보너스 지급.
+훌륭해, 파일럿.
+XP, 코인, 전리품은 그대로 유지됩니다.
+섹터
+도달한 웨이브
+획득 XP
+획득 코인
+레벨
+전리품
+다시 출격
+기지로 돌아가기
+확인
+취소
+나중에
+코인이 부족합니다!
+보유
+필요
+부족
+상점으로 돌아가기
+코인 더 얻기
+장착
+지금 장착
+장착됨
+해제
+구매
+강화
+열기
+설치
+무료
+보유 중
+사용
+활성
+Lv {0}에 해금
+레벨 {0}
+Lv {0} 필요
+{0} 코인
+최대
+최대치
+완료
+보상 받기
+굉장해
+좋아
+가자
+환영합니다, {0}
+분해
+코인이 {0}개 더 필요합니다
+레벨 {0} 필요
+진행 상황 저장됨
+진행 상황 초기화됨
+복사됨
+유효하지 않은 코드입니다
+잘못된 PIN
+대시하려면 금속 다리를 설치하세요
+수리 키트 없음
+상점에서 구매하세요
+섹터 잠김
+저장 데이터 불러옴
+해금됨`,
+el:`Μάχες σάιμποργκ στην αρένα
+Διάλεξε το στοιχείο σου. Ξαναχτίσε το σώμα σου. Γίνε το Ωμέγα.
+Παίξε
+Συνέχεια
+Νέο παιχνίδι
+Ήχος
+ναι
+όχι
+Η πρόοδος αποθηκεύεται αυτόματα σε αυτό το πρόγραμμα περιήγησης.
+Γλώσσα
+Διάλεξε γλώσσα
+Μπορείς να την αλλάξεις όποτε θέλεις από την καρτέλα Σύστημα.
+Αλλαγή γλώσσας
+Κλείσιμο
+Διάλεξε την αρχική σου δύναμη
+Ξανασφυρηλάτησε τη δύναμή σου
+Το στοιχείο σου ορίζει την κύρια επίθεση και την ειδική ικανότητα. Μπορείς να το αλλάξεις αργότερα.
+Η αλλαγή στοιχείου κοστίζει 1,000 νομίσματα. Το επίπεδο, τα εξαρτήματα και ο εξοπλισμός μένουν.
+Ζημιά
+Ταχύτητα
+Έλεγχος
+Κωδικό όνομα πιλότου
+Πίσω
+Στη μάχη
+Ανασφυρηλάτηση
+Παθητική: {0}
+Ξεκλειδώνει στο επίπεδο {0}
+Φωτιά
+Πάγος
+Κεραυνός
+Σκιά
+Γη
+Κοσμικό
+Αέρας
+Νερό
+Φύση
+Βαρύτητα
+Πλάσμα
+Ουράνιο
+Κενό
+Χρόνος
+Πάτα για παράλειψη
+ΣΥΜΒΟΥΛΗ
+Έτοιμο
+Φόρτωση
+Πυρήνας: {0}
+Εκκίνηση πυρήνα: {0}
+Βαθμονόμηση κυβερνητικού σώματος
+Φόρτωση τομέων
+Φόρτιση: {0}
+Άνοιγμα του Κυβερνο-εργαστηρίου
+Τοποθέτησε πρώτα το δωρεάν Μεταλλικό χέρι στο Κυβερνο-εργαστήριο.
+Τα αφεντικά έρχονται στα κύματα 5 και 10. Κράτα την ειδική σου ικανότητα για αυτά.
+Η ορμή σε κάνει άτρωτο για μια στιγμή.
+Οι μπλε σφαίρες δίνουν XP. Οι χρυσές σφαίρες δίνουν νομίσματα.
+Τα ρομποτικά σου χέρια επιτίθενται μόνα τους. Αναβάθμισέ τα νωρίς.
+Ξεκίνα με την Εκμάθηση: εκεί οι εχθροί δεν πυροβολούν ποτέ.
+Κάθε 5 επίπεδα φέρνουν μια νέα ανταμοιβή.
+Πιλότος: {0}
+ΕΠ {0}
+ΜΕΓΙΣΤΟ ΕΠΙΠΕΔΟ
+Εξόρμηση
+Κυβερνο-εργαστήριο
+Ρομποτικά χέρια
+Οπλοστάσιο
+Εξέλιξη
+Επίπεδα
+Σύντροφοι
+Εργαστήριο
+Παγκόσμια αφεντικά
+Εκδηλώσεις
+Αποθήκη
+Κατάστημα
+Premium κατάστημα
+Ανταμοιβές
+Αποστολές
+Εμφανίσεις
+Σύστημα
+Ισχύς
+Μέγ. Ζωή
+Κρίσιμο
+Θωράκιση
+Ειδική
+Ορμή
+Διαθέσιμη
+Κλειδωμένο
+Χαιρετισμός
+Μύες
+Στρατιωτικός χαιρετισμός
+Χορός
+Περιστροφή
+Άλμα
+Γέλιο
+Το σάιμποργκ σου
+Δυσκολία
+Αλλαγή δυσκολίας
+Εκμάθηση
+Εύκολο
+Κανονικό
+Μέτριο
+Δύσκολο
+Τρελό
+Αδύνατο
+ΛΕΙΤΟΥΡΓΙΑ ΕΚΜΑΘΗΣΗΣ
+Διάλεξε τομέα
+10 κύματα
+αφεντικά στα κύματα 5 και 10
+Ατελείωτα κύματα
+αφεντικό κάθε 5ο κύμα
+3 μάχες με αφεντικά στη σειρά
+Αφεντικό
+Κειμήλιο
+Απαιτούμενο επίπεδο {0}
+η πρώτη νίκη πληρώνει διπλά
+Ολοκληρώθηκε
+Επ {0}
+Ενισχυτές αποστολής
+Ενισχυτής XP
+Μαγνήτης νομισμάτων
+διαθέσιμα
+Οι ενεργοί ενισχυτές καταναλώνονται όταν ξεκινά η αποστολή. Αγόρασε κι άλλους στο Κατάστημα.
+Ρυθμίσεις
+Ηχητικά εφέ
+Μουσική
+Δόνηση οθόνης
+Ναι
+Όχι
+Πιλότος
+Κωδικό όνομα
+Αποθήκευση
+Στοιχείο: {0}
+Ανασφυρηλάτηση δύναμης
+Μυστικό τερματικό
+Γράψε έναν κωδικό πρόσβασης. Οι υποδείξεις βρίσκονται στις Αποστολές, στις μυστικές αναβαθμίσεις.
+Μετάδοση
+ΚΩΔΙΚΟΣ ΠΡΟΣΒΑΣΗΣ
+Γονικός έλεγχος
+Οι αγορές με πραγματικά χρήματα είναι κλειδωμένες μέχρι ένας γονέας ή κηδεμόνας να ορίσει PIN.
+Ρύθμιση (μόνο γονείς)
+Δεδομένα αποθήκευσης
+Αποθήκευση τώρα
+Εξαγωγή σύντομου κωδικού
+Εισαγωγή κωδικού
+Επαναφορά προόδου
+Ιστορικό υπηρεσίας
+Επιχειρήσεις
+Εχθροί που νικήθηκαν
+Αφεντικά που νικήθηκαν
+Καλύτερο κύμα
+Νομίσματα που κερδήθηκαν
+Κιβώτια που άνοιξαν
+Χρήσεις δύναμης
+Τομείς που ολοκληρώθηκαν
+Χειρισμός
+Υπολογιστής
+Κινητό
+ΚΥΜΑ {0} / {1}
+ΚΥΜΑ {0}
+{0} KO
+ΔΥΝΑΜΗ
+ΟΡΜΗ
+ΔΙΠΛΟ
+ΕΠΙΣΚΕΥΗ
+ΕΞΕΛΙΞΗ
+ΦΑΣΗ {0}
+ΤΟ ΚΥΜΑ ΠΕΡΑΣΕ
+ΠΡΟΣΟΧΗ
+ΑΦΕΝΤΙΚΟ
+ΤΟ ΑΦΕΝΤΙΚΟ ΝΙΚΗΘΗΚΕ
+ΕΡΧΕΤΑΙ ΠΑΓΚΟΣΜΙΟ ΑΦΕΝΤΙΚΟ
+ΤΟ ΠΑΓΚΟΣΜΙΟ ΑΦΕΝΤΙΚΟ ΝΙΚΗΘΗΚΕ
+ΕΡΧΕΤΑΙ ΠΡΩΤΑΘΛΗΤΗΣ
+Ο ΤΟΜΕΑΣ ΑΠΕΛΕΥΘΕΡΩΘΗΚΕ
+Η ΑΠΟΣΤΟΛΗ ΑΚΥΡΩΘΗΚΕ
+ΒΛΑΒΗ ΣΥΣΤΗΜΑΤΟΣ
+ΕΠΙΠΕΔΟ {0}
+ΔΙΠΛΟ XP
+ΚΟΜΠΟ {0}
+Παύση
+Εκφράσεις
+Σε παύση
+Συνέχεια
+Εγκατάλειψη αποστολής
+Ο τομέας απελευθερώθηκε
+Η αποστολή ακυρώθηκε
+Βλάβη συστήματος
+Πρώτη νίκη
+πληρώθηκε το διπλό μπόνους.
+Εξαιρετική δουλειά, πιλότε.
+Κρατάς τα XP, τα νομίσματα και τα λάφυρά σου.
+Τομέας
+Κύμα που έφτασες
+XP που κέρδισες
+Νομίσματα που κέρδισες
+Επίπεδο
+Λάφυρα
+Ξανά εξόρμηση
+Επιστροφή στη βάση
+OK
+Ακύρωση
+Αργότερα
+Δεν έχεις αρκετά νομίσματα!
+Έχεις
+Χρειάζεσαι
+Λείπουν
+Πίσω στο κατάστημα
+Πάρε περισσότερα νομίσματα
+Εξόπλισε
+Εξόπλισε τώρα
+Εξοπλισμένο
+Αφαίρεση
+Αγορά
+Αναβάθμιση
+Άνοιγμα
+Τοποθέτηση
+Δωρεάν
+Το έχεις
+Χρήση
+Ενεργό
+Ξεκλειδώνει στο Επ {0}
+Επίπεδο {0}
+Απαιτεί Επ {0}
+{0} νομίσματα
+Μέγ.
+Στο μέγιστο
+Ολοκληρώθηκε
+Πάρε την ανταμοιβή
+Τέλεια
+Ωραία
+Πάμε
+Καλώς ήρθες, {0}
+Διάλυση
+Χρειάζεσαι ακόμα {0} νομίσματα
+Απαιτεί επίπεδο {0}
+Η πρόοδος αποθηκεύτηκε
+Η πρόοδος μηδενίστηκε
+Αντιγράφηκε
+Αυτός ο κωδικός δεν είναι έγκυρος
+Λάθος PIN
+Τοποθέτησε Μεταλλικά πόδια για ορμή
+Δεν υπάρχουν κιτ επισκευής
+αγόρασέ τα στο Κατάστημα
+Ο τομέας είναι κλειδωμένος
+Η αποθήκευση φορτώθηκε
+Ξεκλειδώθηκε`,
+cs:`Souboje kyborgů v aréně
+Vyber si živel. Přestav své tělo. Staň se Omegou.
+Hrát
+Pokračovat
+Nová hra
+Zvuk
+zap.
+vyp.
+Postup se automaticky ukládá v tomto prohlížeči.
+Jazyk
+Vyber si jazyk
+Můžeš ho kdykoli změnit na kartě Systém.
+Změnit jazyk
+Zavřít
+Vyber si počáteční sílu
+Překuj svou sílu
+Živel určuje tvůj hlavní útok a speciální schopnost. Později ho můžeš překovat.
+Změna živlu stojí 1,000 mincí. Úroveň, díly a vybavení zůstanou.
+Poškození
+Rychlost
+Ovládání
+Volací znak pilota
+Zpět
+Do boje
+Překovat
+Pasivní: {0}
+Odemkne se na úrovni {0}
+Oheň
+Led
+Blesk
+Stín
+Země
+Vesmír
+Vzduch
+Voda
+Příroda
+Gravitace
+Plazma
+Nebeský
+Prázdnota
+Čas
+Klepnutím přeskočíš
+TIP
+Připraveno
+Načítání
+Jádro: {0}
+Spouštím jádro: {0}
+Kalibruji kybernetické tělo
+Načítám sektory
+Nabíjím: {0}
+Otevírám Kyberlaboratoř
+Nejdřív si v Kyberlaboratoři nainstaluj bezplatnou Kovovou paži.
+Bossové přicházejí ve vlnách 5 a 10. Šetři si na ně speciální schopnost.
+Úskok tě na okamžik učiní nezranitelným.
+Modré koule dávají XP. Zlaté koule dávají mince.
+Tvoje robotické ruce útočí samy. Vylepši je brzy.
+Začni Výukou: nepřátelé tam nikdy nestřílí.
+Každých 5 úrovní přináší novou odměnu.
+Pilot: {0}
+ÚR {0}
+MAX. ÚROVEŇ
+Vyrazit
+Kyberlaboratoř
+Robotické ruce
+Arzenál
+Evoluce
+Úrovně
+Společníci
+Dílna
+Světoví bossové
+Události
+Inventář
+Obchod
+Prémiový obchod
+Odměny
+Úkoly
+Vzhledy
+Systém
+Síla
+Max. HP
+Krit.
+Brnění
+Speciální
+Úskok
+Dostupný
+Zamčeno
+Zamávat
+Svaly
+Salutovat
+Tanec
+Točení
+Skok
+Smích
+Tvůj kyborg
+Obtížnost
+Změnit obtížnost
+Výuka
+Lehká
+Normální
+Střední
+Těžká
+Šílená
+Nemožná
+REŽIM VÝUKY
+Vyber sektor
+10 vln
+bossové ve vlnách 5 a 10
+Nekonečné vlny
+boss každou 5. vlnu
+3 souboje s bossy za sebou
+Boss
+Relikvie
+Požadovaná úroveň {0}
+první dokončení platí dvojnásob
+Dokončeno
+Úr {0}
+Posilovače mise
+Posilovač XP
+Magnet na mince
+vlastníš
+Zapnuté posilovače se spotřebují při startu mise. Další koupíš v Obchodě.
+Nastavení
+Zvukové efekty
+Hudba
+Otřesy obrazovky
+Zap.
+Vyp.
+Pilot
+Volací znak
+Uložit
+Živel: {0}
+Překovat sílu
+Tajný terminál
+Zadej přístupový kód. Nápovědy najdeš v Úkolech u tajných vylepšení.
+Odeslat
+PŘÍSTUPOVÝ KÓD
+Rodičovská kontrola
+Nákupy za skutečné peníze jsou zamčené, dokud rodič nebo zákonný zástupce nenastaví PIN.
+Nastavit (jen rodiče)
+Uložená data
+Uložit teď
+Exportovat krátký kód
+Importovat kód
+Resetovat postup
+Služební záznam
+Mise
+Poražení nepřátelé
+Poražení bossové
+Nejlepší vlna
+Získané mince
+Otevřené bedny
+Použití síly
+Dokončené sektory
+Ovládání
+PC
+Mobil
+VLNA {0} / {1}
+VLNA {0}
+{0} KO
+SÍLA
+ÚSKOK
+DVOJ
+OPRAVA
+EVOLUCE
+FÁZE {0}
+VLNA DOKONČENA
+VAROVÁNÍ
+BOSS
+BOSS PORAŽEN
+BLÍŽÍ SE SVĚTOVÝ BOSS
+SVĚTOVÝ BOSS PORAŽEN
+BLÍŽÍ SE ŠAMPION
+SEKTOR OSVOBOZEN
+MISE PŘERUŠENA
+SELHÁNÍ SYSTÉMU
+ÚROVEŇ {0}
+DVOJNÁSOBNÉ XP
+KOMBO {0}
+Pauza
+Emoce
+Pozastaveno
+Pokračovat
+Opustit misi
+Sektor osvobozen
+Mise přerušena
+Selhání systému
+První dokončení
+dvojitý bonus vyplacen.
+Skvělá práce, pilote.
+XP, mince a kořist ti zůstávají.
+Sektor
+Dosažená vlna
+Získané XP
+Získané mince
+Úroveň
+Kořist
+Vyrazit znovu
+Zpět na základnu
+OK
+Zrušit
+Později
+Nedostatek mincí!
+Máš
+Potřebuješ
+Chybí
+Zpět do obchodu
+Získat další mince
+Vybavit
+Vybavit teď
+Vybaveno
+Sundat
+Koupit
+Vylepšit
+Otevřít
+Nainstalovat
+Zdarma
+Vlastníš
+Použít
+Aktivní
+Odemkne se na Úr {0}
+Úroveň {0}
+Vyžaduje Úr {0}
+{0} mincí
+Max.
+Na maximu
+Splněno
+Vyzvednout odměnu
+Úžasné
+Pěkné
+Jdeme na to
+Vítej, {0}
+Rozebrat
+Chybí ti {0} mincí
+Vyžaduje úroveň {0}
+Postup uložen
+Postup resetován
+Zkopírováno
+Tento kód není platný
+Špatný PIN
+Pro úskok nainstaluj Kovové nohy
+Žádné opravné sady
+kup je v Obchodě
+Sektor je zamčený
+Uložená hra načtena
+Odemčeno`,
+ro:`Lupte de cyborgi în arenă
+Alege-ți elementul. Reconstruiește-ți corpul. Devino Omega.
+Joacă
+Continuă
+Joc nou
+Sunet
+pornit
+oprit
+Progresul se salvează automat în acest browser.
+Limbă
+Alege-ți limba
+O poți schimba oricând din fila Sistem.
+Schimbă limba
+Închide
+Alege-ți puterea de start
+Refă-ți puterea
+Elementul îți stabilește atacul principal și abilitatea specială. Îl poți reface mai târziu.
+Schimbarea elementului costă 1,000 de monede. Nivelul, piesele și echipamentul rămân.
+Daune
+Viteză
+Control
+Indicativul pilotului
+Înapoi
+Intră în luptă
+Refă
+Pasiv: {0}
+Se deblochează la nivelul {0}
+Foc
+Gheață
+Fulger
+Umbră
+Pământ
+Cosmic
+Aer
+Apă
+Natură
+Gravitație
+Plasmă
+Celest
+Vid
+Timp
+Atinge pentru a sări
+SFAT
+Gata
+Se încarcă
+Nucleu {0}
+Pornire nucleu {0}
+Calibrarea corpului cibernetic
+Se încarcă sectoarele
+Încărcare {0}
+Se deschide Laboratorul Cibernetic
+Montează mai întâi Brațul de metal gratuit în Laboratorul Cibernetic.
+Bossii apar în valurile 5 și 10. Păstrează-ți abilitatea specială pentru ei.
+Năpustirea te face de neatins pentru o clipă.
+Globurile albastre dau XP. Globurile aurii dau monede.
+Mâinile tale robotice atacă singure. Îmbunătățește-le devreme.
+Începe cu Tutorialul: acolo inamicii nu trag niciodată.
+La fiecare 5 niveluri primești o nouă recompensă.
+Pilot {0}
+NV {0}
+NIVEL MAXIM
+Pornește
+Laborator Cibernetic
+Mâini robotice
+Arsenal
+Evoluție
+Niveluri
+Însoțitori
+Atelier
+Bossi mondiali
+Evenimente
+Inventar
+Magazin
+Magazin Premium
+Recompense
+Misiuni
+Skinuri
+Sistem
+Putere
+HP max.
+Critic
+Armură
+Special
+Năpustire
+Disponibil
+Blocat
+Salut
+Mușchi
+Onor
+Dans
+Rotire
+Salt
+Râs
+Cyborgul tău
+Dificultate
+Schimbă dificultatea
+Tutorial
+Ușor
+Normal
+Mediu
+Greu
+Nebunesc
+Imposibil
+MOD TUTORIAL
+Alege un sector
+10 valuri
+bossi în valurile 5 și 10
+Valuri nesfârșite
+un boss la fiecare 5 valuri
+3 lupte cu bossi la rând
+Boss
+Relicvă
+Nivel necesar {0}
+prima victorie plătește dublu
+Terminat
+Nv {0}
+Amplificatoare de misiune
+Amplificator XP
+Magnet de monede
+deținute
+Amplificatoarele pornite se consumă la începutul misiunii. Cumpără altele din Magazin.
+Setări
+Efecte sonore
+Muzică
+Tremurarea ecranului
+Pornit
+Oprit
+Pilot
+Indicativ
+Salvează
+Element: {0}
+Refă puterea
+Terminal secret
+Introdu un cod de acces. Indiciile sunt în Misiuni, la îmbunătățirile secrete.
+Transmite
+COD DE ACCES
+Control parental
+Cumpărăturile cu bani reali sunt blocate până când un părinte sau tutore setează un PIN.
+Configurează (doar părinții)
+Date salvate
+Salvează acum
+Exportă cod scurt
+Importă cod
+Resetează progresul
+Fișa de serviciu
+Operațiuni
+Inamici învinși
+Bossi învinși
+Cel mai bun val
+Monede câștigate
+Lăzi deschise
+Utilizări ale puterii
+Sectoare terminate
+Comenzi
+PC
+Mobil
+VALUL {0} / {1}
+VALUL {0}
+{0} KO
+PUTERE
+NĂPUSTIRE
+DUBLU
+REPARĂ
+EVOLUEAZĂ
+FAZA {0}
+VAL TERMINAT
+ATENȚIE
+BOSS
+BOSS ÎNVINS
+SOSEȘTE UN BOSS MONDIAL
+BOSS MONDIAL ÎNVINS
+SOSEȘTE UN CAMPION
+SECTOR ELIBERAT
+MISIUNE ANULATĂ
+DEFECȚIUNE DE SISTEM
+NIVELUL {0}
+XP DUBLU
+COMBO {0}
+Pauză
+Emoticoane
+Pauză
+Reia
+Abandonează misiunea
+Sector eliberat
+Misiune anulată
+Defecțiune de sistem
+Prima victorie
+bonusul dublu a fost plătit.
+Treabă excelentă, pilotule.
+Îți păstrezi XP-ul, monedele și prada.
+Sector
+Val atins
+XP câștigat
+Monede câștigate
+Nivel
+Pradă
+Pornește din nou
+Înapoi la bază
+OK
+Anulează
+Mai târziu
+Nu ai destule monede!
+Ai
+Îți trebuie
+Lipsesc
+Înapoi la magazin
+Ia mai multe monede
+Echipează
+Echipează acum
+Echipat
+Scoate
+Cumpără
+Îmbunătățește
+Deschide
+Montează
+Gratuit
+Deținut
+Folosește
+Activ
+Se deblochează la Nv {0}
+Nivelul {0}
+Necesită Nv {0}
+{0} monede
+Max.
+La maximum
+Complet
+Revendică recompensa
+Grozav
+Frumos
+Hai să mergem
+Bine ai venit, {0}
+Dezmembrează
+Îți mai trebuie {0} monede
+Necesită nivelul {0}
+Progres salvat
+Progres resetat
+Copiat
+Codul nu este valid
+PIN greșit
+Montează Picioarele de metal pentru năpustire
+Nicio trusă de reparații
+cumpără-le din Magazin
+Sector blocat
+Salvare încărcată
+Deblocat`,
+sv:`Cyborgstrid på arenan
+Välj ditt element. Bygg om din kropp. Bli Omega.
+Spela
+Fortsätt
+Nytt spel
+Ljud
+på
+av
+Framstegen sparas automatiskt i den här webbläsaren.
+Språk
+Välj ditt språk
+Du kan ändra det när som helst under fliken System.
+Byt språk
+Stäng
+Välj din startkraft
+Smid om din kraft
+Ditt element avgör din huvudattack och din specialförmåga. Du kan smida om det senare.
+Att byta element kostar 1,000 mynt. Din nivå, dina delar och din utrustning finns kvar.
+Skada
+Fart
+Kontroll
+Pilotens anropsnamn
+Tillbaka
+Till strid
+Smid om
+Passiv: {0}
+Låses upp på nivå {0}
+Eld
+Is
+Blixt
+Skugga
+Jord
+Kosmisk
+Luft
+Vatten
+Natur
+Gravitation
+Plasma
+Himmelsk
+Tomrum
+Tid
+Tryck för att hoppa över
+TIPS
+Klar
+Laddar
+Kärna: {0}
+Startar kärna: {0}
+Kalibrerar cybernetisk kropp
+Laddar sektorer
+Laddar {0}
+Öppnar Cyberlabbet
+Installera först din gratis Metallarm i Cyberlabbet.
+Bossar kommer i våg 5 och 10. Spara din specialförmåga till dem.
+Rusning gör dig oåtkomlig en kort stund.
+Blå klot ger XP. Gyllene klot ger mynt.
+Dina robothänder anfaller själva. Uppgradera dem tidigt.
+Börja med Övningen: där skjuter fienderna aldrig.
+Var 5:e nivå ger en ny belöning.
+{0}-pilot
+NV {0}
+MAXNIVÅ
+Skicka ut
+Cyberlabb
+Robothänder
+Arsenal
+Evolution
+Nivåer
+Följeslagare
+Verkstad
+Världsbossar
+Evenemang
+Förråd
+Butik
+Premiumbutik
+Belöningar
+Uppdrag
+Skins
+System
+Kraft
+Max-HP
+Krit
+Rustning
+Special
+Rusning
+Redo
+Låst
+Vinka
+Spänna musklerna
+Honnör
+Dansa
+Snurra
+Hoppa
+Skratta
+Din cyborg
+Svårighetsgrad
+Byt svårighetsgrad
+Övning
+Lätt
+Normal
+Medel
+Svår
+Vansinnig
+Omöjlig
+ÖVNINGSLÄGE
+Välj en sektor
+10 vågor
+bossar i våg 5 och 10
+Oändliga vågor
+boss var 5:e våg
+3 bosstrider i rad
+Boss
+Relik
+Krävd nivå {0}
+första segern ger dubbelt
+Klarad
+Nv {0}
+Uppdragsförstärkare
+XP-förstärkare
+Myntmagnet
+ägda
+Påslagna förstärkare förbrukas när uppdraget börjar. Köp fler i Butiken.
+Inställningar
+Ljudeffekter
+Musik
+Skärmskakning
+På
+Av
+Pilot
+Anropsnamn
+Spara
+Element: {0}
+Smid om kraften
+Hemlig terminal
+Ange en åtkomstkod. Ledtrådar finns under Uppdrag, bland hemliga uppgraderingar.
+Sänd
+ÅTKOMSTKOD
+Föräldrakontroll
+Köp med riktiga pengar är låsta tills en förälder eller vårdnadshavare anger en PIN-kod.
+Ställ in (endast föräldrar)
+Sparad data
+Spara nu
+Exportera kort kod
+Importera sparkod
+Återställ framsteg
+Tjänsteregister
+Insatser
+Besegrade fiender
+Besegrade bossar
+Bästa våg
+Intjänade mynt
+Öppnade lådor
+Kraftanvändningar
+Klarade sektorer
+Kontroller
+Dator
+Mobil
+VÅG {0} / {1}
+VÅG {0}
+{0} KO
+KRAFT
+RUSA
+DUBBEL
+LAGA
+UTVECKLA
+FAS {0}
+VÅG KLARAD
+VARNING
+BOSS
+BOSS BESEGRAD
+VÄRLDSBOSS NÄRMAR SIG
+VÄRLDSBOSS BESEGRAD
+MÄSTARE NÄRMAR SIG
+SEKTOR BEFRIAD
+UPPDRAG AVBRUTET
+SYSTEMFEL
+NIVÅ {0}
+DUBBEL XP
+{0} KOMBO
+Paus
+Uttryck
+Pausat
+Fortsätt
+Överge uppdraget
+Sektor befriad
+Uppdrag avbrutet
+Systemfel
+Första seger
+dubbel bonus utbetald.
+Utmärkt jobbat, pilot.
+Du behåller din XP, dina mynt och ditt byte.
+Sektor
+Nådd våg
+Fått XP
+Fått mynt
+Nivå
+Byte
+Skicka ut igen
+Tillbaka till basen
+OK
+Avbryt
+Senare
+Inte tillräckligt med mynt!
+Du har
+Du behöver
+Saknas
+Tillbaka till butiken
+Skaffa fler mynt
+Utrusta
+Utrusta nu
+Utrustad
+Ta av
+Köp
+Uppgradera
+Öppna
+Installera
+Gratis
+Ägs
+Använd
+Aktiv
+Låses upp på Nv {0}
+Nivå {0}
+Kräver Nv {0}
+{0} mynt
+Max
+Maxad
+Klar
+Hämta belöning
+Grymt
+Snyggt
+Kör
+Välkommen, {0}
+Skrota
+Du behöver {0} mynt till
+Kräver nivå {0}
+Framsteg sparade
+Framsteg återställda
+Kopierat
+Den koden är ogiltig
+Fel PIN-kod
+Installera Metallben för att rusa
+Inga reparationssatser
+köp dem i Butiken
+Sektorn är låst
+Sparning laddad
+Upplåst`,
+ru:`Бои киборгов на арене
+Выбери стихию. Перестрой своё тело. Стань Омегой.
+Играть
+Продолжить
+Новая игра
+Звук
+вкл
+выкл
+Прогресс автоматически сохраняется в этом браузере.
+Язык
+Выбери язык
+Его можно сменить в любой момент на вкладке «Система».
+Сменить язык
+Закрыть
+Выбери стартовую силу
+Перекуй свою силу
+Стихия определяет твою основную атаку и особую способность. Позже её можно перековать.
+Смена стихии стоит 1,000 монет. Уровень, детали и снаряжение сохранятся.
+Урон
+Скорость
+Контроль
+Позывной пилота
+Назад
+В бой
+Перековать
+Пассивно: {0}
+Открывается на уровне {0}
+Огонь
+Лёд
+Молния
+Тень
+Земля
+Космос
+Воздух
+Вода
+Природа
+Гравитация
+Плазма
+Небеса
+Пустота
+Время
+Нажми, чтобы пропустить
+СОВЕТ
+Готово
+Загрузка
+Ядро: {0}
+Запуск ядра: {0}
+Калибровка кибернетического тела
+Загрузка секторов
+Зарядка: {0}
+Открываем Кибер-лабораторию
+Сначала установи бесплатную Металлическую руку в Кибер-лаборатории.
+Боссы появляются на 5-й и 10-й волне. Прибереги особую способность для них.
+Рывок на мгновение делает тебя неуязвимым.
+Синие сферы дают опыт. Золотые сферы дают монеты.
+Твои роборуки атакуют сами. Улучшай их пораньше.
+Начни с Обучения: там враги никогда не стреляют.
+Каждые 5 уровней — новая награда.
+Пилот: {0}
+УР {0}
+МАКС. УРОВЕНЬ
+Вылет
+Кибер-лаборатория
+Роборуки
+Арсенал
+Эволюция
+Уровни
+Спутники
+Мастерская
+Мировые боссы
+События
+Инвентарь
+Магазин
+Премиум-магазин
+Награды
+Задания
+Облики
+Система
+Мощь
+Макс. ОЗ
+Крит
+Броня
+Особая
+Рывок
+Доступен
+Закрыто
+Помахать
+Мускулы
+Отдать честь
+Танец
+Кружиться
+Прыжок
+Смех
+Твой киборг
+Сложность
+Сменить сложность
+Обучение
+Лёгкая
+Обычная
+Средняя
+Тяжёлая
+Безумная
+Невозможная
+РЕЖИМ ОБУЧЕНИЯ
+Выбери сектор
+10 волн
+боссы на 5-й и 10-й волне
+Бесконечные волны
+босс каждую 5-ю волну
+3 битвы с боссами подряд
+Босс
+Реликвия
+Нужен уровень {0}
+первое прохождение — двойная награда
+Пройден
+Ур {0}
+Усилители миссии
+Усилитель опыта
+Магнит монет
+есть
+Включённые усилители расходуются при старте миссии. Купи ещё в Магазине.
+Настройки
+Звуковые эффекты
+Музыка
+Тряска экрана
+Вкл
+Выкл
+Пилот
+Позывной
+Сохранить
+Стихия: {0}
+Перековать силу
+Секретный терминал
+Введи код доступа. Подсказки — в Заданиях, в разделе секретных улучшений.
+Передать
+КОД ДОСТУПА
+Родительский контроль
+Покупки за реальные деньги заблокированы, пока родитель или опекун не задаст PIN-код.
+Настроить (только для родителей)
+Сохранение
+Сохранить сейчас
+Экспорт короткого кода
+Импорт кода сохранения
+Сбросить прогресс
+Послужной список
+Миссии
+Побеждено врагов
+Побеждено боссов
+Лучшая волна
+Заработано монет
+Открыто ящиков
+Применений силы
+Пройдено секторов
+Управление
+ПК
+Телефон
+ВОЛНА {0} / {1}
+ВОЛНА {0}
+{0} KO
+СИЛА
+РЫВОК
+ДУПЛЕТ
+РЕМОНТ
+ЭВОЛЮЦИЯ
+ФАЗА {0}
+ВОЛНА ПРОЙДЕНА
+ВНИМАНИЕ
+БОСС
+БОСС ПОВЕРЖЕН
+ПРИБЛИЖАЕТСЯ МИРОВОЙ БОСС
+МИРОВОЙ БОСС ПОВЕРЖЕН
+ПРИБЛИЖАЕТСЯ ЧЕМПИОН
+СЕКТОР ОСВОБОЖДЁН
+МИССИЯ ПРЕРВАНА
+СБОЙ СИСТЕМЫ
+УРОВЕНЬ {0}
+ДВОЙНОЙ ОПЫТ
+КОМБО {0}
+Пауза
+Эмоции
+Пауза
+Продолжить
+Покинуть миссию
+Сектор освобождён
+Миссия прервана
+Сбой системы
+Первое прохождение
+двойной бонус выплачен.
+Отличная работа, пилот.
+Опыт, монеты и добыча остаются у тебя.
+Сектор
+Достигнутая волна
+Получено опыта
+Получено монет
+Уровень
+Добыча
+Снова в бой
+Вернуться на базу
+ОК
+Отмена
+Позже
+Не хватает монет!
+У тебя
+Нужно
+Не хватает
+Назад в магазин
+Получить больше монет
+Надеть
+Надеть сейчас
+Надето
+Снять
+Купить
+Улучшить
+Открыть
+Установить
+Бесплатно
+Есть
+Использовать
+Активно
+Открывается на Ур {0}
+Уровень {0}
+Нужен Ур {0}
+{0} монет
+Макс.
+Максимум
+Выполнено
+Забрать награду
+Потрясающе
+Отлично
+Вперёд
+Добро пожаловать, {0}
+Разобрать
+Не хватает {0} монет
+Нужен уровень {0}
+Прогресс сохранён
+Прогресс сброшен
+Скопировано
+Этот код недействителен
+Неверный PIN
+Установи Металлические ноги, чтобы делать рывок
+Нет ремкомплектов
+купи их в Магазине
+Сектор закрыт
+Сохранение загружено
+Открыто`,
+uk:`Бої кіборгів на арені
+Обери стихію. Перебудуй своє тіло. Стань Омегою.
+Грати
+Продовжити
+Нова гра
+Звук
+увімк.
+вимк.
+Прогрес автоматично зберігається в цьому браузері.
+Мова
+Обери мову
+Її можна змінити будь-коли на вкладці «Система».
+Змінити мову
+Закрити
+Обери стартову силу
+Перекуй свою силу
+Стихія визначає твою основну атаку та особливу здібність. Пізніше її можна перекувати.
+Зміна стихії коштує 1,000 монет. Рівень, деталі та спорядження залишаться.
+Шкода
+Швидкість
+Контроль
+Позивний пілота
+Назад
+До бою
+Перекувати
+Пасивно: {0}
+Відкривається на рівні {0}
+Вогонь
+Лід
+Блискавка
+Тінь
+Земля
+Космос
+Повітря
+Вода
+Природа
+Гравітація
+Плазма
+Небеса
+Порожнеча
+Час
+Торкнись, щоб пропустити
+ПОРАДА
+Готово
+Завантаження
+Ядро: {0}
+Запуск ядра: {0}
+Калібрування кібернетичного тіла
+Завантаження секторів
+Заряджання: {0}
+Відкриваємо Кіберлабораторію
+Спершу встанови безкоштовну Металеву руку в Кіберлабораторії.
+Боси з'являються на 5-й і 10-й хвилі. Збережи особливу здібність для них.
+Ривок на мить робить тебе невразливим.
+Сині сфери дають досвід. Золоті сфери дають монети.
+Твої роборуки атакують самі. Покращуй їх якомога раніше.
+Почни з Навчання: там вороги ніколи не стріляють.
+Кожні 5 рівнів — нова нагорода.
+Пілот: {0}
+РІВ {0}
+МАКС. РІВЕНЬ
+Виліт
+Кіберлабораторія
+Роборуки
+Арсенал
+Еволюція
+Рівні
+Супутники
+Майстерня
+Світові боси
+Події
+Інвентар
+Крамниця
+Преміум-крамниця
+Нагороди
+Завдання
+Образи
+Система
+Міць
+Макс. ОЗ
+Крит
+Броня
+Особлива
+Ривок
+Доступний
+Закрито
+Помахати
+М'язи
+Віддати честь
+Танець
+Кружляти
+Стрибок
+Сміх
+Твій кіборг
+Складність
+Змінити складність
+Навчання
+Легка
+Звичайна
+Середня
+Важка
+Божевільна
+Неможлива
+РЕЖИМ НАВЧАННЯ
+Обери сектор
+10 хвиль
+боси на 5-й і 10-й хвилі
+Нескінченні хвилі
+бос кожну 5-ту хвилю
+3 битви з босами поспіль
+Бос
+Реліквія
+Потрібен рівень {0}
+перше проходження — подвійна нагорода
+Пройдено
+Рів {0}
+Підсилювачі місії
+Підсилювач досвіду
+Магніт монет
+є
+Увімкнені підсилювачі витрачаються на старті місії. Купи ще в Крамниці.
+Налаштування
+Звукові ефекти
+Музика
+Трусіння екрана
+Увімк.
+Вимк.
+Пілот
+Позивний
+Зберегти
+Стихія: {0}
+Перекувати силу
+Секретний термінал
+Введи код доступу. Підказки — у Завданнях, у розділі секретних покращень.
+Передати
+КОД ДОСТУПУ
+Батьківський контроль
+Покупки за реальні гроші заблоковано, доки батьки чи опікун не встановлять PIN-код.
+Налаштувати (лише для батьків)
+Збереження
+Зберегти зараз
+Експорт короткого коду
+Імпорт коду збереження
+Скинути прогрес
+Послужний список
+Місії
+Переможено ворогів
+Переможено босів
+Найкраща хвиля
+Зароблено монет
+Відкрито скринь
+Застосувань сили
+Пройдено секторів
+Керування
+ПК
+Телефон
+ХВИЛЯ {0} / {1}
+ХВИЛЯ {0}
+{0} KO
+СИЛА
+РИВОК
+ДУПЛЕТ
+РЕМОНТ
+ЕВОЛЮЦІЯ
+ФАЗА {0}
+ХВИЛЮ ПРОЙДЕНО
+УВАГА
+БОС
+БОСА ПЕРЕМОЖЕНО
+НАБЛИЖАЄТЬСЯ СВІТОВИЙ БОС
+СВІТОВОГО БОСА ПЕРЕМОЖЕНО
+НАБЛИЖАЄТЬСЯ ЧЕМПІОН
+СЕКТОР ЗВІЛЬНЕНО
+МІСІЮ ПЕРЕРВАНО
+ЗБІЙ СИСТЕМИ
+РІВЕНЬ {0}
+ПОДВІЙНИЙ ДОСВІД
+КОМБО {0}
+Пауза
+Емоції
+Пауза
+Продовжити
+Покинути місію
+Сектор звільнено
+Місію перервано
+Збій системи
+Перше проходження
+подвійний бонус виплачено.
+Чудова робота, пілоте.
+Досвід, монети та здобич залишаються в тебе.
+Сектор
+Досягнута хвиля
+Отримано досвіду
+Отримано монет
+Рівень
+Здобич
+Знову в бій
+Повернутися на базу
+ОК
+Скасувати
+Пізніше
+Не вистачає монет!
+У тебе
+Потрібно
+Бракує
+Назад до крамниці
+Отримати більше монет
+Вдягти
+Вдягти зараз
+Вдягнено
+Зняти
+Купити
+Покращити
+Відкрити
+Встановити
+Безкоштовно
+Є
+Використати
+Активно
+Відкривається на Рів {0}
+Рівень {0}
+Потрібен Рів {0}
+{0} монет
+Макс.
+Максимум
+Виконано
+Забрати нагороду
+Неймовірно
+Чудово
+Уперед
+Ласкаво просимо, {0}
+Розібрати
+Бракує {0} монет
+Потрібен рівень {0}
+Прогрес збережено
+Прогрес скинуто
+Скопійовано
+Цей код недійсний
+Неправильний PIN
+Встанови Металеві ноги, щоб робити ривок
+Немає ремкомплектів
+купи їх у Крамниці
+Сектор закрито
+Збереження завантажено
+Відкрито`,
+tr:`Arenada siborg savaşı
+Elementini seç. Bedenini yeniden inşa et. Omega ol.
+Oyna
+Devam et
+Yeni oyun
+Ses
+açık
+kapalı
+İlerleme bu tarayıcıda otomatik olarak kaydedilir.
+Dil
+Dilini seç
+İstediğin zaman Sistem sekmesinden değiştirebilirsin.
+Dili değiştir
+Kapat
+Başlangıç gücünü seç
+Gücünü yeniden döv
+Elementin ana saldırını ve özel yeteneğini belirler. Daha sonra yeniden dövebilirsin.
+Element değiştirmek 1,000 altın tutar. Seviyen, parçaların ve ekipmanın kalır.
+Hasar
+Hız
+Kontrol
+Pilot çağrı adı
+Geri
+Savaşa gir
+Yeniden döv
+Pasif: {0}
+{0}. seviyede açılır
+Ateş
+Buz
+Şimşek
+Gölge
+Toprak
+Kozmik
+Hava
+Su
+Doğa
+Yerçekimi
+Plazma
+Göksel
+Boşluk
+Zaman
+Geçmek için dokun
+İPUCU
+Hazır
+Yükleniyor
+{0} çekirdeği
+{0} çekirdeği başlatılıyor
+Sibernetik beden ayarlanıyor
+Sektörler yükleniyor
+{0} şarj ediliyor
+Siber Laboratuvar açılıyor
+Önce ücretsiz Metal Kolunu Siber Laboratuvar'da tak.
+Bosslar 5. ve 10. dalgada gelir. Özel yeteneğini onlara sakla.
+Atılma seni bir anlığına dokunulmaz yapar.
+Mavi küreler XP verir. Altın küreler altın verir.
+Robotik ellerin kendi başına saldırır. Onları erkenden geliştir.
+Eğitimle başla: oradaki düşmanlar asla ateş etmez.
+Her 5 seviyede yeni bir ödül gelir.
+{0} pilotu
+SV {0}
+MAKS. SEVİYE
+Göreve çık
+Siber Laboratuvar
+Robotik Eller
+Cephanelik
+Evrim
+Seviyeler
+Yoldaşlar
+Atölye
+Dünya Bossları
+Etkinlikler
+Envanter
+Mağaza
+Premium Mağaza
+Ödüller
+Görevler
+Kostümler
+Sistem
+Güç
+Maks. Can
+Kritik
+Zırh
+Özel
+Atılma
+Hazır
+Kilitli
+El salla
+Kas göster
+Selam ver
+Dans
+Dön
+Zıpla
+Gül
+Siborgun
+Zorluk
+Zorluğu değiştir
+Eğitim
+Kolay
+Normal
+Orta
+Zor
+Çılgın
+İmkânsız
+EĞİTİM MODU
+Bir sektör seç
+10 dalga
+5. ve 10. dalgada bosslar
+Sonsuz dalgalar
+her 5. dalgada boss
+Art arda 3 boss savaşı
+Boss
+Kalıntı
+Gereken seviye {0}
+ilk temizleme iki kat öder
+Temizlendi
+Sv {0}
+Görev güçlendiricileri
+XP Güçlendirici
+Altın Mıknatısı
+sahip olunan
+Açık güçlendiriciler görev başlarken harcanır. Daha fazlasını Mağaza'dan al.
+Ayarlar
+Ses efektleri
+Müzik
+Ekran sarsıntısı
+Açık
+Kapalı
+Pilot
+Çağrı adı
+Kaydet
+Element: {0}
+Gücü yeniden döv
+Gizli terminal
+Bir erişim kodu gir. İpuçları Görevler'de, gizli yükseltmelerin altında.
+Gönder
+ERİŞİM KODU
+Ebeveyn Denetimi
+Gerçek parayla satın alımlar, bir ebeveyn ya da veli PIN belirleyene kadar kilitlidir.
+Kur (yalnızca ebeveynler)
+Kayıt verisi
+Şimdi kaydet
+Kısa kodu dışa aktar
+Kayıt kodunu içe aktar
+İlerlemeyi sıfırla
+Hizmet kaydı
+Görevler
+Yenilen düşmanlar
+Yenilen bosslar
+En iyi dalga
+Kazanılan altın
+Açılan sandıklar
+Güç kullanımı
+Temizlenen sektörler
+Kontroller
+PC
+Mobil
+DALGA {0} / {1}
+DALGA {0}
+{0} KO
+GÜÇ
+ATIL
+İKİLİ
+ONAR
+EVRİM
+AŞAMA {0}
+DALGA TEMİZLENDİ
+UYARI
+BOSS
+BOSS YENİLDİ
+DÜNYA BOSSU GELİYOR
+DÜNYA BOSSU YENİLDİ
+ŞAMPİYON GELİYOR
+SEKTÖR TEMİZLENDİ
+GÖREV İPTAL EDİLDİ
+SİSTEM ARIZASI
+SEVİYE {0}
+ÇİFT XP
+{0} KOMBO
+Duraklat
+İfadeler
+Duraklatıldı
+Devam et
+Görevi bırak
+Sektör temizlendi
+Görev iptal edildi
+Sistem arızası
+İlk temizleme
+çift bonus ödendi.
+Harika iş, pilot.
+XP'n, altınların ve ganimetin korunur.
+Sektör
+Ulaşılan dalga
+Kazanılan XP
+Kazanılan altın
+Seviye
+Ganimet
+Tekrar göreve çık
+Üsse dön
+Tamam
+İptal
+Sonra
+Yeterli altın yok!
+Sende olan
+Gereken
+Eksik
+Mağazaya dön
+Daha fazla altın al
+Kuşan
+Şimdi kuşan
+Kuşanıldı
+Çıkar
+Satın al
+Geliştir
+Aç
+Tak
+Ücretsiz
+Sahip olunan
+Kullan
+Aktif
+Sv {0} ile açılır
+Seviye {0}
+Sv {0} gerekir
+{0} altın
+Maks.
+Maksimumda
+Tamamlandı
+Ödülü al
+Harika
+Güzel
+Hadi gidelim
+Hoş geldin, {0}
+Hurdaya çıkar
+{0} altın daha gerekli
+Seviye {0} gerekir
+İlerleme kaydedildi
+İlerleme sıfırlandı
+Kopyalandı
+Bu kod geçerli değil
+Yanlış PIN
+Atılmak için Metal Bacakları tak
+Tamir kiti yok
+Mağaza'dan satın al
+Sektör kilitli
+Kayıt yüklendi
+Kilidi açıldı`,
+it:`Combattimento cyborg nell'arena
+Scegli il tuo elemento. Ricostruisci il tuo corpo. Diventa l'Omega.
+Gioca
+Continua
+Nuova partita
+Audio
+sì
+no
+I progressi vengono salvati automaticamente in questo browser.
+Lingua
+Scegli la tua lingua
+Puoi cambiarla quando vuoi nella scheda Sistema.
+Cambia lingua
+Chiudi
+Scegli il tuo potere iniziale
+Riforgia il tuo potere
+Il tuo elemento determina l'attacco principale e l'abilità speciale. Puoi riforgiarlo in seguito.
+Cambiare elemento costa 1,000 monete. Livello, componenti ed equipaggiamento restano.
+Danno
+Velocità
+Controllo
+Nome in codice del pilota
+Indietro
+Entra in battaglia
+Riforgia
+Passiva: {0}
+Si sblocca al livello {0}
+Fuoco
+Ghiaccio
+Fulmine
+Ombra
+Terra
+Cosmico
+Aria
+Acqua
+Natura
+Gravità
+Plasma
+Celeste
+Vuoto
+Tempo
+Tocca per saltare
+SUGGERIMENTO
+Pronto
+Caricamento
+Nucleo {0}
+Avvio nucleo {0}
+Calibrazione del corpo cibernetico
+Caricamento dei settori
+Carica di {0}
+Apertura del Cyber Lab
+Installa prima il tuo Braccio di metallo gratuito nel Cyber Lab.
+I boss arrivano alle ondate 5 e 10. Tieni la tua mossa speciale per loro.
+Lo scatto ti rende intoccabile per un attimo.
+Le sfere blu danno XP. Le sfere d'oro danno monete.
+Le tue mani robotiche attaccano da sole. Migliorale presto.
+Inizia dal Tutorial: lì i nemici non sparano mai.
+Ogni 5 livelli arriva una nuova ricompensa.
+Pilota {0}
+LV {0}
+LIVELLO MAX
+Parti
+Cyber Lab
+Mani robotiche
+Arsenale
+Evoluzione
+Livelli
+Compagni
+Officina
+Boss mondiali
+Eventi
+Inventario
+Negozio
+Negozio Premium
+Ricompense
+Missioni
+Skin
+Sistema
+Potenza
+PS max
+Critico
+Armatura
+Speciale
+Scatto
+Attivo
+Bloccato
+Saluta
+Mostra i muscoli
+Saluto militare
+Balla
+Gira
+Salta
+Ridi
+Il tuo cyborg
+Difficoltà
+Cambia difficoltà
+Tutorial
+Facile
+Normale
+Media
+Difficile
+Folle
+Impossibile
+MODALITÀ TUTORIAL
+Scegli un settore
+10 ondate
+boss alle ondate 5 e 10
+Ondate infinite
+un boss ogni 5 ondate
+3 scontri con boss di fila
+Boss
+Reliquia
+Livello richiesto {0}
+la prima vittoria paga doppio
+Completato
+Lv {0}
+Potenziamenti missione
+Potenziatore XP
+Calamita di monete
+posseduti
+I potenziamenti attivi si consumano all'inizio della missione. Comprane altri nel Negozio.
+Impostazioni
+Effetti sonori
+Musica
+Vibrazione schermo
+Sì
+No
+Pilota
+Nome in codice
+Salva
+Elemento: {0}
+Riforgia il potere
+Terminale segreto
+Inserisci un codice di accesso. Gli indizi sono in Missioni, tra i potenziamenti segreti.
+Trasmetti
+CODICE DI ACCESSO
+Controllo genitori
+Gli acquisti con denaro reale sono bloccati finché un genitore o tutore non imposta un PIN.
+Configura (solo genitori)
+Dati di salvataggio
+Salva ora
+Esporta codice breve
+Importa codice
+Azzera i progressi
+Stato di servizio
+Missioni
+Nemici sconfitti
+Boss sconfitti
+Ondata migliore
+Monete guadagnate
+Casse aperte
+Usi del potere
+Settori completati
+Comandi
+PC
+Mobile
+ONDATA {0} / {1}
+ONDATA {0}
+{0} KO
+POTERE
+SCATTO
+DOPPIO
+RIPARA
+EVOLVI
+FASE {0}
+ONDATA SUPERATA
+ATTENZIONE
+BOSS
+BOSS SCONFITTO
+ARRIVA UN BOSS MONDIALE
+BOSS MONDIALE SCONFITTO
+ARRIVA UN CAMPIONE
+SETTORE LIBERATO
+MISSIONE ANNULLATA
+GUASTO DI SISTEMA
+LIVELLO {0}
+XP DOPPI
+COMBO {0}
+Pausa
+Emote
+In pausa
+Riprendi
+Abbandona la missione
+Settore liberato
+Missione annullata
+Guasto di sistema
+Prima vittoria
+bonus doppio pagato.
+Ottimo lavoro, pilota.
+Conservi XP, monete e bottino.
+Settore
+Ondata raggiunta
+XP ottenuti
+Monete ottenute
+Livello
+Bottino
+Riparti
+Torna alla base
+OK
+Annulla
+Più tardi
+Monete insufficienti!
+Hai
+Ti servono
+Mancano
+Torna al negozio
+Ottieni più monete
+Equipaggia
+Equipaggia ora
+Equipaggiato
+Rimuovi
+Compra
+Potenzia
+Apri
+Installa
+Gratis
+Posseduto
+Usa
+Attivo
+Si sblocca al Lv {0}
+Livello {0}
+Richiede Lv {0}
+{0} monete
+Max
+Al massimo
+Completato
+Riscuoti ricompensa
+Fantastico
+Bello
+Andiamo
+Benvenuto, {0}
+Smantella
+Ti servono altre {0} monete
+Richiede il livello {0}
+Progressi salvati
+Progressi azzerati
+Copiato
+Questo codice non è valido
+PIN errato
+Installa le Gambe di metallo per scattare
+Nessun kit di riparazione
+comprali nel Negozio
+Settore bloccato
+Salvataggio caricato
+Sbloccato`,
+nl:`Cyborggevechten in de arena
+Kies je element. Bouw je lichaam opnieuw op. Word de Omega.
+Spelen
+Doorgaan
+Nieuw spel
+Geluid
+aan
+uit
+Je voortgang wordt automatisch opgeslagen in deze browser.
+Taal
+Kies je taal
+Je kunt dit altijd wijzigen op het tabblad Systeem.
+Taal wijzigen
+Sluiten
+Kies je startkracht
+Smeed je kracht om
+Je element bepaalt je hoofdaanval en je speciale vaardigheid. Je kunt het later omsmeden.
+Van element wisselen kost 1,000 munten. Je level, onderdelen en uitrusting blijven.
+Schade
+Snelheid
+Controle
+Pilotennaam
+Terug
+Ten strijde
+Omsmeden
+Passief: {0}
+Ontgrendeld op level {0}
+Vuur
+IJs
+Bliksem
+Schaduw
+Aarde
+Kosmisch
+Lucht
+Water
+Natuur
+Zwaartekracht
+Plasma
+Hemels
+Leegte
+Tijd
+Tik om over te slaan
+TIP
+Klaar
+Laden
+{0}-kern
+{0}-kern opstarten
+Cybernetisch lichaam kalibreren
+Sectoren laden
+{0} opladen
+Cyberlab openen
+Installeer eerst je gratis Metalen arm in het Cyberlab.
+Bazen komen in golf 5 en 10. Bewaar je speciale aanval voor hen.
+Een dash maakt je even onaantastbaar.
+Blauwe bollen geven XP. Gouden bollen geven munten.
+Je robothanden vallen zelf aan. Upgrade ze vroeg.
+Begin met de Tutorial: vijanden schieten daar nooit.
+Elke 5 levels krijg je een nieuwe beloning.
+{0}-piloot
+LV {0}
+MAX LEVEL
+Inzetten
+Cyberlab
+Robothanden
+Arsenaal
+Evolutie
+Levels
+Metgezellen
+Werkplaats
+Wereldbazen
+Evenementen
+Inventaris
+Winkel
+Premiumwinkel
+Beloningen
+Missies
+Skins
+Systeem
+Kracht
+Max. HP
+Crit
+Pantser
+Speciaal
+Dash
+Beschikbaar
+Vergrendeld
+Zwaaien
+Spierballen
+Salueren
+Dansen
+Draaien
+Springen
+Lachen
+Jouw cyborg
+Moeilijkheid
+Moeilijkheid wijzigen
+Tutorial
+Makkelijk
+Normaal
+Gemiddeld
+Moeilijk
+Waanzinnig
+Onmogelijk
+TUTORIALMODUS
+Kies een sector
+10 golven
+bazen in golf 5 en 10
+Eindeloze golven
+elke 5e golf een baas
+3 baasgevechten achter elkaar
+Baas
+Relikwie
+Vereist level {0}
+eerste overwinning betaalt dubbel
+Voltooid
+Lv {0}
+Missieboosters
+XP-booster
+Muntmagneet
+in bezit
+Ingeschakelde boosters worden verbruikt als de missie start. Koop er meer in de Winkel.
+Instellingen
+Geluidseffecten
+Muziek
+Schermschudden
+Aan
+Uit
+Piloot
+Roepnaam
+Opslaan
+Element: {0}
+Kracht omsmeden
+Geheime terminal
+Voer een toegangscode in. Hints staan bij Missies, onder geheime upgrades.
+Verzenden
+TOEGANGSCODE
+Ouderlijk toezicht
+Aankopen met echt geld zijn geblokkeerd tot een ouder of voogd een pincode instelt.
+Instellen (alleen ouders)
+Opgeslagen gegevens
+Nu opslaan
+Korte code exporteren
+Code importeren
+Voortgang wissen
+Staat van dienst
+Missies
+Verslagen vijanden
+Verslagen bazen
+Beste golf
+Verdiende munten
+Geopende kisten
+Krachtgebruik
+Voltooide sectoren
+Besturing
+PC
+Mobiel
+GOLF {0} / {1}
+GOLF {0}
+{0} KO
+KRACHT
+DASH
+DUO
+HERSTEL
+EVOLUEER
+FASE {0}
+GOLF VOLTOOID
+WAARSCHUWING
+BAAS
+BAAS VERSLAGEN
+WERELDBAAS NADERT
+WERELDBAAS VERSLAGEN
+KAMPIOEN NADERT
+SECTOR BEVRIJD
+MISSIE AFGEBROKEN
+SYSTEEMSTORING
+LEVEL {0}
+DUBBELE XP
+{0} COMBO
+Pauze
+Emotes
+Gepauzeerd
+Hervatten
+Missie opgeven
+Sector bevrijd
+Missie afgebroken
+Systeemstoring
+Eerste overwinning
+dubbele bonus uitbetaald.
+Uitstekend werk, piloot.
+Je houdt je XP, munten en buit.
+Sector
+Bereikte golf
+Verdiende XP
+Verdiende munten
+Level
+Buit
+Opnieuw inzetten
+Terug naar de basis
+OK
+Annuleren
+Later
+Niet genoeg munten!
+Je hebt
+Je hebt nodig
+Tekort
+Terug naar de winkel
+Meer munten halen
+Uitrusten
+Nu uitrusten
+Uitgerust
+Afdoen
+Kopen
+Upgraden
+Openen
+Installeren
+Gratis
+In bezit
+Gebruiken
+Actief
+Ontgrendeld op Lv {0}
+Level {0}
+Vereist Lv {0}
+{0} munten
+Max
+Maximaal
+Voltooid
+Beloning ophalen
+Geweldig
+Mooi
+Daar gaan we
+Welkom, {0}
+Slopen
+Je hebt nog {0} munten nodig
+Vereist level {0}
+Voortgang opgeslagen
+Voortgang gewist
+Gekopieerd
+Die code is ongeldig
+Verkeerde pincode
+Installeer Metalen benen om te dashen
+Geen reparatiesets
+koop ze in de Winkel
+Sector vergrendeld
+Opslag geladen
+Ontgrendeld`,
+pl:`Walka cyborgów na arenie
+Wybierz żywioł. Odbuduj swoje ciało. Zostań Omegą.
+Graj
+Kontynuuj
+Nowa gra
+Dźwięk
+wł.
+wył.
+Postęp zapisuje się automatycznie w tej przeglądarce.
+Język
+Wybierz język
+Możesz go zmienić w każdej chwili w zakładce System.
+Zmień język
+Zamknij
+Wybierz moc startową
+Przekuj swoją moc
+Żywioł określa twój główny atak i zdolność specjalną. Możesz go później przekuć.
+Zmiana żywiołu kosztuje 1,000 monet. Poziom, części i ekwipunek zostają.
+Obrażenia
+Szybkość
+Kontrola
+Kryptonim pilota
+Wstecz
+Do walki
+Przekuj
+Pasywna: {0}
+Odblokowane na poziomie {0}
+Ogień
+Lód
+Błyskawica
+Cień
+Ziemia
+Kosmos
+Powietrze
+Woda
+Natura
+Grawitacja
+Plazma
+Niebiański
+Pustka
+Czas
+Dotknij, aby pominąć
+WSKAZÓWKA
+Gotowe
+Ładowanie
+Rdzeń: {0}
+Uruchamianie rdzenia: {0}
+Kalibracja cybernetycznego ciała
+Ładowanie sektorów
+Ładowanie: {0}
+Otwieranie Cyberlabu
+Najpierw zainstaluj darmowe Metalowe ramię w Cyberlabie.
+Bossowie pojawiają się w falach 5 i 10. Zachowaj dla nich zdolność specjalną.
+Zryw sprawia, że przez chwilę jesteś nietykalny.
+Niebieskie kule dają XP. Złote kule dają monety.
+Twoje robotyczne dłonie atakują same. Ulepsz je wcześnie.
+Zacznij od Samouczka: tam wrogowie nigdy nie strzelają.
+Co 5 poziomów czeka nowa nagroda.
+Pilot: {0}
+POZ {0}
+MAKS. POZIOM
+Wyrusz
+Cyberlab
+Robotyczne dłonie
+Arsenał
+Ewolucja
+Poziomy
+Towarzysze
+Warsztat
+Bossowie świata
+Wydarzenia
+Ekwipunek
+Sklep
+Sklep Premium
+Nagrody
+Zadania
+Skórki
+System
+Moc
+Maks. PŻ
+Kryt.
+Pancerz
+Specjalna
+Zryw
+Dostępny
+Zablokowane
+Machanie
+Prężenie
+Salut
+Taniec
+Obrót
+Skok
+Śmiech
+Twój cyborg
+Poziom trudności
+Zmień poziom trudności
+Samouczek
+Łatwy
+Normalny
+Średni
+Trudny
+Szalony
+Niemożliwy
+TRYB SAMOUCZKA
+Wybierz sektor
+10 fal
+bossowie w falach 5 i 10
+Nieskończone fale
+boss co 5 fal
+3 walki z bossami pod rząd
+Boss
+Relikt
+Wymagany poziom {0}
+pierwsze ukończenie daje podwójnie
+Ukończony
+Poz {0}
+Wzmocnienia misji
+Wzmacniacz XP
+Magnes na monety
+posiadane
+Włączone wzmocnienia zużywają się na starcie misji. Kup więcej w Sklepie.
+Ustawienia
+Efekty dźwiękowe
+Muzyka
+Wstrząsy ekranu
+Wł.
+Wył.
+Pilot
+Kryptonim
+Zapisz
+Żywioł: {0}
+Przekuj moc
+Tajny terminal
+Wpisz kod dostępu. Wskazówki są w Zadaniach, w tajnych ulepszeniach.
+Wyślij
+KOD DOSTĘPU
+Kontrola rodzicielska
+Zakupy za prawdziwe pieniądze są zablokowane, dopóki rodzic lub opiekun nie ustawi PIN-u.
+Konfiguruj (tylko rodzice)
+Zapis gry
+Zapisz teraz
+Eksportuj krótki kod
+Importuj kod zapisu
+Resetuj postęp
+Przebieg służby
+Misje
+Pokonani wrogowie
+Pokonani bossowie
+Najlepsza fala
+Zdobyte monety
+Otwarte skrzynie
+Użycia mocy
+Ukończone sektory
+Sterowanie
+PC
+Telefon
+FALA {0} / {1}
+FALA {0}
+{0} KO
+MOC
+ZRYW
+DUET
+NAPRAWA
+EWOLUCJA
+FAZA {0}
+FALA ZALICZONA
+UWAGA
+BOSS
+BOSS POKONANY
+NADCHODZI BOSS ŚWIATA
+BOSS ŚWIATA POKONANY
+NADCHODZI CZEMPION
+SEKTOR WYZWOLONY
+MISJA PRZERWANA
+AWARIA SYSTEMU
+POZIOM {0}
+PODWÓJNE XP
+COMBO {0}
+Pauza
+Emotki
+Pauza
+Wznów
+Porzuć misję
+Sektor wyzwolony
+Misja przerwana
+Awaria systemu
+Pierwsze ukończenie
+wypłacono podwójny bonus.
+Świetna robota, pilocie.
+Zachowujesz XP, monety i łupy.
+Sektor
+Osiągnięta fala
+Zdobyte XP
+Zdobyte monety
+Poziom
+Łupy
+Wyrusz ponownie
+Powrót do bazy
+OK
+Anuluj
+Później
+Za mało monet!
+Masz
+Potrzebujesz
+Brakuje
+Wróć do sklepu
+Zdobądź więcej monet
+Załóż
+Załóż teraz
+Założone
+Zdejmij
+Kup
+Ulepsz
+Otwórz
+Zainstaluj
+Za darmo
+Posiadane
+Użyj
+Aktywne
+Odblokowane na Poz {0}
+Poziom {0}
+Wymaga Poz {0}
+{0} monet
+Maks.
+Maksymalny
+Ukończone
+Odbierz nagrodę
+Super
+Nieźle
+Do dzieła
+Witaj, {0}
+Złomuj
+Brakuje ci {0} monet
+Wymaga poziomu {0}
+Postęp zapisany
+Postęp zresetowany
+Skopiowano
+Ten kod jest nieprawidłowy
+Błędny PIN
+Zainstaluj Metalowe nogi, aby wykonać zryw
+Brak zestawów naprawczych
+kup je w Sklepie
+Sektor zablokowany
+Wczytano zapis
+Odblokowano`,
+fr:`Combat de cyborgs en arène
+Choisis ton élément. Reconstruis ton corps. Deviens l'Oméga.
+Jouer
+Continuer
+Nouvelle partie
+Son
+activé
+désactivé
+La progression est enregistrée automatiquement dans ce navigateur.
+Langue
+Choisis ta langue
+Tu peux la changer à tout moment dans l'onglet Système.
+Changer de langue
+Fermer
+Choisis ton pouvoir de départ
+Reforge ton pouvoir
+Ton élément définit ton attaque principale et ta capacité spéciale. Tu pourras le reforger plus tard.
+Changer d'élément coûte 1,000 pièces. Ton niveau, tes composants et ton équipement restent.
+Dégâts
+Vitesse
+Contrôle
+Indicatif du pilote
+Retour
+Entrer au combat
+Reforger
+Passif : {0}
+Se débloque au niveau {0}
+Feu
+Glace
+Foudre
+Ombre
+Terre
+Cosmique
+Air
+Eau
+Nature
+Gravité
+Plasma
+Céleste
+Néant
+Temps
+Touche pour passer
+ASTUCE
+Prêt
+Chargement
+Noyau {0}
+Démarrage du noyau {0}
+Calibrage du corps cybernétique
+Chargement des secteurs
+Chargement : {0}
+Ouverture du Cyber Labo
+Installe d'abord ton Bras de métal gratuit dans le Cyber Labo.
+Les boss arrivent aux vagues 5 et 10. Garde ta capacité spéciale pour eux.
+La ruée te rend intouchable un instant.
+Les orbes bleus donnent de l'XP. Les orbes dorés donnent des pièces.
+Tes mains robotiques attaquent seules. Améliore-les tôt.
+Commence par le Tutoriel : les ennemis n'y tirent jamais.
+Tous les 5 niveaux, une nouvelle récompense t'attend.
+Pilote {0}
+NIV {0}
+NIVEAU MAX
+Déployer
+Cyber Labo
+Mains robotiques
+Arsenal
+Évolution
+Niveaux
+Compagnons
+Atelier
+Boss mondiaux
+Événements
+Inventaire
+Boutique
+Boutique Premium
+Récompenses
+Quêtes
+Apparences
+Système
+Puissance
+PV max
+Critique
+Armure
+Spécial
+Ruée
+Disponible
+Verrouillé
+Saluer
+Frimer
+Salut militaire
+Danser
+Tourner
+Sauter
+Rire
+Ton cyborg
+Difficulté
+Changer la difficulté
+Tutoriel
+Facile
+Normal
+Moyen
+Difficile
+Démentiel
+Impossible
+MODE TUTORIEL
+Choisis un secteur
+10 vagues
+boss aux vagues 5 et 10
+Vagues infinies
+un boss toutes les 5 vagues
+3 combats de boss d'affilée
+Boss
+Relique
+Niveau requis {0}
+la première victoire rapporte double
+Terminé
+Niv {0}
+Bonus de mission
+Booster d'XP
+Aimant à pièces
+possédés
+Les bonus activés sont consommés au début de la mission. Achètes-en d'autres à la Boutique.
+Paramètres
+Effets sonores
+Musique
+Tremblement de l'écran
+Activé
+Désactivé
+Pilote
+Indicatif
+Enregistrer
+Élément : {0}
+Reforger le pouvoir
+Terminal secret
+Entre un code d'accès. Les indices sont dans Quêtes, sous les améliorations secrètes.
+Transmettre
+CODE D'ACCÈS
+Contrôle parental
+Les achats en argent réel sont bloqués tant qu'un parent ou tuteur n'a pas défini de code PIN.
+Configurer (parents uniquement)
+Sauvegarde
+Enregistrer maintenant
+Exporter un code court
+Importer un code
+Réinitialiser la progression
+États de service
+Missions
+Ennemis vaincus
+Boss vaincus
+Meilleure vague
+Pièces gagnées
+Caisses ouvertes
+Utilisations du pouvoir
+Secteurs terminés
+Commandes
+PC
+Mobile
+VAGUE {0} / {1}
+VAGUE {0}
+{0} KO
+POUVOIR
+RUÉE
+DUO
+SOIN
+ÉVOLUER
+PHASE {0}
+VAGUE TERMINÉE
+ALERTE
+BOSS
+BOSS VAINCU
+BOSS MONDIAL EN APPROCHE
+BOSS MONDIAL VAINCU
+CHAMPION EN APPROCHE
+SECTEUR LIBÉRÉ
+MISSION ANNULÉE
+DÉFAILLANCE SYSTÈME
+NIVEAU {0}
+XP DOUBLE
+COMBO {0}
+Pause
+Émotes
+En pause
+Reprendre
+Abandonner la mission
+Secteur libéré
+Mission annulée
+Défaillance système
+Première victoire
+bonus double versé.
+Excellent travail, pilote.
+Tu gardes ton XP, tes pièces et ton butin.
+Secteur
+Vague atteinte
+XP gagnée
+Pièces gagnées
+Niveau
+Butin
+Redéployer
+Retour à la base
+OK
+Annuler
+Plus tard
+Pas assez de pièces !
+Tu as
+Il te faut
+Manquant
+Retour à la boutique
+Obtenir plus de pièces
+Équiper
+Équiper maintenant
+Équipé
+Retirer
+Acheter
+Améliorer
+Ouvrir
+Installer
+Gratuit
+Possédé
+Utiliser
+Actif
+Se débloque au Niv {0}
+Niveau {0}
+Requiert Niv {0}
+{0} pièces
+Max
+Au maximum
+Terminé
+Récupérer la récompense
+Génial
+Super
+C'est parti
+Bienvenue, {0}
+Recycler
+Il te manque {0} pièces
+Requiert le niveau {0}
+Progression enregistrée
+Progression réinitialisée
+Copié
+Ce code n'est pas valide
+Code PIN erroné
+Installe les Jambes de métal pour la ruée
+Aucun kit de réparation
+achètes-en à la Boutique
+Secteur verrouillé
+Sauvegarde chargée
+Débloqué`,
+de:`Cyborg-Arenakampf
+Wähle dein Element. Baue deinen Körper neu. Werde der Omega.
+Spielen
+Weiter
+Neues Spiel
+Ton
+an
+aus
+Der Fortschritt wird automatisch in diesem Browser gespeichert.
+Sprache
+Wähle deine Sprache
+Du kannst sie jederzeit im Tab System ändern.
+Sprache ändern
+Schließen
+Wähle deine Startkraft
+Schmiede deine Kraft neu
+Dein Element bestimmt deinen Hauptangriff und deine Spezialfähigkeit. Du kannst es später neu schmieden.
+Ein Elementwechsel kostet 1,000 Münzen. Level, Teile und Ausrüstung bleiben erhalten.
+Schaden
+Tempo
+Kontrolle
+Pilotenname
+Zurück
+In den Kampf
+Neu schmieden
+Passiv: {0}
+Ab Level {0} freigeschaltet
+Feuer
+Eis
+Blitz
+Schatten
+Erde
+Kosmos
+Luft
+Wasser
+Natur
+Gravitation
+Plasma
+Himmlisch
+Leere
+Zeit
+Tippen zum Überspringen
+TIPP
+Bereit
+Lädt
+{0}-Kern
+Starte {0}-Kern
+Kybernetischer Körper wird kalibriert
+Sektoren werden geladen
+Lade {0}
+Cyber-Labor wird geöffnet
+Installiere zuerst deinen kostenlosen Metallarm im Cyber-Labor.
+Bosse kommen in Welle 5 und 10. Spar dir deine Spezialfähigkeit für sie auf.
+Der Sprint macht dich kurz unverwundbar.
+Blaue Kugeln geben EP. Goldene Kugeln geben Münzen.
+Deine Roboterhände greifen von selbst an. Rüste sie früh auf.
+Beginne mit dem Tutorial: Dort schießen Gegner nie.
+Alle 5 Level gibt es eine neue Belohnung.
+{0}-Pilot
+LV {0}
+MAX. LEVEL
+Einsatz
+Cyber-Labor
+Roboterhände
+Arsenal
+Evolution
+Level
+Begleiter
+Werkstatt
+Weltbosse
+Events
+Inventar
+Shop
+Premium-Shop
+Belohnungen
+Quests
+Skins
+System
+Stärke
+Max. LP
+Krit
+Rüstung
+Spezial
+Sprint
+Bereit
+Gesperrt
+Winken
+Posen
+Salutieren
+Tanzen
+Drehen
+Springen
+Lachen
+Dein Cyborg
+Schwierigkeit
+Schwierigkeit ändern
+Tutorial
+Leicht
+Normal
+Mittel
+Schwer
+Wahnsinn
+Unmöglich
+TUTORIAL-MODUS
+Wähle einen Sektor
+10 Wellen
+Bosse in Welle 5 und 10
+Endlose Wellen
+Boss jede 5. Welle
+3 Bosskämpfe hintereinander
+Boss
+Relikt
+Benötigtes Level {0}
+erster Sieg zahlt doppelt
+Abgeschlossen
+Lv {0}
+Missions-Booster
+EP-Booster
+Münzmagnet
+im Besitz
+Aktivierte Booster werden beim Missionsstart verbraucht. Kaufe mehr im Shop.
+Einstellungen
+Soundeffekte
+Musik
+Bildschirmwackeln
+An
+Aus
+Pilot
+Rufname
+Speichern
+Element: {0}
+Kraft neu schmieden
+Geheimes Terminal
+Gib einen Zugangscode ein. Hinweise findest du unter Quests bei den geheimen Upgrades.
+Senden
+ZUGANGSCODE
+Kindersicherung
+Echtgeld-Käufe sind gesperrt, bis ein Elternteil oder Erziehungsberechtigter eine PIN festlegt.
+Einrichten (nur Eltern)
+Spielstand
+Jetzt speichern
+Kurzcode exportieren
+Speichercode importieren
+Fortschritt zurücksetzen
+Dienstakte
+Missionen
+Besiegte Gegner
+Besiegte Bosse
+Beste Welle
+Verdiente Münzen
+Geöffnete Kisten
+Kraft-Einsätze
+Befreite Sektoren
+Steuerung
+PC
+Handy
+WELLE {0} / {1}
+WELLE {0}
+{0} K.O.
+KRAFT
+SPRINT
+DUAL
+HEILEN
+ENTWICKELN
+PHASE {0}
+WELLE GESCHAFFT
+WARNUNG
+BOSS
+BOSS BESIEGT
+WELTBOSS NAHT
+WELTBOSS BESIEGT
+CHAMPION NAHT
+SEKTOR BEFREIT
+MISSION ABGEBROCHEN
+SYSTEMAUSFALL
+LEVEL {0}
+DOPPELTE EP
+{0} COMBO
+Pause
+Emotes
+Pausiert
+Fortsetzen
+Mission abbrechen
+Sektor befreit
+Mission abgebrochen
+Systemausfall
+Erster Sieg
+doppelter Bonus ausgezahlt.
+Hervorragende Arbeit, Pilot.
+Deine EP, Münzen und Beute bleiben erhalten.
+Sektor
+Erreichte Welle
+Erhaltene EP
+Erhaltene Münzen
+Level
+Beute
+Erneut einsetzen
+Zurück zur Basis
+OK
+Abbrechen
+Später
+Nicht genug Münzen!
+Du hast
+Du brauchst
+Es fehlen
+Zurück zum Shop
+Mehr Münzen holen
+Ausrüsten
+Jetzt ausrüsten
+Ausgerüstet
+Ablegen
+Kaufen
+Aufrüsten
+Öffnen
+Einbauen
+Gratis
+Im Besitz
+Benutzen
+Aktiv
+Ab Lv {0}
+Level {0}
+Benötigt Lv {0}
+{0} Münzen
+Max.
+Maximiert
+Abgeschlossen
+Belohnung abholen
+Super
+Klasse
+Los geht's
+Willkommen, {0}
+Verschrotten
+Dir fehlen {0} Münzen
+Benötigt Level {0}
+Fortschritt gespeichert
+Fortschritt zurückgesetzt
+Kopiert
+Dieser Code ist ungültig
+Falsche PIN
+Baue Metallbeine ein, um zu sprinten
+Keine Reparatursets
+kaufe welche im Shop
+Sektor gesperrt
+Spielstand geladen
+Freigeschaltet`,
+pt:`Combate de ciborgues na arena
+Escolha seu elemento. Reconstrua seu corpo. Torne-se o Ômega.
+Jogar
+Continuar
+Novo jogo
+Som
+ligado
+desligado
+O progresso é salvo automaticamente neste navegador.
+Idioma
+Escolha seu idioma
+Você pode mudar a qualquer momento na aba Sistema.
+Mudar idioma
+Fechar
+Escolha seu poder inicial
+Reforje seu poder
+Seu elemento define seu ataque principal e sua habilidade especial. Você pode reforjá-lo depois.
+Trocar de elemento custa 1,000 moedas. Seu nível, peças e equipamento continuam.
+Dano
+Velocidade
+Controle
+Codinome do piloto
+Voltar
+Entrar na batalha
+Reforjar
+Passiva: {0}
+Desbloqueia no nível {0}
+Fogo
+Gelo
+Raio
+Sombra
+Terra
+Cósmico
+Ar
+Água
+Natureza
+Gravidade
+Plasma
+Celestial
+Vazio
+Tempo
+Toque para pular
+DICA
+Pronto
+Carregando
+Núcleo de {0}
+Iniciando núcleo de {0}
+Calibrando corpo cibernético
+Carregando setores
+Carregando {0}
+Abrindo o Laboratório Cibernético
+Instale primeiro seu Braço de Metal grátis no Laboratório Cibernético.
+Os chefes chegam nas ondas 5 e 10. Guarde seu especial para eles.
+O avanço deixa você intocável por um instante.
+Orbes azuis dão XP. Orbes dourados dão moedas.
+Suas mãos robóticas atacam sozinhas. Melhore-as cedo.
+Comece pelo Tutorial: lá os inimigos nunca atiram.
+A cada 5 níveis há uma nova recompensa.
+Piloto de {0}
+NV {0}
+NÍVEL MÁXIMO
+Partir
+Laboratório Cibernético
+Mãos Robóticas
+Arsenal
+Evolução
+Níveis
+Companheiros
+Oficina
+Chefes Mundiais
+Eventos
+Inventário
+Loja
+Loja Premium
+Recompensas
+Missões
+Visuais
+Sistema
+Poder
+Vida máx.
+Crítico
+Armadura
+Especial
+Avanço
+Pronto
+Bloqueado
+Acenar
+Exibir
+Continência
+Dançar
+Girar
+Pular
+Rir
+Seu ciborgue
+Dificuldade
+Mudar dificuldade
+Tutorial
+Fácil
+Normal
+Médio
+Difícil
+Insano
+Impossível
+MODO TUTORIAL
+Escolha um setor
+10 ondas
+chefes nas ondas 5 e 10
+Ondas infinitas
+chefe a cada 5 ondas
+3 lutas contra chefes seguidas
+Chefe
+Relíquia
+Nível necessário {0}
+a primeira vitória paga em dobro
+Concluído
+Nv {0}
+Bônus de missão
+Bônus de XP
+Ímã de moedas
+possui
+Bônus ativados são gastos quando a missão começa. Compre mais na Loja.
+Configurações
+Efeitos sonoros
+Música
+Tremor de tela
+Ligado
+Desligado
+Piloto
+Codinome
+Salvar
+Elemento: {0}
+Reforjar poder
+Terminal secreto
+Digite um código de acesso. As dicas ficam em Missões, nas melhorias secretas.
+Transmitir
+CÓDIGO DE ACESSO
+Controle dos pais
+Compras com dinheiro real ficam bloqueadas até que um responsável defina um PIN.
+Configurar (só para os pais)
+Dados salvos
+Salvar agora
+Exportar código curto
+Importar código
+Reiniciar progresso
+Ficha de serviço
+Missões
+Inimigos derrotados
+Chefes derrotados
+Melhor onda
+Moedas ganhas
+Caixas abertas
+Usos de poder
+Setores concluídos
+Controles
+PC
+Celular
+ONDA {0} / {1}
+ONDA {0}
+{0} KO
+PODER
+AVANÇO
+DUPLO
+REPARAR
+EVOLUIR
+FASE {0}
+ONDA CONCLUÍDA
+ALERTA
+CHEFE
+CHEFE DERROTADO
+CHEFE MUNDIAL A CAMINHO
+CHEFE MUNDIAL DERROTADO
+CAMPEÃO A CAMINHO
+SETOR LIBERADO
+MISSÃO ABORTADA
+FALHA NO SISTEMA
+NÍVEL {0}
+XP EM DOBRO
+COMBO {0}
+Pausar
+Emotes
+Pausado
+Continuar
+Abandonar missão
+Setor liberado
+Missão abortada
+Falha no sistema
+Primeira vitória
+bônus em dobro pago.
+Excelente trabalho, piloto.
+Seu XP, moedas e espólios são mantidos.
+Setor
+Onda alcançada
+XP ganho
+Moedas ganhas
+Nível
+Espólios
+Partir de novo
+Voltar à base
+OK
+Cancelar
+Depois
+Moedas insuficientes!
+Você tem
+Você precisa
+Faltam
+Voltar à loja
+Conseguir mais moedas
+Equipar
+Equipar agora
+Equipado
+Desequipar
+Comprar
+Melhorar
+Abrir
+Instalar
+Grátis
+Possui
+Usar
+Ativo
+Desbloqueia no Nv {0}
+Nível {0}
+Requer Nv {0}
+{0} moedas
+Máx.
+No máximo
+Concluído
+Resgatar recompensa
+Incrível
+Legal
+Vamos lá
+Bem-vindo, {0}
+Desmontar
+Faltam {0} moedas
+Requer nível {0}
+Progresso salvo
+Progresso reiniciado
+Copiado
+Esse código não é válido
+PIN incorreto
+Instale as Pernas de Metal para usar o avanço
+Sem kits de reparo
+compre na Loja
+Setor bloqueado
+Jogo carregado
+Desbloqueado`,
+he:`קרב סייבורגים בזירה
+בחרו את היסוד שלכם. בנו מחדש את הגוף. הפכו לאומגה.
+שחק
+המשך
+משחק חדש
+צליל
+פועל
+כבוי
+ההתקדמות נשמרת אוטומטית בדפדפן הזה.
+שפה
+בחרו שפה
+אפשר לשנות אותה בכל זמן בלשונית המערכת.
+שינוי שפה
+סגור
+בחרו את הכוח ההתחלתי
+עצבו מחדש את הכוח
+היסוד קובע את המתקפה הראשית ואת היכולת המיוחדת. אפשר לשנות אותו בהמשך.
+החלפת יסוד עולה 1,000 מטבעות. הרמה, החלקים והציוד נשארים.
+נזק
+מהירות
+שליטה
+כינוי טייס
+חזרה
+היכנסו לקרב
+עיצוב מחדש
+פסיבי: {0}
+נפתח ברמה {0}
+אש
+קרח
+ברק
+צל
+אדמה
+קוסמי
+אוויר
+מים
+טבע
+כבידה
+פלזמה
+שמימי
+ריק
+זמן
+הקישו לדילוג
+טיפ
+מוכן
+טוען
+ליבת {0}
+מפעיל ליבת {0}
+מכייל גוף קיברנטי
+טוען גזרות
+טוען {0}
+פותח את מעבדת הסייבר
+התקינו קודם את זרוע המתכת החינמית במעבדת הסייבר.
+הבוסים מגיעים בגלים 5 ו-10. שמרו את היכולת המיוחדת בשבילם.
+דאש הופך אתכם לבלתי פגיעים לרגע.
+כדורים כחולים נותנים XP. כדורים זהובים נותנים מטבעות.
+הידיים הרובוטיות תוקפות לבד. שדרגו אותן מוקדם.
+התחילו באימון: האויבים שם אף פעם לא יורים.
+כל 5 רמות מביאות פרס חדש.
+טייס {0}
+רמה {0}
+רמה מקסימלית
+יציאה
+מעבדת סייבר
+ידיים רובוטיות
+נשקייה
+אבולוציה
+רמות
+שותפים
+סדנה
+בוסי עולם
+אירועים
+מלאי
+חנות
+חנות פרימיום
+פרסים
+משימות
+סקינים
+מערכת
+עוצמה
+חיים מקסימליים
+קריטי
+שריון
+מיוחד
+דאש
+זמין
+נעול
+נפנוף
+שרירים
+הצדעה
+ריקוד
+סיבוב
+קפיצה
+צחוק
+הסייבורג שלך
+רמת קושי
+שינוי רמת קושי
+אימון
+קל
+רגיל
+בינוני
+קשה
+מטורף
+בלתי אפשרי
+מצב אימון
+בחרו גזרה
+10 גלים
+בוסים בגלים 5 ו-10
+גלים אינסופיים
+בוס בכל גל חמישי
+3 קרבות בוס ברצף
+בוס
+שריד
+רמה נדרשת {0}
+ניקוי ראשון משלם כפול
+נוקה
+רמה {0}
+מגברי משימה
+מגבר XP
+מגנט מטבעות
+בבעלות
+מגברים פעילים נצרכים כשהמשימה מתחילה. קנו עוד בחנות.
+הגדרות
+אפקטים קוליים
+מוזיקה
+רעידת מסך
+פועל
+כבוי
+טייס
+כינוי
+שמור
+יסוד: {0}
+עיצוב הכוח מחדש
+מסוף סודי
+הזינו קוד גישה. רמזים נמצאים במשימות, תחת שדרוגים סודיים.
+שדר
+קוד גישה
+בקרת הורים
+רכישות בכסף אמיתי נעולות עד שהורה או אפוטרופוס מגדיר קוד PIN.
+הגדרה (להורים בלבד)
+נתוני שמירה
+שמור עכשיו
+ייצוא קוד קצר
+ייבוא קוד שמירה
+איפוס התקדמות
+רשומת שירות
+משימות
+אויבים שהובסו
+בוסים שהובסו
+הגל הטוב ביותר
+מטבעות שהורווחו
+ארגזים שנפתחו
+שימושים בכוח
+גזרות שנוקו
+שליטה
+מחשב
+נייד
+גל {0} / {1}
+גל {0}
+{0} הפלות
+כוח
+דאש
+כפול
+תיקון
+התפתחות
+שלב {0}
+הגל נוקה
+אזהרה
+בוס
+הבוס הובס
+בוס עולם מתקרב
+בוס העולם הובס
+אלוף מתקרב
+הגזרה נוקתה
+המשימה בוטלה
+כשל מערכת
+רמה {0}
+XP כפול
+קומבו {0}
+השהיה
+הבעות
+מושהה
+המשך
+נטישת המשימה
+הגזרה נוקתה
+המשימה בוטלה
+כשל מערכת
+ניקוי ראשון
+הבונוס הכפול שולם.
+עבודה מצוינת, טייס.
+ה-XP, המטבעות והשלל שלך נשמרים.
+גזרה
+הגל שהושג
+XP שהושג
+מטבעות שהושגו
+רמה
+שלל
+צאו שוב
+חזרה לבסיס
+אישור
+ביטול
+אחר כך
+אין מספיק מטבעות!
+יש לך
+צריך
+חסר
+חזרה לחנות
+קבלו עוד מטבעות
+צייד
+צייד עכשיו
+מצויד
+הסר
+קנה
+שדרג
+פתח
+התקן
+חינם
+בבעלות
+השתמש
+פעיל
+נפתח ברמה {0}
+רמה {0}
+דורש רמה {0}
+{0} מטבעות
+מקסימום
+במקסימום
+הושלם
+קבל פרס
+מדהים
+יפה
+קדימה
+ברוך הבא, {0}
+פרק
+צריך עוד {0} מטבעות
+דורש רמה {0}
+ההתקדמות נשמרה
+ההתקדמות אופסה
+הועתק
+הקוד הזה לא תקף
+PIN שגוי
+התקינו רגלי מתכת כדי לבצע דאש
+אין ערכות תיקון
+קנו אותן בחנות
+הגזרה נעולה
+השמירה נטענה
+נפתח`,
+fa:`نبرد سایبورگ در میدان
+عنصرت را انتخاب کن. بدنت را از نو بساز. اُمگا شو.
+بازی
+ادامه
+بازی جدید
+صدا
+روشن
+خاموش
+پیشرفت به‌طور خودکار در این مرورگر ذخیره می‌شود.
+زبان
+زبانت را انتخاب کن
+هر زمان می‌توانی آن را در زبانه سیستم تغییر دهی.
+تغییر زبان
+بستن
+قدرت آغازینت را انتخاب کن
+قدرتت را از نو بساز
+عنصرت حمله اصلی و توانایی ویژه‌ات را تعیین می‌کند. بعداً می‌توانی آن را تغییر دهی.
+تغییر عنصر 1,000 سکه هزینه دارد. سطح، قطعات و تجهیزاتت می‌مانند.
+آسیب
+سرعت
+کنترل
+نام خلبان
+بازگشت
+ورود به نبرد
+بازسازی
+غیرفعال: {0}
+در سطح {0} باز می‌شود
+آتش
+یخ
+صاعقه
+سایه
+زمین
+کیهانی
+هوا
+آب
+طبیعت
+گرانش
+پلاسما
+آسمانی
+خلأ
+زمان
+برای رد شدن ضربه بزن
+نکته
+آماده
+در حال بارگذاری
+هسته {0}
+راه‌اندازی هسته {0}
+کالیبره کردن بدن سایبرنتیک
+بارگذاری بخش‌ها
+شارژ {0}
+باز کردن آزمایشگاه سایبری
+اول بازوی فلزی رایگانت را در آزمایشگاه سایبری نصب کن.
+غول‌ها در موج‌های 5 و 10 می‌آیند. توانایی ویژه‌ات را برای آن‌ها نگه دار.
+دَش برای لحظه‌ای تو را آسیب‌ناپذیر می‌کند.
+گوی‌های آبی XP می‌دهند. گوی‌های طلایی سکه می‌دهند.
+دست‌های رباتیکت خودشان حمله می‌کنند. زود ارتقایشان بده.
+با آموزش شروع کن: دشمنان آنجا هرگز شلیک نمی‌کنند.
+هر 5 سطح یک جایزه جدید می‌آورد.
+خلبان {0}
+سطح {0}
+حداکثر سطح
+اعزام
+آزمایشگاه سایبری
+دست‌های رباتیک
+زرادخانه
+تکامل
+سطح‌ها
+همراهان
+کارگاه
+غول‌های جهان
+رویدادها
+موجودی
+فروشگاه
+فروشگاه ویژه
+جوایز
+مأموریت‌ها
+ظاهرها
+سیستم
+قدرت
+حداکثر سلامتی
+ضربه بحرانی
+زره
+ویژه
+دَش
+فعال
+قفل
+دست تکان دادن
+عضله‌نمایی
+احترام نظامی
+رقص
+چرخش
+پرش
+خنده
+سایبورگ تو
+سختی
+تغییر سختی
+آموزش
+آسان
+معمولی
+متوسط
+سخت
+دیوانه‌وار
+غیرممکن
+حالت آموزش
+یک بخش انتخاب کن
+10 موج
+غول در موج‌های 5 و 10
+موج‌های بی‌پایان
+غول در هر موج پنجم
+3 نبرد غول پشت سر هم
+غول
+یادگار
+سطح لازم {0}
+اولین پاک‌سازی دو برابر می‌دهد
+پاک‌سازی شد
+سطح {0}
+تقویت‌کننده‌های مأموریت
+تقویت‌کننده XP
+آهنربای سکه
+در اختیار
+تقویت‌کننده‌های روشن با شروع مأموریت مصرف می‌شوند. بیشتر از فروشگاه بخر.
+تنظیمات
+جلوه‌های صوتی
+موسیقی
+لرزش صفحه
+روشن
+خاموش
+خلبان
+نام رمز
+ذخیره
+عنصر: {0}
+بازسازی قدرت
+پایانه مخفی
+یک کد دسترسی وارد کن. سرنخ‌ها در مأموریت‌ها، زیر ارتقاهای مخفی هستند.
+ارسال
+کد دسترسی
+کنترل والدین
+خریدهای با پول واقعی قفل هستند تا وقتی که والد یا سرپرست یک PIN تنظیم کند.
+راه‌اندازی (فقط والدین)
+داده‌های ذخیره
+الان ذخیره کن
+خروجی کد کوتاه
+وارد کردن کد ذخیره
+بازنشانی پیشرفت
+پرونده خدمت
+مأموریت‌ها
+دشمنان شکست‌خورده
+غول‌های شکست‌خورده
+بهترین موج
+سکه‌های به‌دست‌آمده
+جعبه‌های بازشده
+استفاده از قدرت
+بخش‌های پاک‌شده
+کنترل‌ها
+رایانه
+موبایل
+موج {0} / {1}
+موج {0}
+{0} حذف
+قدرت
+دَش
+دوگانه
+تعمیر
+تکامل
+مرحله {0}
+موج پاک شد
+هشدار
+غول
+غول شکست خورد
+غول جهان در راه است
+غول جهان شکست خورد
+قهرمان در راه است
+بخش پاک‌سازی شد
+مأموریت لغو شد
+خرابی سیستم
+سطح {0}
+XP دو برابر
+کمبو {0}
+مکث
+شکلک‌ها
+متوقف شد
+ادامه
+رها کردن مأموریت
+بخش پاک‌سازی شد
+مأموریت لغو شد
+خرابی سیستم
+اولین پاک‌سازی
+پاداش دو برابر پرداخت شد.
+کارت عالی بود، خلبان.
+XP، سکه‌ها و غنائمت حفظ می‌شوند.
+بخش
+موج رسیده
+XP به‌دست‌آمده
+سکه‌های به‌دست‌آمده
+سطح
+غنائم
+اعزام دوباره
+بازگشت به پایگاه
+باشه
+لغو
+بعداً
+سکه کافی نیست!
+داری
+لازم داری
+کم داری
+بازگشت به فروشگاه
+سکه بیشتر بگیر
+تجهیز
+همین حالا تجهیز کن
+تجهیز شده
+برداشتن
+خرید
+ارتقا
+باز کردن
+نصب
+رایگان
+در اختیار
+استفاده
+فعال
+در سطح {0} باز می‌شود
+سطح {0}
+نیاز به سطح {0}
+{0} سکه
+حداکثر
+به حداکثر رسید
+کامل شد
+دریافت جایزه
+عالی
+خوبه
+بزن بریم
+خوش آمدی، {0}
+اسقاط
+{0} سکه دیگر لازم داری
+نیاز به سطح {0}
+پیشرفت ذخیره شد
+پیشرفت بازنشانی شد
+کپی شد
+این کد معتبر نیست
+PIN اشتباه
+برای دَش پاهای فلزی نصب کن
+کیت تعمیر نداری
+از فروشگاه بخرشان
+بخش قفل است
+ذخیره بارگذاری شد
+باز شد`,
+es:`Combate de cíborgs en la arena
+Elige tu elemento. Reconstruye tu cuerpo. Conviértete en el Omega.
+Jugar
+Continuar
+Nueva partida
+Sonido
+sí
+no
+El progreso se guarda automáticamente en este navegador.
+Idioma
+Elige tu idioma
+Puedes cambiarlo cuando quieras en la pestaña Sistema.
+Cambiar idioma
+Cerrar
+Elige tu poder inicial
+Reforja tu poder
+Tu elemento define tu ataque principal y tu habilidad especial. Puedes reforjarlo después.
+Cambiar de elemento cuesta 1,000 monedas. Conservas tu nivel, piezas y equipo.
+Daño
+Velocidad
+Control
+Nombre de piloto
+Atrás
+Entrar en combate
+Reforjar
+Pasiva: {0}
+Se desbloquea en el nivel {0}
+Fuego
+Hielo
+Rayo
+Sombra
+Tierra
+Cósmico
+Aire
+Agua
+Naturaleza
+Gravedad
+Plasma
+Celestial
+Vacío
+Tiempo
+Toca para saltar
+CONSEJO
+Listo
+Cargando
+Núcleo de {0}
+Iniciando núcleo de {0}
+Calibrando cuerpo cibernético
+Cargando sectores
+Cargando {0}
+Abriendo el Laboratorio Cibernético
+Primero instala tu Brazo de Metal gratis en el Laboratorio Cibernético.
+Los jefes llegan en las oleadas 5 y 10. Guarda tu especial para ellos.
+El impulso te hace intocable por un momento.
+Los orbes azules dan XP. Los orbes dorados dan monedas.
+Tus manos robóticas atacan solas. Mejóralas pronto.
+Empieza con el Tutorial: allí los enemigos nunca disparan.
+Cada 5 niveles hay una nueva recompensa.
+Piloto de {0}
+NV {0}
+NIVEL MÁXIMO
+Desplegar
+Laboratorio Cibernético
+Manos Robóticas
+Arsenal
+Evolución
+Niveles
+Compañeros
+Taller
+Jefes Mundiales
+Eventos
+Inventario
+Tienda
+Tienda Premium
+Recompensas
+Misiones
+Aspectos
+Sistema
+Poder
+Vida máx.
+Crítico
+Armadura
+Especial
+Impulso
+Activo
+Bloqueado
+Saludar
+Presumir
+Saludo militar
+Bailar
+Girar
+Saltar
+Reír
+Tu cíborg
+Dificultad
+Cambiar dificultad
+Tutorial
+Fácil
+Normal
+Media
+Difícil
+Demencial
+Imposible
+MODO TUTORIAL
+Elige un sector
+10 oleadas
+jefes en las oleadas 5 y 10
+Oleadas infinitas
+jefe cada 5 oleadas
+3 combates de jefe seguidos
+Jefe
+Reliquia
+Nivel requerido {0}
+la primera victoria paga el doble
+Completado
+Nv {0}
+Potenciadores de misión
+Potenciador de XP
+Imán de monedas
+tienes
+Los potenciadores activados se gastan al empezar la misión. Compra más en la Tienda.
+Ajustes
+Efectos de sonido
+Música
+Vibración de pantalla
+Sí
+No
+Piloto
+Nombre en clave
+Guardar
+Elemento: {0}
+Reforjar poder
+Terminal secreta
+Introduce un código de acceso. Las pistas están en Misiones, en mejoras secretas.
+Transmitir
+CÓDIGO DE ACCESO
+Control parental
+Las compras con dinero real están bloqueadas hasta que un padre o tutor configure un PIN.
+Configurar (solo padres)
+Datos guardados
+Guardar ahora
+Exportar código corto
+Importar código
+Reiniciar progreso
+Historial de servicio
+Misiones
+Enemigos derrotados
+Jefes derrotados
+Mejor oleada
+Monedas ganadas
+Cajas abiertas
+Usos de poder
+Sectores completados
+Controles
+PC
+Móvil
+OLEADA {0} / {1}
+OLEADA {0}
+{0} KO
+PODER
+IMPULSO
+DOBLE
+REPARAR
+EVOLUCIONAR
+FASE {0}
+OLEADA SUPERADA
+PELIGRO
+JEFE
+JEFE DERROTADO
+SE ACERCA UN JEFE MUNDIAL
+JEFE MUNDIAL DERROTADO
+SE ACERCA UN CAMPEÓN
+SECTOR LIBERADO
+MISIÓN ABORTADA
+FALLO DEL SISTEMA
+NIVEL {0}
+XP DOBLE
+COMBO {0}
+Pausa
+Gestos
+En pausa
+Reanudar
+Abandonar misión
+Sector liberado
+Misión abortada
+Fallo del sistema
+Primera victoria
+bonificación doble pagada.
+Excelente trabajo, piloto.
+Conservas tu XP, monedas y botín.
+Sector
+Oleada alcanzada
+XP obtenida
+Monedas obtenidas
+Nivel
+Botín
+Desplegar de nuevo
+Volver a la base
+Aceptar
+Cancelar
+Más tarde
+¡No tienes suficientes monedas!
+Tienes
+Necesitas
+Faltan
+Volver a la tienda
+Conseguir más monedas
+Equipar
+Equipar ahora
+Equipado
+Quitar
+Comprar
+Mejorar
+Abrir
+Instalar
+Gratis
+En propiedad
+Usar
+Activo
+Se desbloquea en Nv {0}
+Nivel {0}
+Requiere Nv {0}
+{0} monedas
+Máx.
+Al máximo
+Completado
+Reclamar recompensa
+Genial
+Bien
+¡Vamos!
+Bienvenido, {0}
+Desguazar
+Te faltan {0} monedas
+Requiere nivel {0}
+Progreso guardado
+Progreso reiniciado
+Copiado
+Ese código no es válido
+PIN incorrecto
+Instala las Piernas de Metal para usar el impulso
+Sin kits de reparación
+cómpralos en la Tienda
+Sector bloqueado
+Partida cargada
+Desbloqueado`,
+ar:`قتال السايبورغ في الحلبة
+اختر عنصرك. أعد بناء جسدك. كن الأوميغا.
+العب
+متابعة
+لعبة جديدة
+الصوت
+تشغيل
+إيقاف
+يُحفظ التقدم تلقائيًا في هذا المتصفح.
+اللغة
+اختر لغتك
+يمكنك تغييرها في أي وقت من تبويب النظام.
+تغيير اللغة
+إغلاق
+اختر قوتك الأولى
+أعد تشكيل قوتك
+عنصرك يحدد هجومك الرئيسي وقدرتك الخاصة. يمكنك تغييره لاحقًا.
+تغيير العنصر يكلّف 1,000 عملة. يبقى مستواك وقطعك ومعداتك.
+الضرر
+السرعة
+السيطرة
+اسم الطيار
+رجوع
+ادخل المعركة
+إعادة تشكيل
+سلبي: {0}
+يُفتح عند المستوى {0}
+النار
+الجليد
+البرق
+الظل
+الأرض
+الكون
+الهواء
+الماء
+الطبيعة
+الجاذبية
+البلازما
+السماوي
+الفراغ
+الزمن
+اضغط للتخطي
+نصيحة
+جاهز
+جارٍ التحميل
+نواة {0}
+تشغيل نواة {0}
+معايرة الجسد السيبراني
+تحميل القطاعات
+شحن {0}
+فتح المختبر السيبراني
+ركّب ذراعك المعدنية المجانية في المختبر السيبراني أولًا.
+يصل الزعماء في الموجتين 5 و10. احتفظ بقدرتك الخاصة لهم.
+الاندفاع يجعلك منيعًا للحظة.
+الكرات الزرقاء تمنح الخبرة. الكرات الذهبية تمنح العملات.
+يداك الآليتان تهاجمان وحدهما. طوّرهما مبكرًا.
+ابدأ بالتدريب: الأعداء هناك لا يطلقون النار أبدًا.
+كل 5 مستويات تجلب مكافأة جديدة.
+طيار {0}
+مستوى {0}
+أقصى مستوى
+انطلق
+المختبر السيبراني
+الأيدي الآلية
+الترسانة
+التطور
+المستويات
+الرفاق
+الورشة
+زعماء العالم
+الفعاليات
+المخزون
+المتجر
+المتجر المميز
+المكافآت
+المهام
+المظاهر
+النظام
+القوة
+أقصى صحة
+ضربة حرجة
+الدرع
+خاص
+اندفاع
+متاح
+مقفل
+تلويح
+استعراض
+تحية
+رقص
+دوران
+قفز
+ضحك
+السايبورغ الخاص بك
+الصعوبة
+تغيير الصعوبة
+تدريب
+سهل
+عادي
+متوسط
+صعب
+جنوني
+مستحيل
+وضع التدريب
+اختر قطاعًا
+10 موجات
+زعماء في الموجتين 5 و10
+موجات لا نهائية
+زعيم كل 5 موجات
+3 معارك زعماء متتالية
+الزعيم
+أثر
+المستوى المطلوب {0}
+أول إنهاء يمنح الضعف
+تم إنهاؤه
+مستوى {0}
+معززات المهمة
+معزز الخبرة
+مغناطيس العملات
+مملوك
+المعززات المفعّلة تُستهلك عند بدء المهمة. اشترِ المزيد من المتجر.
+الإعدادات
+المؤثرات الصوتية
+الموسيقى
+اهتزاز الشاشة
+تشغيل
+إيقاف
+الطيار
+الاسم الحركي
+حفظ
+العنصر: {0}
+إعادة تشكيل القوة
+المحطة السرية
+أدخل رمز الوصول. التلميحات في المهام، تحت الترقيات السرية.
+إرسال
+رمز الوصول
+الرقابة الأبوية
+الشراء بأموال حقيقية مقفل حتى يضع أحد الوالدين أو الوصي رمز PIN.
+إعداد (للوالدين فقط)
+بيانات الحفظ
+احفظ الآن
+تصدير رمز قصير
+استيراد رمز الحفظ
+إعادة ضبط التقدم
+سجل الخدمة
+المهمات
+الأعداء المهزومون
+الزعماء المهزومون
+أفضل موجة
+العملات المكتسبة
+الصناديق المفتوحة
+مرات استخدام القوة
+القطاعات المحررة
+التحكم
+الكمبيوتر
+الجوال
+الموجة {0} / {1}
+الموجة {0}
+{0} إقصاء
+قوة
+اندفاع
+مزدوج
+إصلاح
+تطور
+المرحلة {0}
+اكتملت الموجة
+تحذير
+زعيم
+هُزم الزعيم
+زعيم العالم قادم
+هُزم زعيم العالم
+البطل قادم
+تم تحرير القطاع
+أُلغيت المهمة
+عطل في النظام
+المستوى {0}
+خبرة مضاعفة
+كومبو {0}
+إيقاف مؤقت
+تعابير
+متوقف مؤقتًا
+استئناف
+التخلي عن المهمة
+تم تحرير القطاع
+أُلغيت المهمة
+عطل في النظام
+أول إنهاء
+دُفعت المكافأة المضاعفة.
+عمل رائع أيها الطيار.
+تحتفظ بخبرتك وعملاتك وغنائمك.
+القطاع
+الموجة التي بلغتها
+الخبرة المكتسبة
+العملات المكتسبة
+المستوى
+الغنائم
+انطلق مجددًا
+العودة إلى القاعدة
+حسنًا
+إلغاء
+لاحقًا
+لا تكفي العملات!
+لديك
+تحتاج
+الناقص
+العودة إلى المتجر
+احصل على المزيد من العملات
+تجهيز
+جهّز الآن
+مُجهّز
+إزالة
+شراء
+ترقية
+فتح
+تركيب
+مجاني
+مملوك
+استخدام
+نشط
+يُفتح عند المستوى {0}
+المستوى {0}
+يتطلب المستوى {0}
+{0} عملة
+الأقصى
+بأقصى مستوى
+مكتمل
+استلم المكافأة
+رائع
+جميل
+هيا بنا
+مرحبًا، {0}
+تفكيك
+تحتاج {0} عملة إضافية
+يتطلب المستوى {0}
+تم حفظ التقدم
+تمت إعادة ضبط التقدم
+تم النسخ
+هذا الرمز غير صالح
+رمز PIN خاطئ
+ركّب الأرجل المعدنية للاندفاع
+لا توجد أدوات إصلاح
+اشترها من المتجر
+القطاع مقفل
+تم تحميل الحفظ
+تم الفتح`,
+};
+/* [pattern, English template, loose]. Text captures must translate too, unless the pattern is loose (names stay English). */
+const I18P=[[/^WAVE (\d+) \/ (\d+)$/,'WAVE {0} / {1}'],[/^WAVE (\d+)$/,'WAVE {0}'],[/^(\d+) KO$/,'{0} KO'],[/^LV ([\d,]+)$/,'LV {0}'],[/^LEVEL ([\d,]+)$/,'LEVEL {0}'],[/^PHASE (\d+)$/,'PHASE {0}'],[/^(\d+) COMBO$/,'{0} COMBO'],
+ [/^Lv ([\d,.]+[KMB]?)$/,'Lv {0}'],[/^Level ([\d,.]+[KMB]?)$/,'Level {0}'],[/^Required level ([\d,]+)$/,'Required level {0}'],[/^Requires level ([\d,]+)$/,'Requires level {0}'],[/^Requires Lv ([\d,]+)$/,'Requires Lv {0}'],
+ [/^Unlocks at Lv ([\d,]+)$/,'Unlocks at Lv {0}'],[/^Unlocks at level ([\d,]+)$/,'Unlocks at level {0}'],[/^Need ([\d,.]+[KMB]?) more coins$/,'Need {0} more coins'],[/^([\d,.]+[KMB]?) coins$/,'{0} coins'],
+ [/^Welcome, (.+)$/,'Welcome, {0}',1],[/^Passive: (.+)$/,'Passive: {0}',1],[/^Charging (.+)$/,'Charging {0}',1],[/^Element: (.+)$/,'Element: {0}'],[/^Booting (.+) core$/,'Booting {0} core'],[/^(.+) core$/,'{0} core'],[/^(.+) pilot$/,'{0} pilot'],
+ [/^(\d+) (.+)$/,'{0} {1}'],[/^(Insane|Impossible) (I{1,3})$/,'{0} {1}'],[/^(.+): (on|off|On|Off)$/,'{0}: {1}']];
+const I18NUM=/^[\d\s,.\/%×+\-−KMB]*$/;
+let LANG='en',I18M=null;const I18C=new Map(),I18D={};
+try{const v=localStorage.getItem(LKEY);if(langDef(v))LANG=v}catch(e){}
+function i18map(c){if(I18D[c])return I18D[c];const m=new Map(),src=I18T[c];if(src){const L=src.split('\n');I18K.forEach((k,i)=>{const v=(L[i]||'').trim();if(v)m.set(k,v)})}return I18D[c]=m}
+function i18core(s){const v=I18M.get(s);if(v)return v;
+ if(s.includes(' · ')){let any=0;const o=s.split(' · ').map(p=>{const t=p&&i18core(p);if(t){any=1;return t}return p});return any?o.join(' · '):null}
+ for(const [re,k,loose] of I18P){const m=s.match(re);if(!m)continue;let ok=1;const caps=m.slice(1).map(x=>{if(I18NUM.test(x))return x;const t=i18core(x);if(t==null){if(!loose)ok=0;return x}return t});if(!ok)continue;
+  const tpl=I18M.get(k);if(!tpl&&caps.every((x,i)=>x===m[i+1]))continue;return (tpl||k).replace(/\{(\d)\}/g,(_,i)=>caps[+i])}
+ return null}
+function i18tr(s){if(LANG==='en'||!s)return s;let r=I18C.get(s);if(r!==undefined)return r;r=s;const m=s.match(/^(\s*[·•]?\s*)([\s\S]*?)([\s:…]*)$/);if(m&&m[2]){const t=i18core(m[2]);if(t!=null)r=m[1]+t+m[3]}if(I18C.size>5000)I18C.clear();I18C.set(s,r);return r}
+const I18N=new WeakMap(),I18A=new WeakMap(),IATTR=['aria-label','placeholder','title'],I18SKIP='script,style,textarea,[translate=no]';
+function i18text(n){const p=n.parentElement;if(!p||p.closest(I18SKIP))return;const v=n.nodeValue,r=I18N.get(n),src=r&&v===r[1]?r[0]:v;if(!/[A-Za-z]/.test(src)){if(r)I18N.delete(n);return}const out=i18tr(src);I18N.set(n,[src,out]);if(out!==v)n.nodeValue=out}
+function i18attr(el,a){const v=el.getAttribute(a);if(v==null||el.closest(I18SKIP))return;let m=I18A.get(el);if(!m)I18A.set(el,m={});const r=m[a],src=r&&v===r[1]?r[0]:v,out=i18tr(src);m[a]=[src,out];if(out!==v)el.setAttribute(a,out)}
+function i18walk(root){if(root.nodeType===3){i18text(root);return}if(root.nodeType!==1)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))i18text(n);for(const a of IATTR){if(root.hasAttribute(a))i18attr(root,a);root.querySelectorAll('['+a+']').forEach(e=>i18attr(e,a))}}
+const I18O=new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')i18text(m.target);else if(m.type==='attributes')i18attr(m.target,m.attributeName);else m.addedNodes.forEach(i18walk)}});
+function setLang(c,boot){if(!langDef(c))c='en';LANG=c;I18M=i18map(c);I18C.clear();if(!boot)try{localStorage.setItem(LKEY,c)}catch(e){}
+ const h=document.documentElement;h.lang=c;h.dir=langDef(c)[3]?'rtl':'ltr';I18O.disconnect();i18walk(document.body);
+ if(c!=='en')I18O.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:IATTR});langBtn()}
+function langBtn(){let b=$('#bLang');if(!b){b=document.createElement('button');b.className='btn ghost';b.id='bLang';b.dataset.act='langOpen';$('#bSnd').after(b)}b.innerHTML=`<span>Language</span> · <span translate="no">${langDef(LANG)[1]}</span>`}
+function langScreen(first){let el=$('#langScr');if(!el){el=document.createElement('div');el.id='langScr';el.className='lscr';el.setAttribute('role','dialog');document.body.appendChild(el)}
+ el.dataset.first=first?1:'';
+ el.innerHTML=`<div class="lbox"><h2 class="h2">Choose your language</h2><p class="sub">You can change it any time in the System tab.</p><div class="lgrid">${LANGS.map(([c,n,e,r])=>`<button class="lopt ${c===LANG?'on':''}" data-act="langPick" data-arg="${c}" lang="${c}" dir="${r?'rtl':'ltr'}" translate="no" aria-pressed="${c===LANG}"><b>${n}</b><small>${e}</small></button>`).join('')}</div><div class="lfoot"><button class="btn big pri" data-act="langClose">${first?'Continue':'Close'}</button></div></div>`;
+ el.classList.add('on');i18walk(el)}
+{const st=document.createElement('style');st.textContent=`.lscr{position:fixed;inset:0;z-index:25;display:none;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;background:rgba(2,5,10,.88);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}.lscr.on{display:grid}
+.lbox{width:min(940px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:var(--pan);border:1px solid var(--ln2);padding:clamp(14px,3vw,26px);box-shadow:0 0 40px rgba(62,242,255,.15)}
+.lbox .h2{margin:0 0 6px}.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:16px 0}
+.lopt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:10px 14px;min-height:58px;background:rgba(8,16,30,.9);border:1px solid var(--ln);color:var(--ink);cursor:pointer;text-align:start;font:700 18px Rajdhani,system-ui,sans-serif}
+.lopt small{font-size:12px;font-weight:600;color:var(--mu)}.lopt:hover{border-color:var(--ln2)}.lopt.on{border-color:var(--ok);box-shadow:0 0 14px rgba(93,255,155,.3) inset}
+.lopt:focus-visible{outline:2px solid var(--cy);outline-offset:2px}.lfoot{display:flex;justify-content:center}
+[dir=rtl] #s-game .hud,[dir=rtl] #s-game .ctrl,[dir=rtl] #s-game .khelp,[dir=rtl] #s-game .emobar{direction:ltr}
+[dir=rtl] body *{unicode-bidi:plaintext}
+html:is([lang=ar],[lang=fa],[lang=hi],[lang=th]) body *{letter-spacing:0!important}`;document.head.appendChild(st)}
+{const _t=tSystem;tSystem=function(){return `<div class="sect">Language</div><div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><b translate="no" style="font-size:20px">${langDef(LANG)[1]}</b><button class="btn sm pri" data-act="langOpen">Change language</button></div></div>`+_t()}}
+let langAsked=1;try{langAsked=localStorage.getItem(LKEY)!==null}catch(e){}
+{const _i=initTitle;initTitle=function(){_i();langBtn();if(!langAsked){langAsked=1;langScreen(1)}}}
+Object.assign(ACT,{
+ langOpen(){langScreen(0)},
+ langPick(c){setLang(c);const el=$('#langScr');langScreen(!!(el&&el.dataset.first));if(cur==='s-hub')renderHub()},
+ langClose(){const el=$('#langScr');if(el)el.classList.remove('on');try{if(localStorage.getItem(LKEY)===null)localStorage.setItem(LKEY,LANG)}catch(e){}}
+});
+setLang(LANG,1);
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
