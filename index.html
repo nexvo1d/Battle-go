@@ -13130,112 +13130,166 @@ const difWin=()=>MOD.classList.contains('on')&&!!MOD.querySelector('.dfgrid');
 const DIFK=`Last step: pick how hard your missions are. Open the Deploy tab.
 Press Change difficulty.
 Choose Easy. Enemies deal half damage and there are fewer of them. It is the best start for new pilots.
-Choose Easy to finish the tutorial.`.split('\n');
+Choose Easy to finish the tutorial.
+Win a mission on Tutorial or Easy
+Normal unlocked: you won a mission on Easy.`.split('\n');
 const DIFI18={
 ar:`خطوة أخيرة: اختر مدى صعوبة مهامك. افتح تبويب انطلق.
 اضغط تغيير الصعوبة.
 اختر سهل. الأعداء يسببون نصف الضرر وعددهم أقل. إنها أفضل بداية للطيارين الجدد.
-اختر سهل لإنهاء الدرس التعليمي.`,
+اختر سهل لإنهاء الدرس التعليمي.
+افز بمهمة في تدريب أو سهل
+تم فتح عادي: فزت بمهمة في سهل.`,
 he:`צעד אחרון: בחרו כמה קשות יהיו המשימות. פתחו את לשונית יציאה.
 לחצו על שינוי רמת קושי.
 בחרו קל. האויבים גורמים חצי נזק ויש פחות מהם. זו ההתחלה הטובה ביותר לטייסים חדשים.
-בחרו קל כדי לסיים את ההדרכה.`,
+בחרו קל כדי לסיים את ההדרכה.
+נצחו במשימה ברמת אימון או קל
+רגיל נפתח: ניצחתם במשימה ברמת קל.`,
 fa:`گام آخر: انتخاب کنید مأموریت‌هایتان چقدر سخت باشند. زبانه اعزام را باز کنید.
 تغییر سختی را بزنید.
 آسان را انتخاب کنید. دشمنان نصف آسیب می‌زنند و تعدادشان کمتر است. بهترین شروع برای خلبان‌های تازه‌کار است.
-برای پایان آموزش، آسان را انتخاب کنید.`,
+برای پایان آموزش، آسان را انتخاب کنید.
+یک مأموریت را در آموزش یا آسان ببرید
+معمولی باز شد: یک مأموریت را در آسان بردید.`,
 es:`Último paso: elige lo difíciles que serán tus misiones. Abre la pestaña Desplegar.
 Pulsa Cambiar dificultad.
 Elige Fácil. Los enemigos hacen la mitad de daño y hay menos. Es el mejor comienzo para pilotos nuevos.
-Elige Fácil para terminar el tutorial.`,
+Elige Fácil para terminar el tutorial.
+Gana una misión en Tutorial o Fácil
+Normal desbloqueado: ganaste una misión en Fácil.`,
 fr:`Dernière étape : choisis la difficulté de tes missions. Ouvre l'onglet Déployer.
 Appuie sur Changer la difficulté.
 Choisis Facile. Les ennemis infligent moitié moins de dégâts et ils sont moins nombreux. C'est le meilleur départ pour les nouveaux pilotes.
-Choisis Facile pour terminer le tutoriel.`,
+Choisis Facile pour terminer le tutoriel.
+Gagne une mission en Tutoriel ou Facile
+Normal débloqué : tu as gagné une mission en Facile.`,
 de:`Letzter Schritt: Wähle, wie schwer deine Missionen sind. Öffne den Tab Einsatz.
 Drücke Schwierigkeit ändern.
 Wähle Leicht. Gegner machen nur halben Schaden und es gibt weniger von ihnen. Der beste Start für neue Piloten.
-Wähle Leicht, um das Tutorial zu beenden.`,
+Wähle Leicht, um das Tutorial zu beenden.
+Gewinne eine Mission auf Tutorial oder Leicht
+Normal freigeschaltet: Du hast eine Mission auf Leicht gewonnen.`,
 pt:`Último passo: escolha o quão difíceis serão suas missões. Abra a aba Partir.
 Toque em Mudar dificuldade.
 Escolha Fácil. Os inimigos causam metade do dano e são menos numerosos. É o melhor começo para pilotos novos.
-Escolha Fácil para terminar o tutorial.`,
+Escolha Fácil para terminar o tutorial.
+Vença uma missão no Tutorial ou no Fácil
+Normal desbloqueado: você venceu uma missão no Fácil.`,
 it:`Ultimo passo: scegli quanto saranno difficili le tue missioni. Apri la scheda Parti.
 Premi Cambia difficoltà.
 Scegli Facile. I nemici infliggono metà danni e sono meno numerosi. È il miglior inizio per i nuovi piloti.
-Scegli Facile per finire il tutorial.`,
+Scegli Facile per finire il tutorial.
+Vinci una missione in Tutorial o Facile
+Normale sbloccata: hai vinto una missione in Facile.`,
 nl:`Laatste stap: kies hoe moeilijk je missies zijn. Open het tabblad Inzetten.
 Druk op Moeilijkheid wijzigen.
 Kies Makkelijk. Vijanden doen half zoveel schade en er zijn er minder. De beste start voor nieuwe piloten.
-Kies Makkelijk om de tutorial af te ronden.`,
+Kies Makkelijk om de tutorial af te ronden.
+Win een missie op Tutorial of Makkelijk
+Normaal ontgrendeld: je hebt een missie op Makkelijk gewonnen.`,
 pl:`Ostatni krok: wybierz, jak trudne będą twoje misje. Otwórz kartę Wyrusz.
 Naciśnij Zmień poziom trudności.
 Wybierz Łatwy. Wrogowie zadają połowę obrażeń i jest ich mniej. To najlepszy start dla nowych pilotów.
-Wybierz Łatwy, aby ukończyć samouczek.`,
+Wybierz Łatwy, aby ukończyć samouczek.
+Wygraj misję na poziomie Samouczek lub Łatwy
+Normalny odblokowany: wygrałeś misję na poziomie Łatwy.`,
 ru:`Последний шаг: выбери, насколько сложными будут миссии. Открой вкладку Вылет.
 Нажми Сменить сложность.
 Выбери Лёгкая. Враги наносят вдвое меньше урона, и их меньше. Лучшее начало для новых пилотов.
-Выбери Лёгкая, чтобы завершить обучение.`,
+Выбери Лёгкая, чтобы завершить обучение.
+Выиграй миссию на Обучении или Лёгкой
+Обычная открыта: ты выиграл миссию на Лёгкой.`,
 uk:`Останній крок: обери, наскільки складними будуть місії. Відкрий вкладку Виліт.
 Натисни Змінити складність.
 Обери Легка. Вороги завдають удвічі менше шкоди, і їх менше. Найкращий початок для нових пілотів.
-Обери Легка, щоб завершити навчання.`,
+Обери Легка, щоб завершити навчання.
+Виграй місію на Навчанні або Легкій
+Звичайна відкрита: ти виграв місію на Легкій.`,
 tr:`Son adım: görevlerinin ne kadar zor olacağını seç. Göreve çık sekmesini aç.
 Zorluğu değiştir düğmesine bas.
 Kolay'ı seç. Düşmanlar yarı hasar verir ve sayıları daha azdır. Yeni pilotlar için en iyi başlangıç.
-Eğitimi bitirmek için Kolay'ı seç.`,
+Eğitimi bitirmek için Kolay'ı seç.
+Eğitim veya Kolay modda bir görev kazan
+Normal açıldı: Kolay modda bir görev kazandın.`,
 el:`Τελευταίο βήμα: διάλεξε πόσο δύσκολες θα είναι οι αποστολές σου. Άνοιξε την καρτέλα Εξόρμηση.
 Πάτησε Αλλαγή δυσκολίας.
 Διάλεξε Εύκολο. Οι εχθροί κάνουν τη μισή ζημιά και είναι λιγότεροι. Η καλύτερη αρχή για νέους πιλότους.
-Διάλεξε Εύκολο για να τελειώσεις τον οδηγό.`,
+Διάλεξε Εύκολο για να τελειώσεις τον οδηγό.
+Κέρδισε μια αποστολή στο Εκμάθηση ή στο Εύκολο
+Το Κανονικό ξεκλείδωσε: κέρδισες μια αποστολή στο Εύκολο.`,
 cs:`Poslední krok: vyber, jak těžké budou tvé mise. Otevři kartu Vyrazit.
 Stiskni Změnit obtížnost.
 Vyber Lehká. Nepřátelé dávají poloviční poškození a je jich méně. Nejlepší začátek pro nové piloty.
-Vyber Lehká a dokonči výuku.`,
+Vyber Lehká a dokonči výuku.
+Vyhraj misi na Výuka nebo Lehká
+Normální odemčena: vyhrál jsi misi na Lehká.`,
 ro:`Ultimul pas: alege cât de grele vor fi misiunile tale. Deschide fila Pornește.
 Apasă Schimbă dificultatea.
 Alege Ușor. Inamicii fac jumătate din daune și sunt mai puțini. Este cel mai bun început pentru piloții noi.
-Alege Ușor ca să termini tutorialul.`,
+Alege Ușor ca să termini tutorialul.
+Câștigă o misiune pe Tutorial sau Ușor
+Normal deblocat: ai câștigat o misiune pe Ușor.`,
 sv:`Sista steget: välj hur svåra dina uppdrag ska vara. Öppna fliken Skicka ut.
 Tryck på Byt svårighetsgrad.
 Välj Lätt. Fiender gör halv skada och de är färre. Den bästa starten för nya piloter.
-Välj Lätt för att avsluta guiden.`,
+Välj Lätt för att avsluta guiden.
+Vinn ett uppdrag på Övning eller Lätt
+Normal upplåst: du vann ett uppdrag på Lätt.`,
 zh:`最后一步：选择任务的难度。打开“出击”标签页。
 点击“更改难度”。
 选择“简单”。敌人伤害减半，数量也更少。这是新飞行员最好的开始。
-选择“简单”即可完成教程。`,
+选择“简单”即可完成教程。
+在“教学”或“简单”难度赢得一次任务
+“普通”已解锁：你在“简单”难度赢得了一次任务。`,
 'zh-TW':`最後一步：選擇任務的難度。打開「出擊」分頁。
 點擊「變更難度」。
 選擇「簡單」。敵人傷害減半，數量也更少。這是新飛行員最好的開始。
-選擇「簡單」即可完成教學。`,
+選擇「簡單」即可完成教學。
+在「教學」或「簡單」難度贏得一次任務
+「普通」已解鎖：你在「簡單」難度贏得了一次任務。`,
 ja:`最後のステップ：ミッションの難しさを選ぼう。「出撃」タブを開いてください。
 「難易度を変更」を押してください。
 「イージー」を選ぼう。敵のダメージが半分になり、数も少なくなります。新人パイロットに最適なスタートです。
-「イージー」を選ぶとチュートリアル完了です。`,
+「イージー」を選ぶとチュートリアル完了です。
+「チュートリアル」か「イージー」でミッションに勝利
+「ノーマル」解放：「イージー」でミッションに勝利しました。`,
 ko:`마지막 단계: 임무 난이도를 고르세요. 출격 탭을 여세요.
 난이도 변경을 누르세요.
 쉬움을 고르세요. 적의 피해가 절반이고 수도 적습니다. 새 파일럿에게 가장 좋은 시작입니다.
-튜토리얼을 마치려면 쉬움을 고르세요.`,
+튜토리얼을 마치려면 쉬움을 고르세요.
+튜토리얼 또는 쉬움에서 임무 승리
+보통 해제: 쉬움에서 임무를 이겼습니다.`,
 hi:`आखिरी कदम: चुनें कि आपके मिशन कितने कठिन हों। रवाना हों टैब खोलें।
 कठिनाई बदलें दबाएँ।
 आसान चुनें। दुश्मन आधा नुकसान करते हैं और कम होते हैं। नए पायलटों के लिए यह सबसे अच्छी शुरुआत है।
-ट्यूटोरियल पूरा करने के लिए आसान चुनें।`,
+ट्यूटोरियल पूरा करने के लिए आसान चुनें।
+ट्यूटोरियल या आसान पर एक मिशन जीतें
+सामान्य अनलॉक: आपने आसान पर एक मिशन जीता।`,
 id:`Langkah terakhir: pilih seberapa sulit misimu. Buka tab Berangkat.
 Tekan Ubah kesulitan.
 Pilih Mudah. Musuh hanya memberi setengah kerusakan dan jumlahnya lebih sedikit. Awal terbaik untuk pilot baru.
-Pilih Mudah untuk menyelesaikan tutorial.`,
+Pilih Mudah untuk menyelesaikan tutorial.
+Menangkan misi di Tutorial atau Mudah
+Normal terbuka: kamu memenangkan misi di Mudah.`,
 ms:`Langkah terakhir: pilih betapa sukar misi anda. Buka tab Berangkat.
 Tekan Tukar kesukaran.
 Pilih Mudah. Musuh hanya memberi separuh kerosakan dan bilangannya lebih sedikit. Permulaan terbaik untuk juruterbang baharu.
-Pilih Mudah untuk menamatkan tutorial.`,
+Pilih Mudah untuk menamatkan tutorial.
+Menangi misi di Tutorial atau Mudah
+Biasa dibuka: anda memenangi misi di Mudah.`,
 vi:`Bước cuối: chọn độ khó cho nhiệm vụ của bạn. Mở thẻ Xuất kích.
 Nhấn Đổi độ khó.
 Chọn Dễ. Kẻ địch chỉ gây nửa sát thương và ít hơn. Khởi đầu tốt nhất cho phi công mới.
-Chọn Dễ để hoàn thành hướng dẫn.`,
+Chọn Dễ để hoàn thành hướng dẫn.
+Thắng một nhiệm vụ ở Hướng dẫn hoặc Dễ
+Đã mở Thường: bạn đã thắng một nhiệm vụ ở Dễ.`,
 th:`ขั้นสุดท้าย: เลือกความยากของภารกิจ เปิดแท็บ ออกรบ
 กด เปลี่ยนระดับความยาก
 เลือก ง่าย ศัตรูสร้างความเสียหายครึ่งเดียวและมีจำนวนน้อยลง เป็นการเริ่มต้นที่ดีที่สุดสำหรับนักบินใหม่
-เลือก ง่าย เพื่อจบบทเรียน`};
+เลือก ง่าย เพื่อจบบทเรียน
+ชนะภารกิจในโหมดบทฝึกสอนหรือง่าย
+ปลดล็อกปกติแล้ว: คุณชนะภารกิจในโหมดง่าย`};
 {const add=(c,m)=>{const t=DIFI18[c];if(t){const L=t.split('\n');DIFK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v)m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 {const _t=tutTarget;tutTarget=function(){const id=tutId();
@@ -13257,6 +13311,15 @@ th:`ขั้นสุดท้าย: เลือกความยากข�
 {const _r=ACT.tutReplay;ACT.tutReplay=function(){TUT.vet=S.guideDone?1:0;_r()}}
 {const _s=tutStart;tutStart=function(replay){if(!replay)TUT.vet=0;TUT.difNo=0;_s(replay)}}
 {const _f=tutFinish;tutFinish=function(skipped){_f(skipped);TUT.vet=0;TUT.difNo=0}}
+/* A win on Easy also unlocks Normal. It reads the Easy win count already in the save and leaves tutDone alone,
+ so the Tutorial graduation coins and title are not granted again. */
+const difEasyWon=d=>!!(d&&d.dclr&&d.dclr.easy);
+{const _x=dfFix;dfFix=function(d,fresh){_x(d,fresh);if(difEasyWon(d)&&!d.dunl.includes('normal'))d.dunl.push('normal');return d}}
+{const _y=dfSync;dfSync=function(quiet){const had=dfOpen('normal'),n=_y(quiet);if(!had&&dfOpen('normal')&&difEasyWon(S)&&!S.tutDone){toast(DIFK[5],dfDef('normal').col);sfx('secret')}return n}}
+{const _c=dfCard;dfCard=function(D,sel){const h=_c(D,sel);return D.req==='tut'?h.replace('🔒 Complete the Tutorial','🔒 <span>'+DIFK[4]+'</span>'):h}}
+{const _p=ACT.dfPick;ACT.dfPick=function(id){const D=dfDef(id);if(D.req==='tut'&&!dfOpen(id)&&!(TUT.on&&tutId()==='diffEasy')){toast(D.n+' · '+DIFK[4],'#ff4d6d');sfx('err');return}_p.call(ACT,id)}}
+{const _d=tutDraw;tutDraw=function(){_d();const ls=$('#langScr');if(TUT.on&&ls&&ls.classList.contains('on'))TUTR.classList.add('hide')}}
+{const _o=ACT.langOpen;ACT.langOpen=function(){_o();if(TUT.on)tutDraw()}}
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
