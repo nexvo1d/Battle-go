@@ -13320,6 +13320,832 @@ const difEasyWon=d=>!!(d&&d.dclr&&d.dclr.easy);
 {const _p=ACT.dfPick;ACT.dfPick=function(id){const D=dfDef(id);if(D.req==='tut'&&!dfOpen(id)&&!(TUT.on&&tutId()==='diffEasy')){toast(D.n+' · '+DIFK[4],'#ff4d6d');sfx('err');return}_p.call(ACT,id)}}
 {const _d=tutDraw;tutDraw=function(){_d();const ls=$('#langScr');if(TUT.on&&ls&&ls.classList.contains('on'))TUTR.classList.add('hide')}}
 {const _o=ACT.langOpen;ACT.langOpen=function(){_o();if(TUT.on)tutDraw()}}
+/* ================= AUTO-SELL DAMAGE LIMIT =================
+ Sits under "Auto-sell duplicates" in the Arsenal. The player types a Damage number (the big Damage number on a weapon card, wepDmg).
+ While auto-sell is ON, each weapon gained after that with a lower Damage is sold for scrap. Weapons already owned are sold only when
+ the player confirms. Never sold: equipped, locked (S.wkeep), upgraded, modded, Infinity-forged, forged or crafted on purpose, bundle,
+ premium and one-of-a-kind weapons. Inside a mission, selling waits until the mission ends. S.sellLim missing or 0 = limit off.
+ The strings below are added to the language maps here (WLK, one line per key in each WLI18 block, same order), apart from I18K/I18T. */
+XKEYS.push('sellLim','wkeep');
+{const _m=merge;merge=function(o){const d=_m(o),v=+d.sellLim;if(d.sellLim!==undefined){if(v>0&&isFinite(v))d.sellLim=v;else delete d.sellLim}
+ if(d.wkeep!==undefined){const k=Array.isArray(d.wkeep)?[...new Set(d.wkeep.filter(x=>Number.isInteger(x)))]:[];if(k.length)d.wkeep=k;else delete d.wkeep}return d}}
+const WL={q:[],m:new Map(),t:0,no:0};
+const wlLim=()=>S.sellLim>0?S.sellLim:0;
+const wlKeep=()=>Array.isArray(S.wkeep)?S.wkeep:[];
+const wlLocked=w=>wlKeep().includes(w.uid);
+const wlDmg=w=>Math.floor(wepDmg(w));
+function wlSafe(w){const Wd=wepDef(w.id);return !Wd||S.wepEq===w.uid||wlLocked(w)||w.lv>1||!!w.inf||!!(S.wmods&&S.wmods[w.uid])||!!(Wd.ex||Wd.dx||Wd.px||Wd.secret)||Wd.id==='hsword'||BUNDLES.some(B=>B.wep===w.id)}
+const wlBelow=(w,L)=>L>0&&!wlSafe(w)&&wlDmg(w)<L;
+const wlOld=()=>S.weps.filter(w=>wlBelow(w,wlLim()));
+function wlParse(s){s=String(s||'').trim().replace(/[\s,_]/g,'');if(!s)return 0;const m=s.match(/^(\d+(?:\.\d+)?|\.\d+)([kmb])?$/i);if(!m)return null;
+ const v=Math.floor(+m[1]*({k:1e3,m:1e6,b:1e9}[(m[2]||'').toLowerCase()]||1));return isFinite(v)?Math.min(v,1e15):null}
+function wlSell(list){let tot=0;const gone=new Set();for(const w of list)if(S.weps.includes(w)&&S.wepEq!==w.uid&&!wlLocked(w)){tot+=wepScrap(w);gone.add(w)}
+ if(!gone.size)return {n:0,tot:0,gone};S.weps=S.weps.filter(w=>!gone.has(w));if(S.wmods)for(const w of gone)delete S.wmods[w.uid];
+ S.coins+=tot;S.c.coinsEarned+=tot;save();return {n:gone.size,tot,gone}}
+const wlMsg=(r,L)=>(r.n===1?'Auto-sold 1 weapon below Damage '+fmt(L):'Auto-sold '+r.n+' weapons below Damage '+fmt(L))+' · +'+fmt(r.tot)+' coins';
+function wlRun(){clearTimeout(WL.t);const q=WL.q,cp=WL.m;WL.q=[];WL.m=new Map();const L=wlLim();if(!q.length||!autoSellOn()||!L)return null;
+ const r=wlSell(S.weps.filter(w=>q.includes(w.uid)&&wlBelow(w,L)));if(!r.n)return r;
+ for(const w of r.gone){const c=cp.get(w.uid);if(c)c.wlSold=1}
+ toast(wlMsg(r,L),'#ffd166');sfx('coin');if(cur==='s-hub'&&!MOD.classList.contains('on'))renderHub();return r}
+const wlSoon=()=>{clearTimeout(WL.t);WL.t=setTimeout(()=>{if(G&&!G.over)return;wlRun()},520)};
+{const _gw=giveWep;giveWep=function(id){const it=_gw(id);if(!WL.no&&it&&it.uid!=null){WL.q.push(it.uid);WL.m.set(it.uid,it);wlSoon()}return it}}
+{const _b=ACT.buyWep;ACT.buyWep=function(id){WL.no++;try{return _b.call(ACT,id)}finally{WL.no--}}}
+for(const R of RCP)if(R.ws==='weapon'&&R.run){const _r=R.run;R.run=function(){WL.no++;try{return _r.apply(this,arguments)}finally{WL.no--}}}
+{const _e=endMission;endMission=function(win,abort){const g=G,live=!!(g&&!g.over);_e(win,abort);if(!live)return;const r=wlRun();
+ if(r&&r.n)setTimeout(()=>{if(G!==g||!MOD.classList.contains('on'))return;const rows=MOD.querySelectorAll('.res .mlist > .irow');
+  g.drops.forEach((d,i)=>{const row=rows[i];if(d&&d.wlSold&&row&&!row.querySelector('.wlp'))row.insertAdjacentHTML('beforeend',`<span class="pill wlp">${WLK[26]}</span>`)})},(win?1300:1500)+80)}}
+/* Locked weapons win the duplicate check, and a second locked copy of the same weapon is hidden from it, so auto-sell never takes a locked one. */
+{const _b=wepBetter;wepBetter=function(a,b){const x=wlLocked(a),y=wlLocked(b);return x!==y?x:_b(a,b)}}
+function wlHide(f){const seen=new Set(),hid=S.weps.filter(w=>{if(!wlLocked(w))return false;if(seen.has(w.id))return true;seen.add(w.id);return false});
+ if(!hid.length)return f();const h=new Set(hid),all=S.weps;S.weps=all.filter(w=>!h.has(w));let r;try{r=f()}finally{S.weps=S.weps.concat(hid);S.weps.sort((a,b)=>all.indexOf(a)-all.indexOf(b))}return [r]}
+{const _s=sellDupes;sellDupes=function(force){const r=wlHide(()=>_s(force));if(!Array.isArray(r))return r;save();if(r[0]&&cur==='s-hub'&&!MOD.classList.contains('on'))renderHub();return r[0]}}
+{const _c=dupCount;dupCount=function(){const r=wlHide(_c);return Array.isArray(r)?r[0]:r}}
+{const _s=ACT.scrapWep;ACT.scrapWep=function(u){const w=S.weps.find(x=>x.uid===+u);if(w&&wlLocked(w)){toast(WLK[21],'#ffd166');sfx('err');return}_s.call(ACT,u)}}
+function wlBar(){const L=wlLim(),on=autoSellOn(),old=L?wlOld():[];
+ return `<div class="card wlbar"><div class="wlh"><div><b>${WLK[0]}</b><div class="sub">${WLK[1]}</div><div class="sub">${WLK[2]}</div>${L&&!on?`<div class="sub wlwarn">${WLK[5]}</div>`:''}</div>`
+  +`<div class="act" style="margin:0"><button class="btn sm ${L&&on?'pri':''}" data-act="wlSet"><span>${WLK[3]}</span> ${L?`<b translate="no">${fmt(L)}</b>`:`<span>${WLK[4]}</span>`}</button></div></div>`
+  +(old.length?`<div class="wlold"><div class="sub"><span>${WLK[6]}</span>: <b>${old.length}</b><br><span>${WLK[7]}</span></div><button class="btn sm danger" data-act="wlSellOld">${WLK[8]}</button></div>`:'')+`</div>`}
+{const _a=tArsenal;tArsenal=function(){const d=dupBar();let h=_a();h=h.replace(d,d+wlBar());
+ return h.replace(/<button class="btn sm danger" data-act="scrapWep" data-arg="(\d+)">Scrap<\/button>/g,(m,u)=>{const on=wlKeep().includes(+u);
+  return `<button class="btn sm ${on?'gold':'ghost'} wllk" data-act="wlLock" data-arg="${u}" aria-pressed="${on}">${on?'🔒 ':''}<span>${on?WLK[20]:WLK[19]}</span></button>`+(on?'':m)})}}
+function wlSave(){const i=$('#wlIn');if(!i)return;const v=wlParse(i.value);if(v===null){$('#wlErr').hidden=false;sfx('err');return}
+ if(v>0)S.sellLim=v;else delete S.sellLim;save();closeModal();renderHub();toast(v>0?WLK[14]:WLK[15],v>0?'#5dff9b':'#9aa7b8')}
+Object.assign(ACT,{
+ wlSet(){const L=wlLim();
+  modal(`<h2 class="h2">${WLK[3]}</h2><p class="sub">${WLK[9]}</p><input class="inp wlin" id="wlIn" type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0" value="${L||''}"><p class="sub wlwarn" id="wlErr" hidden>${WLK[11]}</p>`
+   +`<p class="sub"><span>${WLK[6]}</span>: <b id="wlCnt" translate="no">0</b></p><p class="sub">${WLK[7]}</p><p class="sub">${WLK[10]}</p>${autoSellOn()?'':`<p class="sub wlwarn">${WLK[5]}</p>`}`,
+   [{t:WLK[13]},{t:WLK[12],cls:'pri',keep:1,f:wlSave}]);
+  const i=$('#wlIn'),up=()=>{const v=wlParse(i.value);$('#wlErr').hidden=v!==null;$('#wlCnt').textContent=v?S.weps.filter(w=>wlBelow(w,v)).length:0};
+  i.oninput=up;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();wlSave()}};up();if(!COARSE)setTimeout(()=>{try{i.focus();i.select()}catch(e){}},60)},
+ wlSellOld(){const ws=wlOld();if(!ws.length)return;const tot=ws.reduce((a,w)=>a+wepScrap(w),0);
+  modal(`<h2 class="h2">${WLK[16]}</h2><p><span>${WLK[27]}</span> <b style="color:var(--au)">+${fmt(tot)} coins</b></p><p class="sub">${WLK[17]}</p><div class="mlist">${ws.slice(0,40).map(w=>wepRow(w,'')).join('')}</div>${ws.length>40?'<p class="sub">…</p>':''}`,
+   [{t:WLK[13]},{t:WLK[18],cls:'danger',f:()=>{const L=wlLim(),r=wlSell(wlOld());if(r.n){toast(wlMsg(r,L),'#ffd166');sfx('coin')}renderHub()}}])},
+ wlLock(u){u=+u;if(!S.weps.some(w=>w.uid===u))return;const k=wlKeep().slice(),i=k.indexOf(u);if(i<0)k.push(u);else k.splice(i,1);
+  if(k.length)S.wkeep=k;else delete S.wkeep;save();sfx('click');renderHub();toast(i<0?WLK[22]:WLK[23],i<0?'#ffd166':'#9aa7b8')}
+});
+{const st=document.createElement('style');st.textContent=`.wlbar{margin-bottom:10px}.wlh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.wlh>div:first-child{flex:1 1 240px;min-width:0}
+.wlold{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--ln2)}.wlold .sub{flex:1 1 200px}
+.wlwarn{color:#ffd166}.inp.wlin{min-height:44px;font-size:20px;resize:none;word-break:normal;max-width:260px;margin:8px 0}.wlp{color:#ffd166;margin-inline-start:auto;flex:none}`;document.head.appendChild(st)}
+const WLK=`Sell weapons below a Damage limit
+While auto-sell is ON, each new weapon with a lower Damage number is sold for scrap as soon as you get it.
+Never sold: equipped, locked, upgraded, modded, crafted, premium and one-of-a-kind weapons.
+Damage limit
+Off
+Turn auto-sell ON to use the limit.
+Weapons you own now below the limit
+They are kept. Only weapons you get from now on are sold.
+Sell them too
+Type the lowest Damage you want to keep. Damage is the big number on each weapon card. Leave it empty or type 0 to turn the limit off.
+Damage grows as you level up, so raise the limit over time.
+Type a number, like 500 or 2.5K.
+Save limit
+Cancel
+Damage limit saved
+Damage limit turned off
+Sell these weapons now?
+This cannot be undone. Lock a weapon to keep it.
+Sell now
+Lock
+Unlock
+Locked weapons cannot be scrapped. Unlock it first.
+Weapon locked. It will never be sold.
+Weapon unlocked
+Auto-sold 1 weapon below Damage {0}
+Auto-sold {0} weapons below Damage {1}
+Auto-sold
+You get`.split('\n');
+const WLI18={
+ar:`بيع الأسلحة تحت حد الضرر
+عندما يكون البيع التلقائي ON، يُباع كل سلاح جديد رقم ضرره أقل كخردة فور حصولك عليه.
+لا تُباع أبدًا: الأسلحة المجهّزة والمقفلة والمطوّرة والمعدّلة والمصنوعة والمميزة والفريدة.
+حد الضرر
+إيقاف
+شغّل البيع التلقائي ON لاستخدام الحد.
+أسلحتك الحالية تحت الحد
+ستبقى معك. تُباع فقط الأسلحة التي تحصل عليها من الآن.
+بِعها أيضًا
+اكتب أقل ضرر تريد الاحتفاظ به. الضرر هو الرقم الكبير على بطاقة كل سلاح. اتركه فارغًا أو اكتب 0 لإيقاف الحد.
+يزداد الضرر كلما ارتفع مستواك، فارفع الحد مع الوقت.
+اكتب رقمًا، مثل 500 أو 2.5K.
+حفظ الحد
+إلغاء
+تم حفظ حد الضرر
+تم إيقاف حد الضرر
+بيع هذه الأسلحة الآن؟
+لا يمكن التراجع عن هذا. اقفل السلاح للاحتفاظ به.
+بِع الآن
+قفل
+فتح القفل
+لا يمكن تفكيك الأسلحة المقفلة. افتح قفلها أولًا.
+تم قفل السلاح. لن يُباع أبدًا.
+تم فتح قفل السلاح
+بيع تلقائيًا سلاح واحد تحت ضرر {0}
+بيع تلقائيًا {0} أسلحة تحت ضرر {1}
+بيع تلقائيًا
+تحصل على`,
+he:`מכירת נשקים מתחת לסף נזק
+כשהמכירה האוטומטית ON, כל נשק חדש עם מספר נזק נמוך יותר נמכר כגרוטאה ברגע שאתם מקבלים אותו.
+לעולם לא נמכרים: נשקים מצוידים, נעולים, משודרגים, עם שיפורים, שנבנו, פרימיום וייחודיים.
+סף נזק
+כבוי
+הפעילו מכירה אוטומטית ON כדי להשתמש בסף.
+נשקים שיש לכם עכשיו מתחת לסף
+הם נשארים. רק נשקים שתקבלו מעכשיו נמכרים.
+למכור גם אותם
+הקלידו את הנזק הנמוך ביותר שתרצו לשמור. הנזק הוא המספר הגדול בכרטיס של כל נשק. השאירו ריק או הקלידו 0 כדי לכבות את הסף.
+הנזק גדל כשאתם עולים רמה, אז העלו את הסף עם הזמן.
+הקלידו מספר, כמו 500 או 2.5K.
+שמירת הסף
+ביטול
+סף הנזק נשמר
+סף הנזק כובה
+למכור את הנשקים האלה עכשיו?
+אי אפשר לבטל את זה. נעלו נשק כדי לשמור אותו.
+למכור עכשיו
+נעילה
+ביטול נעילה
+אי אפשר לפרק נשקים נעולים. בטלו קודם את הנעילה.
+הנשק ננעל. הוא לעולם לא יימכר.
+נעילת הנשק בוטלה
+נמכר אוטומטית נשק 1 מתחת לנזק {0}
+נמכרו אוטומטית {0} נשקים מתחת לנזק {1}
+נמכר אוטומטית
+תקבלו`,
+fa:`فروش سلاح‌های زیر حد آسیب
+وقتی فروش خودکار ON است، هر سلاح تازه با عدد آسیب کمتر، همان لحظه که آن را می‌گیرید، به‌عنوان قراضه فروخته می‌شود.
+هرگز فروخته نمی‌شوند: سلاح‌های تجهیز شده، قفل‌شده، ارتقایافته، اصلاح‌شده، ساخته‌شده، ویژه و یکتا.
+حد آسیب
+خاموش
+برای استفاده از حد، فروش خودکار را ON کنید.
+سلاح‌هایی که الان دارید و زیر حد هستند
+نگه داشته می‌شوند. فقط سلاح‌هایی که از این به بعد می‌گیرید فروخته می‌شوند.
+آن‌ها را هم بفروش
+کمترین آسیبی را که می‌خواهید نگه دارید بنویسید. آسیب عدد بزرگ روی کارت هر سلاح است. خالی بگذارید یا 0 بنویسید تا حد خاموش شود.
+آسیب با بالا رفتن سطح بیشتر می‌شود، پس حد را به‌مرور بالا ببرید.
+یک عدد بنویسید، مثل 500 یا 2.5K.
+ذخیره حد
+لغو
+حد آسیب ذخیره شد
+حد آسیب خاموش شد
+این سلاح‌ها الان فروخته شوند؟
+این کار برگشت‌پذیر نیست. برای نگه داشتن سلاح، آن را قفل کنید.
+الان بفروش
+قفل
+باز کردن قفل
+سلاح‌های قفل‌شده اسقاط نمی‌شوند. اول قفل را باز کنید.
+سلاح قفل شد. هرگز فروخته نمی‌شود.
+قفل سلاح باز شد
+۱ سلاح زیر آسیب {0} خودکار فروخته شد
+{0} سلاح زیر آسیب {1} خودکار فروخته شد
+خودکار فروخته شد
+دریافت می‌کنید`,
+es:`Vender armas por debajo de un límite de Daño
+Con la venta automática en ON, cada arma nueva con un número de Daño menor se vende como chatarra en cuanto la consigues.
+Nunca se venden: armas equipadas, bloqueadas, mejoradas, modificadas, fabricadas, premium y únicas.
+Límite de Daño
+No
+Activa la venta automática (ON) para usar el límite.
+Armas que tienes ahora por debajo del límite
+Se conservan. Solo se venden las armas que consigas a partir de ahora.
+Venderlas también
+Escribe el Daño más bajo que quieres conservar. El Daño es el número grande de cada tarjeta de arma. Déjalo vacío o escribe 0 para desactivar el límite.
+El Daño crece al subir de nivel, así que sube el límite con el tiempo.
+Escribe un número, como 500 o 2.5K.
+Guardar límite
+Cancelar
+Límite de Daño guardado
+Límite de Daño desactivado
+¿Vender estas armas ahora?
+No se puede deshacer. Bloquea un arma para conservarla.
+Vender ahora
+Bloquear
+Desbloquear
+Las armas bloqueadas no se pueden desguazar. Desbloquéala primero.
+Arma bloqueada. Nunca se venderá.
+Arma desbloqueada
+Vendida automáticamente 1 arma con Daño menor de {0}
+Vendidas automáticamente {0} armas con Daño menor de {1}
+Vendida auto.
+Recibes`,
+fr:`Vendre les armes sous une limite de Dégâts
+Quand la vente auto est sur ON, chaque nouvelle arme avec moins de Dégâts est vendue à la casse dès que tu l'obtiens.
+Jamais vendues : armes équipées, verrouillées, améliorées, modifiées, fabriquées, premium et uniques.
+Limite de Dégâts
+Désactivé
+Mets la vente auto sur ON pour utiliser la limite.
+Armes que tu as maintenant sous la limite
+Elles sont gardées. Seules les armes obtenues à partir de maintenant sont vendues.
+Les vendre aussi
+Tape les Dégâts minimum à garder. Les Dégâts sont le grand nombre sur chaque carte d'arme. Laisse vide ou tape 0 pour désactiver la limite.
+Les Dégâts augmentent avec ton niveau, alors monte la limite avec le temps.
+Tape un nombre, comme 500 ou 2.5K.
+Enregistrer la limite
+Annuler
+Limite de Dégâts enregistrée
+Limite de Dégâts désactivée
+Vendre ces armes maintenant ?
+C'est définitif. Verrouille une arme pour la garder.
+Vendre maintenant
+Verrouiller
+Déverrouiller
+Les armes verrouillées ne peuvent pas être recyclées. Déverrouille-la d'abord.
+Arme verrouillée. Elle ne sera jamais vendue.
+Arme déverrouillée
+1 arme sous {0} Dégâts vendue automatiquement
+{0} armes sous {1} Dégâts vendues automatiquement
+Vendue auto
+Tu reçois`,
+de:`Waffen unter einem Schadenslimit verkaufen
+Wenn Auto-Verkauf ON ist, wird jede neue Waffe mit niedrigerem Schaden sofort als Schrott verkauft, sobald du sie bekommst.
+Nie verkauft: ausgerüstete, gesperrte, verbesserte, modifizierte, hergestellte, Premium- und einzigartige Waffen.
+Schadenslimit
+Aus
+Schalte Auto-Verkauf ON, um das Limit zu nutzen.
+Waffen, die du jetzt unter dem Limit hast
+Sie bleiben. Nur Waffen, die du ab jetzt bekommst, werden verkauft.
+Auch diese verkaufen
+Gib den niedrigsten Schaden ein, den du behalten willst. Schaden ist die große Zahl auf jeder Waffenkarte. Leer lassen oder 0 eingeben schaltet das Limit aus.
+Der Schaden steigt mit deinem Level, also erhöhe das Limit mit der Zeit.
+Gib eine Zahl ein, z. B. 500 oder 2.5K.
+Limit speichern
+Abbrechen
+Schadenslimit gespeichert
+Schadenslimit ausgeschaltet
+Diese Waffen jetzt verkaufen?
+Das kann nicht rückgängig gemacht werden. Sperre eine Waffe, um sie zu behalten.
+Jetzt verkaufen
+Sperren
+Entsperren
+Gesperrte Waffen können nicht verschrottet werden. Entsperre sie zuerst.
+Waffe gesperrt. Sie wird nie verkauft.
+Waffe entsperrt
+1 Waffe unter Schaden {0} automatisch verkauft
+{0} Waffen unter Schaden {1} automatisch verkauft
+Auto-verkauft
+Du bekommst`,
+pt:`Vender armas abaixo de um limite de Dano
+Com a venda automática em ON, cada arma nova com Dano menor é vendida como sucata assim que você a recebe.
+Nunca vendidas: armas equipadas, bloqueadas, melhoradas, modificadas, fabricadas, premium e únicas.
+Limite de Dano
+Desligado
+Ligue a venda automática (ON) para usar o limite.
+Armas que você tem agora abaixo do limite
+Elas ficam com você. Só as armas que você receber a partir de agora são vendidas.
+Vender essas também
+Digite o menor Dano que você quer manter. O Dano é o número grande em cada cartão de arma. Deixe vazio ou digite 0 para desligar o limite.
+O Dano aumenta quando você sobe de nível, então aumente o limite com o tempo.
+Digite um número, como 500 ou 2.5K.
+Salvar limite
+Cancelar
+Limite de Dano salvo
+Limite de Dano desligado
+Vender essas armas agora?
+Não dá para desfazer. Bloqueie uma arma para mantê-la.
+Vender agora
+Bloquear
+Desbloquear
+Armas bloqueadas não podem ser desmontadas. Desbloqueie primeiro.
+Arma bloqueada. Ela nunca será vendida.
+Arma desbloqueada
+1 arma abaixo de Dano {0} vendida automaticamente
+{0} armas abaixo de Dano {1} vendidas automaticamente
+Vendida auto
+Você recebe`,
+it:`Vendi le armi sotto un limite di Danno
+Con la vendita automatica su ON, ogni nuova arma con Danno più basso viene venduta come rottame appena la ottieni.
+Mai vendute: armi equipaggiate, bloccate, potenziate, modificate, costruite, premium e uniche.
+Limite di Danno
+No
+Attiva la vendita automatica (ON) per usare il limite.
+Armi che hai ora sotto il limite
+Restano tue. Vengono vendute solo le armi che ottieni da adesso.
+Vendi anche queste
+Scrivi il Danno più basso che vuoi tenere. Il Danno è il numero grande su ogni carta arma. Lascia vuoto o scrivi 0 per disattivare il limite.
+Il Danno cresce salendo di livello, quindi alza il limite col tempo.
+Scrivi un numero, come 500 o 2.5K.
+Salva limite
+Annulla
+Limite di Danno salvato
+Limite di Danno disattivato
+Vendere queste armi ora?
+Non si può annullare. Blocca un'arma per tenerla.
+Vendi ora
+Blocca
+Sblocca
+Le armi bloccate non si possono smantellare. Sbloccala prima.
+Arma bloccata. Non verrà mai venduta.
+Arma sbloccata
+Venduta in automatico 1 arma sotto Danno {0}
+Vendute in automatico {0} armi sotto Danno {1}
+Venduta auto
+Ricevi`,
+nl:`Wapens onder een Schadelimiet verkopen
+Als automatisch verkopen ON staat, wordt elk nieuw wapen met een lager Schadegetal meteen als schroot verkocht.
+Nooit verkocht: uitgeruste, vergrendelde, verbeterde, aangepaste, gemaakte, premium en unieke wapens.
+Schadelimiet
+Uit
+Zet automatisch verkopen ON om de limiet te gebruiken.
+Wapens die je nu hebt onder de limiet
+Die blijven. Alleen wapens die je vanaf nu krijgt worden verkocht.
+Deze ook verkopen
+Typ de laagste Schade die je wilt houden. Schade is het grote getal op elke wapenkaart. Laat leeg of typ 0 om de limiet uit te zetten.
+Schade stijgt als je een level omhoog gaat, dus verhoog de limiet na verloop van tijd.
+Typ een getal, zoals 500 of 2.5K.
+Limiet opslaan
+Annuleren
+Schadelimiet opgeslagen
+Schadelimiet uitgezet
+Deze wapens nu verkopen?
+Dit kan niet ongedaan worden. Vergrendel een wapen om het te houden.
+Nu verkopen
+Vergrendelen
+Ontgrendelen
+Vergrendelde wapens kunnen niet gesloopt worden. Ontgrendel het eerst.
+Wapen vergrendeld. Het wordt nooit verkocht.
+Wapen ontgrendeld
+1 wapen onder Schade {0} automatisch verkocht
+{0} wapens onder Schade {1} automatisch verkocht
+Auto-verkocht
+Je krijgt`,
+pl:`Sprzedawaj bronie poniżej limitu Obrażeń
+Gdy auto-sprzedaż jest ON, każda nowa broń z niższymi Obrażeniami jest od razu sprzedawana na złom.
+Nigdy nie są sprzedawane: bronie założone, zablokowane, ulepszone, zmodyfikowane, wytworzone, premium i unikalne.
+Limit Obrażeń
+Wył.
+Włącz auto-sprzedaż (ON), aby użyć limitu.
+Bronie, które masz teraz poniżej limitu
+Zostają u ciebie. Sprzedawane są tylko bronie zdobyte od teraz.
+Sprzedaj je też
+Wpisz najniższe Obrażenia, które chcesz zatrzymać. Obrażenia to duża liczba na karcie każdej broni. Zostaw puste lub wpisz 0, aby wyłączyć limit.
+Obrażenia rosną z poziomem, więc z czasem podnoś limit.
+Wpisz liczbę, np. 500 albo 2.5K.
+Zapisz limit
+Anuluj
+Zapisano limit Obrażeń
+Wyłączono limit Obrażeń
+Sprzedać te bronie teraz?
+Tego nie można cofnąć. Zablokuj broń, aby ją zatrzymać.
+Sprzedaj teraz
+Zablokuj
+Odblokuj
+Zablokowanych broni nie można zezłomować. Najpierw ją odblokuj.
+Broń zablokowana. Nigdy nie zostanie sprzedana.
+Broń odblokowana
+Automatycznie sprzedano 1 broń poniżej Obrażeń {0}
+Automatycznie sprzedano {0} broni poniżej Obrażeń {1}
+Sprzedana auto
+Dostajesz`,
+ru:`Продавать оружие ниже порога урона
+Когда автопродажа ON, каждое новое оружие с меньшим числом урона сразу продаётся на лом.
+Никогда не продаются: надетое, заблокированное, улучшенное, модифицированное, созданное, премиум и уникальное оружие.
+Порог урона
+Выкл
+Включите автопродажу (ON), чтобы использовать порог.
+Оружие ниже порога, которое у вас сейчас
+Оно остаётся у вас. Продаётся только оружие, полученное с этого момента.
+Продать и их
+Введите наименьший урон, который хотите оставить. Урон — это большое число на карточке оружия. Оставьте пустым или введите 0, чтобы выключить порог.
+Урон растёт с уровнем, поэтому со временем поднимайте порог.
+Введите число, например 500 или 2.5K.
+Сохранить порог
+Отмена
+Порог урона сохранён
+Порог урона выключен
+Продать это оружие сейчас?
+Это нельзя отменить. Заблокируйте оружие, чтобы сохранить его.
+Продать сейчас
+Заблокировать
+Разблокировать
+Заблокированное оружие нельзя разобрать. Сначала разблокируйте его.
+Оружие заблокировано. Оно никогда не будет продано.
+Оружие разблокировано
+Автопродано 1 оружие с уроном ниже {0}
+Автопродано оружия с уроном ниже {1}: {0}
+Автопродано
+Вы получите`,
+uk:`Продавати зброю нижче порогу шкоди
+Коли автопродаж ON, кожна нова зброя з меншим числом шкоди одразу продається на брухт.
+Ніколи не продаються: вдягнена, заблокована, покращена, модифікована, створена, преміум і унікальна зброя.
+Поріг шкоди
+Вимк.
+Увімкніть автопродаж (ON), щоб користуватися порогом.
+Зброя нижче порогу, яка у вас зараз
+Вона залишається у вас. Продається лише зброя, отримана відтепер.
+Продати і її
+Введіть найменшу шкоду, яку хочете залишити. Шкода — це велике число на картці зброї. Залиште порожнім або введіть 0, щоб вимкнути поріг.
+Шкода зростає з рівнем, тож з часом піднімайте поріг.
+Введіть число, наприклад 500 або 2.5K.
+Зберегти поріг
+Скасувати
+Поріг шкоди збережено
+Поріг шкоди вимкнено
+Продати цю зброю зараз?
+Це не можна скасувати. Заблокуйте зброю, щоб зберегти її.
+Продати зараз
+Заблокувати
+Розблокувати
+Заблоковану зброю не можна розібрати. Спочатку розблокуйте її.
+Зброю заблоковано. Її ніколи не буде продано.
+Зброю розблоковано
+Автопродано 1 зброю зі шкодою нижче {0}
+Автопродано зброї зі шкодою нижче {1}: {0}
+Автопродано
+Ви отримаєте`,
+tr:`Hasar sınırının altındaki silahları sat
+Otomatik satış ON iken, Hasar sayısı daha düşük olan her yeni silah eline geçer geçmez hurda olarak satılır.
+Asla satılmaz: kuşanılmış, kilitli, geliştirilmiş, modlu, üretilmiş, premium ve eşsiz silahlar.
+Hasar sınırı
+Kapalı
+Sınırı kullanmak için otomatik satışı ON yap.
+Şu an sınırın altında olan silahların
+Bunlar sende kalır. Sadece bundan sonra aldığın silahlar satılır.
+Bunları da sat
+Saklamak istediğin en düşük Hasarı yaz. Hasar, her silah kartındaki büyük sayıdır. Sınırı kapatmak için boş bırak ya da 0 yaz.
+Seviye atladıkça Hasar artar, bu yüzden sınırı zamanla yükselt.
+Bir sayı yaz, örneğin 500 ya da 2.5K.
+Sınırı kaydet
+İptal
+Hasar sınırı kaydedildi
+Hasar sınırı kapatıldı
+Bu silahlar şimdi satılsın mı?
+Bu geri alınamaz. Bir silahı saklamak için kilitle.
+Şimdi sat
+Kilitle
+Kilidi aç
+Kilitli silahlar hurdaya çıkarılamaz. Önce kilidini aç.
+Silah kilitlendi. Asla satılmayacak.
+Silahın kilidi açıldı
+Hasarı {0} altında 1 silah otomatik satıldı
+Hasarı {1} altında {0} silah otomatik satıldı
+Otomatik satıldı
+Alacağın`,
+el:`Πούλα όπλα κάτω από ένα όριο Ζημιάς
+Όταν η αυτόματη πώληση είναι ON, κάθε νέο όπλο με μικρότερη Ζημιά πουλιέται για παλιοσίδερα μόλις το πάρεις.
+Δεν πουλιούνται ποτέ: εξοπλισμένα, κλειδωμένα, αναβαθμισμένα, τροποποιημένα, κατασκευασμένα, premium και μοναδικά όπλα.
+Όριο Ζημιάς
+Όχι
+Άνοιξε την αυτόματη πώληση (ON) για να χρησιμοποιήσεις το όριο.
+Όπλα που έχεις τώρα κάτω από το όριο
+Τα κρατάς. Πουλιούνται μόνο όπλα που παίρνεις από τώρα και μετά.
+Πούλα και αυτά
+Γράψε τη μικρότερη Ζημιά που θέλεις να κρατήσεις. Η Ζημιά είναι ο μεγάλος αριθμός σε κάθε κάρτα όπλου. Άφησέ το κενό ή γράψε 0 για να κλείσεις το όριο.
+Η Ζημιά μεγαλώνει όσο ανεβαίνεις επίπεδο, οπότε ανέβαζε το όριο με τον καιρό.
+Γράψε έναν αριθμό, π.χ. 500 ή 2.5K.
+Αποθήκευση ορίου
+Ακύρωση
+Το όριο Ζημιάς αποθηκεύτηκε
+Το όριο Ζημιάς έκλεισε
+Να πουληθούν αυτά τα όπλα τώρα;
+Δεν αναιρείται. Κλείδωσε ένα όπλο για να το κρατήσεις.
+Πούλα τώρα
+Κλείδωμα
+Ξεκλείδωμα
+Τα κλειδωμένα όπλα δεν διαλύονται. Ξεκλείδωσέ το πρώτα.
+Το όπλο κλειδώθηκε. Δεν θα πουληθεί ποτέ.
+Το όπλο ξεκλειδώθηκε
+Πουλήθηκε αυτόματα 1 όπλο κάτω από Ζημιά {0}
+Πουλήθηκαν αυτόματα {0} όπλα κάτω από Ζημιά {1}
+Αυτόματη πώληση
+Παίρνεις`,
+cs:`Prodávat zbraně pod limitem poškození
+Když je automatický prodej ON, každá nová zbraň s nižším poškozením se hned po získání prodá do šrotu.
+Nikdy se neprodávají: vybavené, zamčené, vylepšené, upravené, vyrobené, prémiové a jedinečné zbraně.
+Limit poškození
+Vyp.
+Zapni automatický prodej (ON), abys mohl limit použít.
+Zbraně, které teď máš pod limitem
+Zůstanou ti. Prodávají se jen zbraně získané od teď.
+Prodat i tyto
+Napiš nejnižší poškození, které chceš nechat. Poškození je velké číslo na kartě každé zbraně. Nech prázdné nebo napiš 0 a limit se vypne.
+Poškození roste s úrovní, takže limit časem zvyšuj.
+Napiš číslo, třeba 500 nebo 2.5K.
+Uložit limit
+Zrušit
+Limit poškození uložen
+Limit poškození vypnut
+Prodat tyto zbraně teď?
+Nejde to vrátit. Zamkni zbraň, pokud si ji chceš nechat.
+Prodat teď
+Zamknout
+Odemknout
+Zamčené zbraně nejde rozebrat. Nejdřív ji odemkni.
+Zbraň zamčena. Nikdy se neprodá.
+Zbraň odemčena
+Automaticky prodána 1 zbraň pod poškozením {0}
+Automaticky prodáno zbraní pod poškozením {1}: {0}
+Auto-prodáno
+Dostaneš`,
+ro:`Vinde armele sub o limită de Daune
+Când vânzarea automată e ON, fiecare armă nouă cu Daune mai mici e vândută ca fier vechi imediat ce o primești.
+Nu se vând niciodată: armele echipate, blocate, îmbunătățite, modificate, create, premium și unice.
+Limită de Daune
+Oprit
+Pornește vânzarea automată (ON) ca să folosești limita.
+Arme pe care le ai acum sub limită
+Rămân la tine. Se vând doar armele primite de acum înainte.
+Vinde-le și pe ele
+Scrie cele mai mici Daune pe care vrei să le păstrezi. Daunele sunt numărul mare de pe fiecare card de armă. Lasă gol sau scrie 0 ca să oprești limita.
+Daunele cresc odată cu nivelul, așa că mărește limita cu timpul.
+Scrie un număr, de exemplu 500 sau 2.5K.
+Salvează limita
+Anulează
+Limita de Daune salvată
+Limita de Daune oprită
+Vinzi aceste arme acum?
+Nu se poate anula. Blochează o armă ca s-o păstrezi.
+Vinde acum
+Blochează
+Deblochează
+Armele blocate nu pot fi dezmembrate. Deblocheaz-o mai întâi.
+Armă blocată. Nu va fi vândută niciodată.
+Armă deblocată
+1 armă sub Daune {0} vândută automat
+{0} arme sub Daune {1} vândute automat
+Vândută automat
+Primești`,
+sv:`Sälj vapen under en skadegräns
+När autosälj är ON säljs varje nytt vapen med lägre Skada som skrot direkt när du får det.
+Säljs aldrig: utrustade, låsta, uppgraderade, modifierade, tillverkade, premium- och unika vapen.
+Skadegräns
+Av
+Slå på autosälj (ON) för att använda gränsen.
+Vapen du har nu under gränsen
+De behålls. Bara vapen du får från och med nu säljs.
+Sälj dem också
+Skriv den lägsta Skada du vill behålla. Skada är den stora siffran på varje vapenkort. Lämna tomt eller skriv 0 för att stänga av gränsen.
+Skadan ökar när du går upp i nivå, så höj gränsen med tiden.
+Skriv en siffra, t.ex. 500 eller 2.5K.
+Spara gräns
+Avbryt
+Skadegräns sparad
+Skadegräns avstängd
+Sälja de här vapnen nu?
+Det går inte att ångra. Lås ett vapen för att behålla det.
+Sälj nu
+Lås
+Lås upp
+Låsta vapen kan inte skrotas. Lås upp det först.
+Vapnet är låst. Det säljs aldrig.
+Vapnet är upplåst
+Autosålde 1 vapen under Skada {0}
+Autosålde {0} vapen under Skada {1}
+Autosåld
+Du får`,
+zh:`低于伤害下限的武器自动出售
+自动出售为 ON 时，每把伤害数值较低的新武器在获得后会立即作为废料出售。
+永不出售：已装备、已锁定、已升级、已改装、已打造、高级和独有的武器。
+伤害下限
+关
+打开自动出售（ON）才能使用下限。
+你现在拥有的低于下限的武器
+它们会保留。只出售从现在起获得的武器。
+也出售它们
+输入你想保留的最低伤害。伤害是每张武器卡上的大数字。留空或输入 0 即关闭下限。
+升级后伤害会变高，所以请逐步提高下限。
+请输入数字，例如 500 或 2.5K。
+保存下限
+取消
+伤害下限已保存
+伤害下限已关闭
+现在出售这些武器？
+此操作无法撤销。锁定武器即可保留它。
+立即出售
+锁定
+解锁
+已锁定的武器无法拆解。请先解锁。
+武器已锁定，永远不会被出售。
+武器已解锁
+已自动出售 1 把伤害低于 {0} 的武器
+已自动出售 {0} 把伤害低于 {1} 的武器
+已自动出售
+你将获得`,
+'zh-TW':`低於傷害下限的武器自動出售
+自動出售為 ON 時，每把傷害數值較低的新武器在獲得後會立即作為廢料出售。
+永不出售：已裝備、已鎖定、已升級、已改裝、已打造、高級和獨有的武器。
+傷害下限
+關
+開啟自動出售（ON）才能使用下限。
+你現在擁有的低於下限的武器
+它們會保留。只出售從現在起獲得的武器。
+也出售它們
+輸入你想保留的最低傷害。傷害是每張武器卡上的大數字。留空或輸入 0 即關閉下限。
+升級後傷害會變高，所以請逐步提高下限。
+請輸入數字，例如 500 或 2.5K。
+儲存下限
+取消
+傷害下限已儲存
+傷害下限已關閉
+現在出售這些武器？
+此操作無法復原。鎖定武器即可保留它。
+立即出售
+鎖定
+解鎖
+已鎖定的武器無法拆解。請先解鎖。
+武器已鎖定，永遠不會被出售。
+武器已解鎖
+已自動出售 1 把傷害低於 {0} 的武器
+已自動出售 {0} 把傷害低於 {1} 的武器
+已自動出售
+你將獲得`,
+ja:`ダメージ下限より弱い武器を売却
+自動売却が ON のとき、ダメージの数値が低い新しい武器は手に入れた瞬間にスクラップとして売却されます。
+売却されない武器：装備中、ロック中、強化済み、改造済み、製作した武器、プレミアム、唯一の武器。
+ダメージ下限
+オフ
+下限を使うには自動売却を ON にしてください。
+今持っている下限未満の武器
+これらは残ります。売却されるのはこれから手に入れる武器だけです。
+これらも売却
+残したい最低ダメージを入力してください。ダメージは各武器カードの大きな数字です。空欄または 0 で下限をオフにします。
+レベルが上がるとダメージも上がるので、下限も少しずつ上げましょう。
+500 や 2.5K のように数字を入力してください。
+下限を保存
+キャンセル
+ダメージ下限を保存しました
+ダメージ下限をオフにしました
+これらの武器を今すぐ売却しますか？
+元に戻せません。残したい武器はロックしてください。
+今すぐ売却
+ロック
+ロック解除
+ロック中の武器は分解できません。先にロックを解除してください。
+武器をロックしました。売却されることはありません。
+武器のロックを解除しました
+ダメージ {0} 未満の武器 1 個を自動売却
+ダメージ {1} 未満の武器 {0} 個を自動売却
+自動売却済み
+獲得`,
+ko:`피해 기준 미만 무기 판매
+자동 판매가 ON이면 피해 수치가 낮은 새 무기는 얻는 즉시 고철로 판매됩니다.
+판매되지 않는 무기: 장착, 잠금, 강화, 개조, 제작, 프리미엄, 유일한 무기.
+피해 기준
+끔
+기준을 사용하려면 자동 판매를 ON으로 켜세요.
+지금 가진 기준 미만 무기
+이 무기들은 그대로 남습니다. 지금부터 얻는 무기만 판매됩니다.
+이것들도 판매
+남기고 싶은 최저 피해를 입력하세요. 피해는 각 무기 카드의 큰 숫자입니다. 비워 두거나 0을 입력하면 기준이 꺼집니다.
+레벨이 오르면 피해도 커지니 기준도 점점 올리세요.
+500 또는 2.5K처럼 숫자를 입력하세요.
+기준 저장
+취소
+피해 기준 저장됨
+피해 기준 꺼짐
+이 무기들을 지금 판매할까요?
+되돌릴 수 없습니다. 남기고 싶은 무기는 잠그세요.
+지금 판매
+잠금
+잠금 해제
+잠긴 무기는 분해할 수 없습니다. 먼저 잠금을 해제하세요.
+무기를 잠갔습니다. 절대 판매되지 않습니다.
+무기 잠금 해제됨
+피해 {0} 미만 무기 1개 자동 판매
+피해 {1} 미만 무기 {0}개 자동 판매
+자동 판매됨
+받는 금액`,
+hi:`नुकसान सीमा से कम वाले हथियार बेचें
+ऑटो-सेल ON होने पर, कम नुकसान वाला हर नया हथियार मिलते ही कबाड़ में बिक जाता है।
+कभी नहीं बिकते: लगे हुए, लॉक किए, अपग्रेड किए, मॉड किए, बनाए गए, प्रीमियम और अनोखे हथियार।
+नुकसान सीमा
+बंद
+सीमा इस्तेमाल करने के लिए ऑटो-सेल ON करें।
+अभी आपके पास सीमा से कम वाले हथियार
+ये आपके पास रहेंगे। सिर्फ़ अब से मिलने वाले हथियार बिकेंगे।
+इन्हें भी बेचें
+सबसे कम नुकसान लिखें जो आप रखना चाहते हैं। नुकसान हर हथियार कार्ड पर बड़ा नंबर है। सीमा बंद करने के लिए खाली छोड़ें या 0 लिखें।
+लेवल बढ़ने पर नुकसान बढ़ता है, इसलिए समय के साथ सीमा बढ़ाएँ।
+कोई नंबर लिखें, जैसे 500 या 2.5K।
+सीमा सेव करें
+रद्द करें
+नुकसान सीमा सेव हुई
+नुकसान सीमा बंद हुई
+ये हथियार अभी बेचें?
+इसे वापस नहीं किया जा सकता। हथियार रखने के लिए उसे लॉक करें।
+अभी बेचें
+लॉक करें
+अनलॉक करें
+लॉक किए हथियार कबाड़ नहीं किए जा सकते। पहले अनलॉक करें।
+हथियार लॉक हुआ। यह कभी नहीं बिकेगा।
+हथियार अनलॉक हुआ
+नुकसान {0} से कम वाला 1 हथियार ऑटो-सेल हुआ
+नुकसान {1} से कम वाले {0} हथियार ऑटो-सेल हुए
+ऑटो-सेल हुआ
+आपको मिलेगा`,
+id:`Jual senjata di bawah batas Kerusakan
+Saat jual otomatis ON, setiap senjata baru dengan angka Kerusakan lebih rendah langsung dijual sebagai rongsokan begitu kamu dapatkan.
+Tidak pernah dijual: senjata terpasang, terkunci, ditingkatkan, dimodifikasi, dibuat, premium, dan unik.
+Batas Kerusakan
+Mati
+Nyalakan jual otomatis (ON) untuk memakai batas.
+Senjata milikmu sekarang di bawah batas
+Senjata ini tetap disimpan. Hanya senjata yang kamu dapat mulai sekarang yang dijual.
+Jual juga
+Ketik Kerusakan terendah yang ingin kamu simpan. Kerusakan adalah angka besar di setiap kartu senjata. Kosongkan atau ketik 0 untuk mematikan batas.
+Kerusakan naik seiring level, jadi naikkan batas dari waktu ke waktu.
+Ketik angka, misalnya 500 atau 2.5K.
+Simpan batas
+Batal
+Batas Kerusakan disimpan
+Batas Kerusakan dimatikan
+Jual senjata ini sekarang?
+Tidak bisa dibatalkan. Kunci senjata untuk menyimpannya.
+Jual sekarang
+Kunci
+Buka kunci
+Senjata terkunci tidak bisa dibongkar. Buka kuncinya dulu.
+Senjata dikunci. Tidak akan pernah dijual.
+Kunci senjata dibuka
+1 senjata di bawah Kerusakan {0} dijual otomatis
+{0} senjata di bawah Kerusakan {1} dijual otomatis
+Dijual otomatis
+Kamu dapat`,
+ms:`Jual senjata di bawah had Kerosakan
+Apabila jual automatik ON, setiap senjata baharu dengan nombor Kerosakan lebih rendah terus dijual sebagai besi buruk sebaik sahaja anda mendapatkannya.
+Tidak sekali-kali dijual: senjata dilengkapkan, dikunci, dinaik taraf, diubah suai, dibina, premium dan unik.
+Had Kerosakan
+Mati
+Hidupkan jual automatik (ON) untuk menggunakan had.
+Senjata anda sekarang di bawah had
+Senjata ini disimpan. Hanya senjata yang anda dapat mulai sekarang dijual.
+Jual juga
+Taip Kerosakan paling rendah yang anda mahu simpan. Kerosakan ialah nombor besar pada setiap kad senjata. Biarkan kosong atau taip 0 untuk mematikan had.
+Kerosakan naik apabila anda naik tahap, jadi naikkan had dari semasa ke semasa.
+Taip nombor, contohnya 500 atau 2.5K.
+Simpan had
+Batal
+Had Kerosakan disimpan
+Had Kerosakan dimatikan
+Jual senjata ini sekarang?
+Ini tidak boleh dibatalkan. Kunci senjata untuk menyimpannya.
+Jual sekarang
+Kunci
+Buka kunci
+Senjata yang dikunci tidak boleh dileraikan. Buka kuncinya dahulu.
+Senjata dikunci. Ia tidak akan dijual.
+Kunci senjata dibuka
+1 senjata di bawah Kerosakan {0} dijual automatik
+{0} senjata di bawah Kerosakan {1} dijual automatik
+Dijual automatik
+Anda dapat`,
+vi:`Bán vũ khí dưới mức Sát thương
+Khi tự động bán đang ON, mỗi vũ khí mới có Sát thương thấp hơn sẽ được bán làm phế liệu ngay khi bạn nhận được.
+Không bao giờ bán: vũ khí đang trang bị, đã khóa, đã nâng cấp, đã cải tiến, tự chế tạo, cao cấp và độc nhất.
+Mức Sát thương
+Tắt
+Bật tự động bán (ON) để dùng mức này.
+Vũ khí bạn đang có dưới mức
+Chúng được giữ lại. Chỉ vũ khí bạn nhận từ bây giờ mới bị bán.
+Bán cả chúng
+Nhập Sát thương thấp nhất bạn muốn giữ. Sát thương là con số lớn trên mỗi thẻ vũ khí. Để trống hoặc nhập 0 để tắt mức này.
+Sát thương tăng khi bạn lên cấp, nên hãy nâng mức dần theo thời gian.
+Nhập một số, ví dụ 500 hoặc 2.5K.
+Lưu mức
+Hủy
+Đã lưu mức Sát thương
+Đã tắt mức Sát thương
+Bán các vũ khí này ngay?
+Không thể hoàn tác. Khóa vũ khí để giữ lại.
+Bán ngay
+Khóa
+Mở khóa
+Không thể tháo dỡ vũ khí đã khóa. Hãy mở khóa trước.
+Đã khóa vũ khí. Nó sẽ không bao giờ bị bán.
+Đã mở khóa vũ khí
+Đã tự động bán 1 vũ khí dưới Sát thương {0}
+Đã tự động bán {0} vũ khí dưới Sát thương {1}
+Đã tự bán
+Bạn nhận`,
+th:`ขายอาวุธที่ต่ำกว่าขีดความเสียหาย
+เมื่อขายอัตโนมัติเป็น ON อาวุธใหม่ที่มีตัวเลขความเสียหายต่ำกว่าจะถูกขายเป็นเศษเหล็กทันทีที่ได้รับ
+ไม่ถูกขายเด็ดขาด: อาวุธที่สวมใส่ ล็อกไว้ อัปเกรดแล้ว ดัดแปลงแล้ว สร้างเอง พรีเมียม และอาวุธที่มีชิ้นเดียว
+ขีดความเสียหาย
+ปิด
+เปิดขายอัตโนมัติ (ON) เพื่อใช้ขีดนี้
+อาวุธที่คุณมีตอนนี้ที่ต่ำกว่าขีด
+อาวุธเหล่านี้จะถูกเก็บไว้ ขายเฉพาะอาวุธที่ได้รับตั้งแต่นี้ไป
+ขายพวกนี้ด้วย
+พิมพ์ความเสียหายต่ำสุดที่อยากเก็บไว้ ความเสียหายคือตัวเลขใหญ่บนการ์ดอาวุธแต่ละใบ เว้นว่างหรือพิมพ์ 0 เพื่อปิดขีดนี้
+ความเสียหายเพิ่มขึ้นตามเลเวล จึงควรเพิ่มขีดไปเรื่อยๆ
+พิมพ์ตัวเลข เช่น 500 หรือ 2.5K
+บันทึกขีด
+ยกเลิก
+บันทึกขีดความเสียหายแล้ว
+ปิดขีดความเสียหายแล้ว
+ขายอาวุธเหล่านี้ตอนนี้เลยไหม?
+ย้อนกลับไม่ได้ ล็อกอาวุธไว้หากต้องการเก็บ
+ขายเลย
+ล็อก
+ปลดล็อก
+อาวุธที่ล็อกไว้แยกชิ้นส่วนไม่ได้ ปลดล็อกก่อน
+ล็อกอาวุธแล้ว จะไม่ถูกขายเด็ดขาด
+ปลดล็อกอาวุธแล้ว
+ขายอัตโนมัติ 1 อาวุธที่ความเสียหายต่ำกว่า {0}
+ขายอัตโนมัติ {0} อาวุธที่ความเสียหายต่ำกว่า {1}
+ขายอัตโนมัติแล้ว
+คุณได้รับ`};
+{const add=(c,m)=>{const t=WLI18[c];if(t){const L=t.split('\n');WLK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+I18P.unshift([/^Auto-sold 1 weapon below Damage ([\d,.]+[KMB]?)$/,WLK[24]],[/^Auto-sold (\d+) weapons below Damage ([\d,.]+[KMB]?)$/,WLK[25]]);
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
