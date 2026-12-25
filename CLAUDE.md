@@ -30,6 +30,7 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - The save is in `localStorage` under `battlego_save_v1`. Old saves must keep loading.
 - `merge()` keeps only keys it knows. A new top-level save key must be added to `XKEYS`, and the module that adds it wraps `merge()` to fill in defaults.
 - Save codes (System tab) are the compressed save. Old and new code formats both import.
+- The guided tutorial teaches moving to another device: its first step says where to load a code, and after the first fight it walks through Export, Copy, keeping the code safe, and Import (the SAVE LESSON module, just before BOOT). The System tab's "How to move to another device" button runs only that lesson. The title screen has a "Load save code" button for a fresh device. The import window shows what the code holds before it replaces anything.
 - Parental Controls are stored apart from the save, under `battlego_parent_v1`, so resetting progress does not remove the parent PIN.
 - The chosen language is stored apart from the save, under `battlego_lang_v1`, so it is not in save codes and survives a progress reset.
 
