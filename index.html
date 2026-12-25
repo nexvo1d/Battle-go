@@ -14146,6 +14146,2285 @@ th:`ขายอาวุธที่ต่ำกว่าขีดความ�
 {const add=(c,m)=>{const t=WLI18[c];if(t){const L=t.split('\n');WLK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 I18P.unshift([/^Auto-sold 1 weapon below Damage ([\d,.]+[KMB]?)$/,WLK[24]],[/^Auto-sold (\d+) weapons below Damage ([\d,.]+[KMB]?)$/,WLK[25]]);
+/* ================= MULTIPLAYER SECTOR =================
+   2 to 4 friends play the same wave mission as one team, each on their own device.
+   - Rooms are private: a 6-character code, no public list, no matchmaking, no free-text chat (only the existing emotes).
+   - Connection: WebRTC data channels, host <-> each guest. The first handshake goes through free public relays that need
+     no account: the PeerJS cloud server and two public MQTT brokers (MPNET). All three are tried at once. The room id and an
+     AES-GCM key are both derived from the room code, so what the relays carry is encrypted and does not reveal the code.
+     If the two devices cannot reach each other directly, game traffic is relayed (encrypted) through one MQTT broker at a
+     lower rate. If no relay is reachable at all, "long code" copy-and-paste invites connect one friend at a time.
+   - The host runs the enemies and the waves. Guests show them as puppets built by their own spawnEnemy/spawnBoss, and report
+     the damage they deal. Every kill is paid on each device by the normal kill() rules of that device.
+   - Everything a peer sends is validated and clamped (mpN, mpName, mpLookIn, MPT), names are only written with textContent
+     or on the canvas, and nothing received is stored in the save. A peer cannot send coins, items or purchases: there is
+     no such message. Guards cap how fast waves, bosses and rewarded kills can arrive from a host.
+   - Parental Controls has an "Online multiplayer" switch (PC.mp, in battlego_parent_v1). */
+const MPV=1,MPMAX=4,MPABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MPCOL=['#3ef2ff','#ffd166','#ff6bd5','#5dff9b'],MPT=['drone','swarm','shooter','brute','bomber'];
+const MPNET={ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],mq:['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],pj:'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4'};
+const MPSI=SECTORS.length;
+SECTORS.push({name:'Multiplayer Sector',lvl:1,tr:0,col:'#5dff9b',boss:'THE LINKBREAKER',waves:10,mp:1,fl:'#061018',desc:'Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.'});
+const MP={on:0,role:'',st:'',code:'',me:'',slot:0,bus:null,links:{},ro:[],rem:{},view:'',tk:0,starting:0,pm:new Map(),ids:new Map(),iv:0,solo:0,down:0,menu:0};
+const mpLive=()=>!!(MP.on&&MP.st==='play'&&G&&G.sec&&G.sec.mp);
+const mpN=(v,lo,hi,d)=>typeof v==='number'&&v===v&&Math.abs(v)!==Infinity?clamp(v,lo,hi):d;
+const mpName=v=>{let s=typeof v==='string'?v.slice(0,60):'';try{s=s.normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu,'')}catch(e){s=s.replace(/[^A-Za-z0-9 _.\-]/g,'')}s=s.replace(/\s+/g,' ').trim().slice(0,14);return s||'PILOT'};
+const mpOwn=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
+const mpAllowed=()=>PC.mp!==false;
+
+/* ---------- save: one small key, team missions played and won ---------- */
+XKEYS.push('mp');
+const mpFix=v=>{const o=v&&typeof v==='object'?v:{},f=x=>Math.floor(mpN(x,0,1e9,0));return {n:f(o.n),w:f(o.w)}};
+{const _m=merge;merge=function(o){const d=_m(o);d.mp=mpFix(d.mp);return d}}
+const mpStat=()=>S.mp=mpFix(S.mp);
+
+/* ---------- parental switch ---------- */
+{const _p=pcPanel;pcPanel=function(){_p();const b=MOD.querySelector('.mbody'),c=document.createElement('div'),on=mpAllowed();c.className='card';c.id='pcMpCard';
+ c.innerHTML=`<h4>Online multiplayer</h4><div class="boosts"><button class="tog ${on?'on':''}" data-act="pcMp" data-arg="1">Allowed</button><button class="tog ${on?'':'on'}" data-act="pcMp" data-arg="0">Turned off</button></div><div class="sub">Rooms are private. Only players who have the code can join, and there is no chat.</div><div class="sub">Turn this off to stop online play on this device.</div>`;
+ const cards=b.querySelectorAll('.card');if(cards.length>1)cards[1].before(c);else b.appendChild(c)}}
+ACT.pcMp=function(v){if(!pcAuth)return;PC.mp=v==='1';pcSave();if(!PC.mp&&MP.on&&!mpLive())mpReset();pcPanel();if(cur==='s-hub')renderHub()};
+{const _c=pcCardHtml;pcCardHtml=function(){return _c().replace('<div class="act">',`<div class="fx">Online multiplayer: <b>${mpAllowed()?'Allowed':'Turned off'}</b></div><div class="act">`)}}
+
+/* ---------- looks: what other players see of a pilot ---------- */
+function mpMyLook(){return {s:S.skin,p:S.power,l:S.legCfg,a:S.armCfg,k:S.legSkin,q:Object.keys(S.parts||{}).filter(k=>S.parts[k]).slice(0,30)}}
+function mpLookIn(o){o=o&&typeof o==='object'?o:{};return {s:SKINS.some(k=>k.id===o.s)?o.s:SKINS[0].id,p:mpOwn(POWERS,o.p)?o.p:'fire',l:[0,2,4,6,8].includes(o.l)?o.l:2,a:[2,3,4,6].includes(o.a)?o.a:2,k:mpOwn(LSK,o.k)?o.k:'steel',q:Array.isArray(o.q)?o.q.slice(0,30).filter(k=>typeof k==='string'&&PARTS.some(P=>P.id===k)):[]}}
+function mpLook(k){const parts={};for(const id of k.q)parts[id]=1;return {skin:k.s,power:k.p,parts,legs:k.l,arms:k.a,lskin:k.k}}
+function mpHeroOpt(L,r){return {t:G?G.t:1.3,face:r.face,moving:r.mv,parts:L.parts,skin:L.skin,power:L.power,arms:L.arms,legs:L.legs,lskin:L.lskin,dash:r.dash,emote:r.emote,hands:{},kick:{},mounts:{}}}
+function mpLookCheck(){for(const p of MP.ro){if(p.chk)continue;p.chk=1;p.lookOk=0;try{const cv2=document.createElement('canvas');cv2.width=cv2.height=140;const c=cv2.getContext('2d');
+  for(const r of[{face:1,mv:0,dash:0,emote:null},{face:-1,mv:1,dash:1,emote:null},{face:1,mv:0,dash:0,emote:{id:'wave',k:.5}},{face:1,mv:0,dash:0,emote:{id:'gg',k:.3}}])drawHero(c,70,70,1,mpHeroOpt(p.look,r));p.lookOk=1}catch(e){}}}
+
+/* ---------- crypto: room id and key come from the room code ---------- */
+const mpRnd=n=>{const a=crypto.getRandomValues(new Uint8Array(n));let s='';for(const b of a)s+='abcdefghijklmnopqrstuvwxyz0123456789'[b%36];return s};
+const mpNewCode=()=>{const a=crypto.getRandomValues(new Uint8Array(6));let s='';for(const b of a)s+=MPABC[b%32];return s};
+const mpCodeIn=v=>{const s=String(v||'').toUpperCase().replace(/[\s\-]/g,'');return /^[A-HJ-NP-Z2-9]{6}$/.test(s)?s:''};
+async function mpDerive(code){const te=new TextEncoder(),km=await crypto.subtle.importKey('raw',te.encode(code),'PBKDF2',false,['deriveBits']);
+ const b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('battle-go/multiplayer/v1'),iterations:150000,hash:'SHA-256'},km,384));
+ return {rid:[...b.subarray(0,10)].map(x=>x.toString(16).padStart(2,'0')).join(''),key:await crypto.subtle.importKey('raw',b.slice(16,48),'AES-GCM',false,['encrypt','decrypt'])}}
+async function mpSeal(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)))),o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
+async function mpUnseal(key,u){try{if(!u||u.length<29||u.length>70000)return null;return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},key,u.subarray(12))))}catch(e){return null}}
+
+/* ---------- relays: a minimal MQTT 3.1.1 client and a minimal PeerJS-server client, both over WebSocket ---------- */
+function mpMqtt(url,topic,onMsg,onUp){let ws=null,up=0,dead=0,buf=new Uint8Array(0),ping=0,tries=0,tm=0;const te=new TextEncoder();
+ const cat=(...a)=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);n=0;for(const x of a){o.set(x,n);n+=x.length}return o};
+ const str=s=>{const b=te.encode(s);return cat([b.length>>8,b.length&255],b)};
+ const pkt=(h,body)=>{const n=[];let l=body.length;do{let d=l%128;l=(l-d)/128;if(l)d|=128;n.push(d)}while(l);return cat([h],n,body)};
+ const down=()=>{clearInterval(ping);if(up){up=0;onUp(0)}};
+ const again=()=>{if(dead||tm)return;tries++;if(tries>5)return;tm=setTimeout(()=>{tm=0;open()},Math.min(6000,700*tries))};
+ const take=w=>{for(;;){if(buf.length<2)return;let l=0,m=1,i=1,d;do{if(i>=buf.length)return;if(i>4){w.close();return}d=buf[i++];l+=(d&127)*m;m*=128}while(d&128);if(buf.length<i+l)return;
+  const h=buf[0],b=buf.subarray(i,i+l),t=h>>4;buf=buf.slice(i+l);
+  if(t===2){if(b[1]===0)w.send(pkt(0x82,cat([0,1],str(topic),[0])));else{w.close();return}}
+  else if(t===9){tries=0;if(!up){up=1;onUp(1)}}
+  else if(t===3&&b.length>2){let o=2+(b[0]<<8|b[1]);if(h&6)o+=2;if(o<b.length)onMsg(b.slice(o))}}};
+ function open(){if(dead)return;let w;try{w=new WebSocket(url,'mqtt')}catch(e){again();return}ws=w;w.binaryType='arraybuffer';buf=new Uint8Array(0);
+  w.onopen=()=>{w.send(pkt(0x10,cat(str('MQTT'),[4,2,0,30],str('bg'+mpRnd(14)))));clearInterval(ping);ping=setInterval(()=>{if(w.readyState===1)w.send(new Uint8Array([0xC0,0]))},20000)};
+  w.onmessage=e=>{if(ws!==w||!(e.data instanceof ArrayBuffer))return;buf=cat(buf,new Uint8Array(e.data));if(buf.length>300000){w.close();return}take(w)};
+  w.onclose=()=>{if(ws!==w)return;down();again()};w.onerror=()=>{try{w.close()}catch(e){}}}
+ open();
+ return {get up(){return up},pub(t,u){if(up&&ws.readyState===1&&ws.bufferedAmount<200000)ws.send(pkt(0x30,cat(str(t),u)))},
+  kick(){if(dead||up)return;tries=0;if(!tm&&(!ws||ws.readyState>1))open()},
+  close(){dead=1;clearTimeout(tm);down();try{if(ws.readyState===1)ws.send(new Uint8Array([0xE0,0]))}catch(e){}try{ws.close()}catch(e){}}}}
+function mpPjs(id,onMsg,onUp){let ws=null,up=0,dead=0,hb=0,tries=0,tm=0;const tok=mpRnd(12);
+ const down=()=>{clearInterval(hb);if(up){up=0;onUp(0)}};
+ const again=()=>{if(dead||tm)return;tries++;if(tries>5)return;tm=setTimeout(()=>{tm=0;open()},Math.min(6000,700*tries))};
+ function open(){if(dead)return;let w;try{w=new WebSocket(MPNET.pj+'&id='+id+'&token='+tok)}catch(e){again();return}ws=w;
+  w.onmessage=e=>{if(ws!==w||typeof e.data!=='string')return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(!m)return;
+   if(m.type==='OPEN'){tries=0;up=1;onUp(1);clearInterval(hb);hb=setInterval(()=>{if(w.readyState===1)w.send('{"type":"HEARTBEAT"}')},5000)}
+   else if(m.type==='ID-TAKEN'||m.type==='INVALID-KEY'){dead=1;down();try{w.close()}catch(x){}}
+   else if(m.type==='CANDIDATE'&&m.payload&&typeof m.payload.b==='string'&&m.payload.b.length<95000){try{onMsg(ub64u(m.payload.b))}catch(x){}}};
+  w.onclose=()=>{if(ws!==w)return;down();again()};w.onerror=()=>{try{w.close()}catch(e){}}}
+ open();
+ return {get up(){return up},pub(dst,u){if(up&&ws.readyState===1)ws.send(JSON.stringify({type:'CANDIDATE',dst,payload:{b:b64u(u)}}))},
+  kick(){if(dead||up)return;tries=0;if(!tm&&(!ws||ws.readyState>1))open()},close(){dead=1;clearTimeout(tm);down();try{ws.close()}catch(e){}}}}
+/* the bus sends every handshake message over all relays that are up; the receiver drops the copies */
+function mpBus(rid,key,addr,onMsg,onChange){const seen=new Set(),ord=[];let seq=0,sq=Promise.resolve(),rq=Promise.resolve(),closed=0;
+ const rx=u=>{rq=rq.then(async()=>{if(closed)return;const m=await mpUnseal(key,u);if(!m||typeof m!=='object'||typeof m.f!=='string'||m.f.length>12||m.t!==addr||m.f===addr)return;
+  const k=m.f+':'+m.n;if(seen.has(k))return;seen.add(k);ord.push(k);if(ord.length>800)seen.delete(ord.shift());try{onMsg(m.f,m.d)}catch(e){console.warn('mp bus',e)}})};
+ const chg=()=>{if(!closed)onChange()};
+ const ch=MPNET.mq.map(u=>mpMqtt(u,'bgo1/'+rid+'/'+addr,rx,chg)),pj=mpPjs('bgo1-'+rid+'-'+addr,rx,chg);
+ return {up:()=>ch.filter(c=>c.up).length+(pj.up?1:0),mqUp:()=>ch.map((c,i)=>c.up?i:-1).filter(i=>i>=0),
+  send(to,d){sq=sq.then(async()=>{if(closed)return;const u=await mpSeal(key,{f:addr,t:to,n:++seq,d});for(const c of ch)c.pub('bgo1/'+rid+'/'+to,u);pj.pub('bgo1-'+rid+'-'+to,u)}).catch(()=>{})},
+  relay(to,d,i){const c=ch[i];if(!c||!c.up)return false;sq=sq.then(async()=>{if(!closed)c.pub('bgo1/'+rid+'/'+to,await mpSeal(key,{f:addr,t:to,n:++seq,d}))}).catch(()=>{});return true},
+  kick(){ch.forEach(c=>c.kick());pj.kick()},close(){closed=1;ch.forEach(c=>c.close());pj.close()}}}
+
+/* ---------- links: one per connected player. mode 0 connecting, 1 direct (WebRTC), 2 relayed, 3 closed ---------- */
+function mpMkLink(pid){const L={pid,pc:null,r:null,u:null,mode:0,ice:[],rx:performance.now(),t0:performance.now(),dm:new Map(),mqi:-1,slot:-1,man:0,fail:0};MP.links[pid]=L;return L}
+function mpRtc(L,init,viaBus){const pc=L.pc=new RTCPeerConnection({iceServers:MPNET.ice});
+ if(viaBus)pc.onicecandidate=e=>{if(e.candidate&&MP.bus&&L.mode===0)MP.bus.send(L.pid,{t:'ice',c:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex}})};
+ pc.onconnectionstatechange=()=>{if(L.pc!==pc||pc.connectionState!=='failed')return;if(L.mode===0)L.fail=1;else if(L.mode===1)mpLinkDown(L)};
+ const wire=c=>{c.onopen=()=>{if(L.pc===pc&&L.mode===0&&L.r&&L.r.readyState==='open')mpLinkUp(L,1)};c.onmessage=e=>{if(L.pc===pc)mpRecv(L,e.data)};c.onclose=()=>{if(L.pc===pc&&c===L.r&&L.mode===1)mpLinkDown(L)}};
+ if(init){L.r=pc.createDataChannel('r');L.u=pc.createDataChannel('u',{ordered:false,maxRetransmits:0});wire(L.r);wire(L.u)}
+ else pc.ondatachannel=e=>{const c=e.channel;if(c.label==='r')L.r=c;else if(c.label==='u')L.u=c;else return;wire(c);if(c.readyState==='open')c.onopen()};
+ return pc}
+async function mpSig(L,m){const pc=L.pc;if(!pc||L.mode!==0)return;try{
+ if(m.t==='sdp'&&m.s&&(m.s.type==='offer'||m.s.type==='answer')&&typeof m.s.sdp==='string'&&m.s.sdp.length<20000){
+  if(m.s.type==='offer'?pc.signalingState!=='stable'||pc.remoteDescription:pc.signalingState!=='have-local-offer')return;
+  await pc.setRemoteDescription({type:m.s.type,sdp:m.s.sdp});
+  if(m.s.type==='offer'){await pc.setLocalDescription(await pc.createAnswer());if(MP.bus)MP.bus.send(L.pid,{t:'sdp',s:{type:'answer',sdp:pc.localDescription.sdp}})}
+  for(const c of L.ice.splice(0))pc.addIceCandidate(c).catch(()=>{})}
+ else if(m.t==='ice'&&m.c&&typeof m.c.candidate==='string'&&m.c.candidate.length<600){const c={candidate:m.c.candidate,sdpMid:typeof m.c.sdpMid==='string'?m.c.sdpMid.slice(0,8):'0',sdpMLineIndex:m.c.sdpMLineIndex|0};
+  if(pc.remoteDescription)pc.addIceCandidate(c).catch(()=>{});else if(L.ice.length<40)L.ice.push(c)}}catch(e){console.warn('mp sig',e)}}
+function mpSend(L,m,fast){if(!L)return;
+ if(L.mode===1){const c=fast&&L.u&&L.u.readyState==='open'?L.u:L.r;if(c&&c.readyState==='open'&&!(fast&&c.bufferedAmount>120000))try{c.send(JSON.stringify(m))}catch(e){}}
+ else if(L.mode===2){if(!MP.bus||!MP.bus.relay(L.pid,{g:m},L.mqi))mpLinkDown(L)}}
+function mpCast(m,fast){for(const k in MP.links){const L=MP.links[k];if(L.mode===1||L.mode===2)mpSend(L,m,fast)}}
+function mpLinkUp(L,mode){L.mode=mode;L.rx=performance.now();if(MP.role==='guest')mpSend(L,{t:'join',v:MPV,n:S.name,l:S.level,k:mpMyLook()})}
+function mpLinkDown(L){if(L.mode===3)return;L.mode=3;try{if(L.pc)L.pc.close()}catch(e){}if(MP.links[L.pid]!==L)return;delete MP.links[L.pid];
+ if(MP.role==='host'){const i=MP.ro.findIndex(p=>p.slot===L.slot&&L.slot>0);if(i>=0){const p=MP.ro[i];MP.ro.splice(i,1);delete MP.rem[L.slot];toast(p.name+' left the team','#ffd166');mpRoster()}else if(MP.view==='manH')mpView('lobby')}
+ else if(mpLive())mpSolo();
+ else if(MP.st==='done'){mpReset();toast(MPERR.closed,'#ffd166')}
+ else if(MP.st==='lobby')mpFail(L.bye?'closed':'lost')}
+function mpRecv(L,data){if(L.mode===3||L.mode===0||MP.links[L.pid]!==L)return;let m=data;if(typeof data==='string'){if(data.length>70000)return;try{m=JSON.parse(data)}catch(e){return}}
+ if(!m||typeof m!=='object'||typeof m.t!=='string')return;L.rx=performance.now();try{if(MP.role==='host')mpHostMsg(L,m);else mpGuestMsg(L,m)}catch(e){console.warn('mp msg',e)}}
+function mpBusMsg(from,d){if(!d||typeof d!=='object')return;
+ if(MP.role==='host'){if(!/^[a-z0-9]{8}$/.test(from))return;let L=MP.links[from];
+  if(d.t==='hello'){const deny=w=>MP.bus.send(from,{t:'no',why:w});if(d.v!==MPV){deny('ver');return}if(L){if(L.mode===0)MP.bus.send(from,{t:'welcome'});return}
+   if(MP.st==='play'){deny('locked');return}if(Object.keys(MP.links).length>=MPMAX-1){deny('full');return}if(typeof RTCPeerConnection==='undefined')return;L=mpMkLink(from);mpRtc(L,false,true);MP.bus.send(from,{t:'welcome'});return}
+  if(!L)return;
+  if(d.t==='sdp'||d.t==='ice')mpSig(L,d);
+  else if(d.t==='relay'&&L.mode===0&&Array.isArray(d.mq)){const mine=MP.bus.mqUp(),i=mine.find(x=>d.mq.includes(x));if(i===undefined){MP.bus.send(from,{t:'relayno'});return}L.mqi=i;try{L.pc.close()}catch(e){}MP.bus.send(from,{t:'relayok',i});mpLinkUp(L,2)}
+  else if(d.g&&L.mode===2)mpRecv(L,d.g)}
+ else{if(from!=='h')return;const L=MP.links.h;
+  if(d.t==='welcome'){if(L||MP.st!=='join')return;MP.welcomed=1;const N=mpMkLink('h'),pc=mpRtc(N,true,true);pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>{if(MP.bus&&N.mode===0)MP.bus.send('h',{t:'sdp',s:{type:'offer',sdp:pc.localDescription.sdp}})}).catch(()=>{N.fail=1})}
+  else if(d.t==='no'){if(MP.st==='join'||MP.st==='lobby')mpFail(['full','locked','ver','kick'].includes(d.why)?d.why:'closed')}
+  else if(!L)return;
+  else if(d.t==='sdp'||d.t==='ice')mpSig(L,d);
+  else if(d.t==='relayok'&&L.mode===0&&MP.bus.mqUp().includes(d.i)){L.mqi=d.i;try{L.pc.close()}catch(e){}mpLinkUp(L,2)}
+  else if(d.t==='relayno'&&L.mode===0)L.fail=2;
+  else if(d.g&&L.mode===2)mpRecv(L,d.g)}}
+function mpBusChange(){if(MP.view==='lobby'&&MP.role==='host')mpView('lobby')}
+function mpNetClose(){const ls=MP.links,b=MP.bus;MP.links={};MP.bus=null;for(const k in ls)if(ls[k].mode<3)ls[k].mode=4;setTimeout(()=>{for(const k in ls)try{if(ls[k].pc)ls[k].pc.close()}catch(e){}if(b)b.close()},350)}
+function mpReset(){MP.tk++;if(MP.on)mpCast({t:'bye'});mpNetClose();clearInterval(MP.iv);MP.iv=0;MP.on=0;MP.role='';MP.st='';MP.code='';MP.ro=[];MP.rem={};MP.solo=0;MP.down=0;MP.menu=0;MP.pm=new Map();mpHudClear()}
+const mpWait=(cond,ms,tk)=>new Promise(res=>{const t0=performance.now(),f=()=>{if(MP.tk!==tk)res(false);else if(cond())res(true);else if(performance.now()-t0>ms)res(false);else setTimeout(f,100)};f()});
+function mpTick(){if(!MP.on)return;const now=performance.now();for(const k in MP.links){const L=MP.links[k];
+ if(L.mode===0){if(MP.role==='host'&&now-L.t0>(L.man?600000:30000))mpLinkDown(L);continue}
+ mpSend(L,{t:'k'});if(now-L.rx>(mpLive()?20000:30000))mpLinkDown(L)}}
+function mpStartNet(role){MP.on=1;MP.role=role;clearInterval(MP.iv);MP.iv=setInterval(mpTick,1500)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MP.on&&MP.bus)MP.bus.kick()});
+addEventListener('pagehide',()=>{if(MP.on)mpCast({t:'bye'})});
+
+/* ---------- rooms ---------- */
+function mpCan(){if(typeof RTCPeerConnection==='undefined'||!window.crypto||!crypto.subtle||typeof WebSocket==='undefined'){mpView('err','browser');return false}return true}
+function mpMe(){const lk=mpLookIn(mpMyLook());return {id:'h',slot:0,name:mpName(S.name),lvl:S.level,lk,look:mpLook(lk)}}
+async function mpCreate(){if(!mpAllowed()){mpView('off');return}if(!mpCan())return;mpReset();mpStartNet('host');MP.st='lobby';MP.me='h';MP.slot=0;MP.ro=[mpMe()];mpLookCheck();const tk=MP.tk;
+ mpView('busy','Opening a room');const code=mpNewCode();let k;try{k=await mpDerive(code)}catch(e){if(MP.tk===tk)mpFail('browser');return}if(MP.tk!==tk)return;
+ MP.code=code;MP.bus=mpBus(k.rid,k.key,'h',mpBusMsg,mpBusChange);await mpWait(()=>MP.bus&&MP.bus.up()>0,8000,tk);if(MP.tk!==tk)return;mpView('lobby')}
+async function mpJoin(code){if(!mpAllowed()){mpView('off');return}if(!mpCan())return;mpReset();mpStartNet('guest');MP.st='join';MP.me=mpRnd(8);MP.code=code;MP.welcomed=0;const tk=MP.tk,live=()=>MP.tk===tk&&MP.st==='join';
+ mpView('busy','Looking for the room');let k;try{k=await mpDerive(code)}catch(e){if(live())mpFail('browser');return}if(!live())return;
+ MP.bus=mpBus(k.rid,k.key,MP.me,mpBusMsg,mpBusChange);await mpWait(()=>MP.bus&&MP.bus.up()>0,8000,tk);if(!live())return;if(!MP.bus.up()){mpFail('noservice');return}
+ for(let i=0;i<7&&live()&&!MP.welcomed;i++){MP.bus.send('h',{t:'hello',v:MPV});await mpWait(()=>MP.welcomed,1300,tk)}if(!live())return;if(!MP.welcomed){mpFail('noroom');return}
+ mpView('busy','Connecting to the host');const L=MP.links.h;await mpWait(()=>L.mode!==0||L.fail,12000,tk);if(!live())return;
+ if(L.mode===0){const mq=MP.bus.mqUp();if(!mq.length){mpFail('nolink');return}L.fail=0;MP.bus.send('h',{t:'relay',mq});await mpWait(()=>L.mode!==0||L.fail,6000,tk);if(!live())return;if(L.mode===0){mpFail('nolink');return}}
+ await mpWait(()=>MP.st!=='join',8000,tk);if(MP.tk===tk&&MP.st==='join')mpFail('lost')}
+/* long codes: the WebRTC offer and answer travel by copy and paste, so no relay is needed */
+const mpIceDone=(pc,ms)=>new Promise(res=>{const t=setTimeout(res,ms),f=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}};pc.addEventListener('icegatheringstatechange',f);f()});
+const mpSdpTrim=s=>s.split(/\r?\n/).filter(l=>!/^a=candidate:.* tcp /i.test(l)).join('\r\n');
+/* long codes are not compressed, so a browser without CompressionStream can read them too ('p' = plain) */
+function mpPack(tag,o){return tag+'p'+b64u(new TextEncoder().encode(JSON.stringify(o)))}
+async function mpUnpack(tag,t){try{t=String(t||'').replace(/\s+/g,'');if(t.slice(0,3)!==tag||t.length>9000)return null;if(t[3]!=='p')return null;const o=JSON.parse(new TextDecoder().decode(ub64u(t.slice(4))));return o&&typeof o==='object'&&o.v===MPV&&typeof o.p==='string'&&/^[a-z0-9]{8}$/.test(o.p)&&typeof o.s==='string'&&o.s.length<20000?o:null}catch(e){return null}}
+async function mpManHost(){if(MP.role!=='host'||MP.st==='play'||!MP.on)return;if(MP.ro.length+Object.keys(MP.links).filter(k=>MP.links[k].slot<0).length>=MPMAX){toast(MPERR.full,'#ff4d6d');return}const tk=MP.tk;mpView('busy','Connecting');
+ const L=mpMkLink(mpRnd(8));L.man=1;try{const pc=mpRtc(L,true,false);await pc.setLocalDescription(await pc.createOffer());await mpIceDone(pc,3500);if(MP.tk!==tk||L.mode!==0)return;MP.manL=L;MP.manOut=mpPack('BGI',{v:MPV,p:L.pid,s:mpSdpTrim(pc.localDescription.sdp)});if(MP.tk!==tk)return;mpView('manH')}catch(e){mpLinkDown(L);if(MP.tk===tk)mpView('lobby')}}
+async function mpManAccept(){const L=MP.manL,o=await mpUnpack('BGR',($('#mpInT')||{}).value);if(!L||L.mode!==0||MP.links[L.pid]!==L){mpView('lobby');return}if(!o||o.p!==L.pid){toast(MPERR.badinvite,'#ff4d6d');return}
+ try{await L.pc.setRemoteDescription({type:'answer',sdp:o.s})}catch(e){toast(MPERR.badinvite,'#ff4d6d');return}const tk=MP.tk;mpView('busy','Connecting');await mpWait(()=>L.mode!==0||L.fail,15000,tk);if(MP.tk!==tk)return;if(L.mode!==1){mpLinkDown(L);toast(MPERR.nolink,'#ff4d6d')}mpView('lobby')}
+async function mpManReply(){if(!mpAllowed()){mpView('off');return}if(!mpCan())return;const o=await mpUnpack('BGI',($('#mpInT')||{}).value);if(!o){toast(MPERR.badinvite,'#ff4d6d');return}
+ mpReset();mpStartNet('guest');MP.st='join';MP.me=o.p;const tk=MP.tk;mpView('busy','Connecting');const L=mpMkLink('h');L.man=1;
+ try{const pc=mpRtc(L,false,false);await pc.setRemoteDescription({type:'offer',sdp:o.s});await pc.setLocalDescription(await pc.createAnswer());await mpIceDone(pc,3500);if(MP.tk!==tk)return;MP.manOut=mpPack('BGR',{v:MPV,p:o.p,s:mpSdpTrim(pc.localDescription.sdp)});if(MP.tk!==tk)return;mpView('manG2')}catch(e){if(MP.tk===tk)mpFail('badinvite');return}
+ await mpWait(()=>MP.st!=='join'||L.fail,600000,tk);if(MP.tk===tk&&MP.st==='join')mpFail(L.fail?'nolink':'lost')}
+function mpRoster(t){const r=MP.ro.map(p=>[p.slot,p.name,p.lvl,p.lk]);for(const k in MP.links){const L=MP.links[k];if(L.slot>=0)mpSend(L,{t:t||'ro',r,you:L.slot,sd:MP.seed})}if(mpLive())mpHudBuild();else if(MP.view==='lobby'||MP.view==='manH'&&t)mpView('lobby')}
+function mpDeny(L,why){mpSend(L,{t:'no',why});setTimeout(()=>mpLinkDown(L),500)}
+function mpHostMsg(L,m){switch(m.t){
+ case 'join':{if(L.slot>=0)return;if(m.v!==MPV){mpDeny(L,'ver');return}if(MP.st==='play'){mpDeny(L,'locked');return}let s=1;while(s<MPMAX&&MP.ro.some(p=>p.slot===s))s++;if(s>=MPMAX){mpDeny(L,'full');return}
+  const lk=mpLookIn(m.k);L.slot=s;MP.ro.push({id:L.pid,slot:s,name:mpName(m.n),lvl:Math.round(mpN(m.l,1,MAXL,1)),lk,look:mpLook(lk)});MP.ro.sort((a,b)=>a.slot-b.slot);mpLookCheck();sfx('install');if(MP.view==='manH'||MP.view==='busy')MP.view='lobby';mpRoster();break}
+ case 'p':if(mpLive()&&L.slot>0)mpOnState(L,m);break;
+ case 'bye':mpLinkDown(L);break}}
+function mpGuestMsg(L,m){switch(m.t){
+ case 'ro':mpRoIn(m);break;
+ case 'go':if((MP.st==='lobby'||MP.st==='done')&&mpRoIn(m)){MP.seed=Math.round(mpN(m.sd,1,2147483647,1));mpBegin()}break;
+ case 's':if(mpLive()&&!MP.solo)mpOnSnap(m);break;
+ case 'end':if(mpLive()&&!G.over){const w=m.w===1&&G.wave>=G.sec.waves&&!!MP.bossW[G.sec.waves];if(w&&G.bossRef&&G.bossRef.pup)mpPupGone(G.bossRef);mpFinish(w)}break;
+ case 'no':if(mpLive())mpSolo();else mpFail(['full','locked','ver','kick'].includes(m.why)?m.why:'closed');break;
+ case 'bye':L.bye=1;mpLinkDown(L);break}}
+function mpRoIn(m){if(!Array.isArray(m.r)||m.r.length<1||m.r.length>MPMAX)return false;const you=m.you,ro=[],used=new Set(),old=MP.ro;
+ for(const a of m.r){if(!Array.isArray(a))return false;const s=a[0];if(!Number.isInteger(s)||s<0||s>=MPMAX||used.has(s))return false;used.add(s);const lk=mpLookIn(a[3]);ro.push({slot:s,name:mpName(a[1]),lvl:Math.round(mpN(a[2],1,MAXL,1)),lk,look:mpLook(lk)})}
+ if(!Number.isInteger(you)||you<1||!used.has(you)||!used.has(0))return false;ro.sort((a,b)=>a.slot-b.slot);MP.ro=ro;MP.slot=you;mpLookCheck();
+ if(MP.st==='join')MP.st='lobby';
+ if(mpLive()){for(const p of old)if(p.slot!==you&&!used.has(p.slot))toast(p.name+' left the team','#ffd166');for(const k in MP.rem){if(!used.has(+k))delete MP.rem[k];else MP.rem[k].p=ro.find(p=>p.slot===+k)}mpHudBuild()}
+ else if(MP.st==='lobby'&&MP.view&&MP.view!=='err')mpView('lobby');return true}
+function mpFail(why){mpReset();mpView('err',why)}
+
+/* ---------- windows ---------- */
+{const st=document.createElement('style');st.textContent=`.mpcode{font:900 clamp(30px,9vw,46px) Orbitron,sans-serif;letter-spacing:.18em;color:#5dff9b;text-align:center;padding:6px 0;user-select:all;-webkit-user-select:all;direction:ltr}
+.mpjoin{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}.mpin{flex:1 1 150px;min-width:0;min-height:46px;padding:8px 12px;background:rgba(5,10,18,.9);border:1px solid var(--ln2);color:var(--ink);font:800 22px Orbitron,sans-serif;letter-spacing:.16em;text-transform:uppercase;direction:ltr}
+.mpin::placeholder{font:600 15px Rajdhani,sans-serif;letter-spacing:0;text-transform:none;color:var(--mu)}
+.mpta{width:100%;min-height:84px;padding:8px;background:rgba(5,10,18,.9);border:1px solid var(--ln2);color:var(--ink);font:12px ui-monospace,monospace;word-break:break-all;resize:vertical;direction:ltr}
+.mprow .mpdot{flex:0 0 12px;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}.mprow>div{flex:1;min-width:0}.mprow b{font-size:18px;overflow-wrap:anywhere}
+.mpbusy{display:grid;justify-items:center;gap:14px;padding:26px 6px;text-align:center}.mpspin{width:46px;height:46px;border-radius:50%;border:4px solid rgba(93,255,155,.2);border-top-color:#5dff9b;animation:mpsp 1s linear infinite}@keyframes mpsp{to{transform:rotate(360deg)}}
+.mpact{margin-top:14px}#mpHint{margin:8px 0 12px}
+@media(max-width:560px){.res .hstats.rec{grid-template-columns:1fr}}
+#mpTeam{display:grid;gap:3px;margin-top:6px;width:max-content;max-width:190px;pointer-events:none}#mpTeam .mpt{display:grid;grid-template-columns:auto 64px;justify-content:start;align-items:center;gap:6px;font:700 12px Rajdhani,sans-serif;color:var(--c);text-shadow:0 1px 2px #000}
+#mpTeam .mpt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}@media(max-width:720px){#mpTeam{width:100%;max-width:none}#mpTeam .mpt{grid-template-columns:minmax(0,1fr);gap:1px}#mpTeam .mpt b{max-width:100%}#mpTeam .mpt i{width:64px;max-width:100%}}#mpTeam .mpt i{display:block;height:5px;min-width:40px;background:rgba(0,0,0,.6);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}#mpTeam .mpt u{display:block;height:100%;background:var(--c)}
+#mpTeam .mpt.dn{opacity:.75}#mpTeam .mpt.dn u{background:#ff4d6d}#mpTeam .mpt em{grid-column:1/-1;font:800 10px Orbitron,sans-serif;font-style:normal;color:#ff4d6d;letter-spacing:.08em}
+#mpMsg{display:none;margin:4px auto 0;font:800 12px Orbitron,sans-serif;letter-spacing:.06em;color:#ffd166;background:rgba(5,8,16,.7);border:1px solid #ffd166;padding:3px 10px;width:max-content;max-width:min(92vw,360px);text-align:center;pointer-events:none}#mpMsg.on{display:block}
+#mpPNote{max-width:260px;margin:0 auto;text-align:center;color:var(--mu);font-size:14px;display:none}
+[dir=rtl] #mpTeam{direction:ltr}`;document.head.appendChild(st)}
+const MPERR={browser:'This browser cannot open multiplayer rooms. Update it, or open the game in a current version of Chrome, Safari, Firefox or Edge.',
+ noservice:'The room service could not be reached. Check your internet connection and try again.',
+ noroom:'No room answered to that code. Check the code, and ask the host to keep the room window open.',
+ nolink:'The two devices could not reach each other. Try a different network. The same Wi-Fi works best.',
+ full:'This room is full. A room holds 4 players.',locked:'That team is in a mission right now. Try again when it ends.',
+ ver:'You and the host have different versions of the game. Both of you should reload the game page.',
+ kick:'The host removed you from the room.',closed:'The host closed the room.',lost:'The connection to the room was lost. Join the room again.',
+ badinvite:'That code could not be read. Copy the whole text and try again.'};
+function mpView(v,arg){const host=MP.role==='host';let h='',b=[{t:'Close',cls:'pri',f:mpClose}];
+ if(v==='home'){const s=mpStat();h=`<h2 class="h2">Multiplayer Sector</h2><p>Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.</p>
+  <div class="card" style="--c:#5dff9b"><h4>Create a room</h4><div class="fx">You get a room code to share with your friends.</div><div class="act"><button class="btn pri" data-act="mpCreate" id="mpBCreate">Create a room</button></div></div>
+  <div class="card" style="--c:#3ef2ff"><h4>Join a room</h4><div class="fx">Type the room code your friend gave you.</div><div class="mpjoin"><input id="mpIn" class="mpin" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="Room code" aria-label="Room code"><button class="btn pri" data-act="mpJoin" id="mpBJoin">Join</button></div></div>
+  <div class="card"><div class="fx">Rooms are private. Only players who have the code can join, and there is no chat.</div><div class="sub">Team missions won: <b>${fmt(s.w)}</b></div><div class="act"><button class="btn sm" data-act="mpManGuest">Join with a long code</button></div></div>`}
+ else if(v==='busy'){h=`<div class="mpbusy"><div class="mpspin"></div><p id="mpBusyT">${arg}</p></div>`;b=[{t:'Cancel',f:()=>{const g=cur==='s-game';const inRoom=host&&MP.st==='lobby'&&MP.code;if(inRoom&&MP.manL&&MP.manL.mode===0){mpLinkDown(MP.manL);mpView('lobby');return}mpReset();MP.view='';if(g)showHub('deploy');else mpView('home')}}]}
+ else if(v==='err'){h=`<h2 class="h2">Could not connect</h2><p id="mpErrT">${MPERR[arg]||MPERR.lost}</p>${['noservice','nolink','noroom'].includes(arg)?`<p class="sub" id="mpErrX">You can also use a long code instead of the room code.</p>`:''}`;
+  b=[{t:'Close',f:mpClose},{t:'Try again',cls:'pri',keep:1,f:()=>mpView('home')}]}
+ else if(v==='off'){h=`<h2 class="h2">Multiplayer is turned off</h2><p>A parent has turned off online multiplayer on this device.</p>`;b=[{t:'OK',cls:'pri',f:mpClose},{t:'Parental Controls',keep:1,f:()=>{MP.view='';ACT.pcOpen()}}]}
+ else if(v==='lobby'){const n=MP.ro.length;h=`<h2 class="h2">Multiplayer Sector</h2>
+  ${MP.code?`<div class="card" style="--c:#5dff9b"><div class="sub">Room code</div><div class="mpcode" translate="no" id="mpCodeV">${MP.code}</div>${host?`<div class="fx">Tell your friends to open BATTLE GO, choose Multiplayer Sector and type this code.</div><div class="act"><button class="btn sm pri" data-act="mpCopy">Copy code</button></div>`:''}</div>`:''}
+  ${host&&MP.bus&&!MP.bus.up()?`<div class="card" style="--c:#ffd166" id="mpNoSvc"><div class="fx">The room service cannot be reached right now, so the room code may not work. You can still invite friends with a long code.</div><div class="act"><button class="btn sm" data-act="mpRetry">Try again</button></div></div>`:''}
+  <div class="sect">Team</div><div class="sub" id="mpCnt">Players ${n} / ${MPMAX}</div>
+  <div class="mlist" id="mpRo">${MP.ro.map(p=>`<div class="irow mprow" style="--c:${MPCOL[p.slot]}"><i class="mpdot"></i><div><b translate="no" data-nm="${p.slot}"></b><div class="sub">Lv ${fmt(p.lvl)}${p.slot===0?' · Host':''}${p.slot===MP.slot?' · You':''}</div></div>${host&&p.slot?`<button class="btn sm" data-act="mpKick" data-arg="${p.slot}">Remove</button>`:'<span class="pill" style="color:var(--ok)">Ready</span>'}</div>`).join('')}</div>
+  ${host?`<div class="act mpact"><button class="btn big pri" data-act="mpStart" id="mpBStart" ${n>=2?'':'disabled'}>Start mission</button></div><div class="sub" id="mpHint">${n>=2?'Everyone starts together. Nobody can join after the start.':'Waiting for at least one friend to join.'}</div><div class="act"><button class="btn sm" data-act="mpManHost">Invite with a long code</button></div>`:`<div class="card" id="mpWaitH"><div class="fx">Waiting for the host to start the mission.</div></div>`}
+  <p class="sub">Enemies get tougher with more players. Everyone keeps their own XP, coins and drops.</p>`;b=[{t:'Leave room',f:()=>ACT.mpLeave()}]}
+ else if(v==='manH'){h=`<h2 class="h2">Invite with a long code</h2><p class="sub">Use this when the room code does not connect. It links one friend at a time.</p>
+  <div class="card"><h4>Copy this invite and send it to your friend</h4><textarea id="mpOut" class="mpta" readonly></textarea><div class="act"><button class="btn sm pri" data-act="mpCopyOut">Copy</button></div></div>
+  <div class="card"><h4>Paste the reply your friend sends back</h4><textarea id="mpInT" class="mpta" autocomplete="off" spellcheck="false"></textarea><div class="act"><button class="btn sm pri" data-act="mpManAccept">Connect</button></div></div>`;
+  b=[{t:'Back',f:()=>{if(MP.manL&&MP.manL.mode===0)mpLinkDown(MP.manL);mpView('lobby')}}]}
+ else if(v==='manG'){h=`<h2 class="h2">Join with a long code</h2><p class="sub">Use this when the room code does not connect. It links one friend at a time.</p>
+  <div class="card"><h4>Paste the invite the host sent you</h4><textarea id="mpInT" class="mpta" autocomplete="off" spellcheck="false"></textarea><div class="act"><button class="btn sm pri" data-act="mpManReply">Continue</button></div></div>`;b=[{t:'Back',f:()=>mpView('home')}]}
+ else if(v==='manG2'){h=`<h2 class="h2">Join with a long code</h2><div class="card"><h4>Copy this reply and send it back to the host</h4><textarea id="mpOut" class="mpta" readonly></textarea><div class="act"><button class="btn sm pri" data-act="mpCopyOut">Copy</button></div></div>
+  <p>Keep this window open. You join as soon as the host pastes your reply.</p>`;b=[{t:'Cancel',f:()=>{mpReset();mpView('home')}}]}
+ MP.view=v;MP.draw=1;try{modal(h,b)}finally{MP.draw=0}
+ for(const el of MOD.querySelectorAll('[data-nm]')){const p=MP.ro.find(q=>q.slot===+el.dataset.nm);el.textContent=p?p.name:''}
+ const out=$('#mpOut');if(out)out.value=MP.manOut||'';const inp=$('#mpIn');if(inp&&!matchMedia('(pointer:coarse)').matches)setTimeout(()=>{try{inp.focus()}catch(e){}},50)}
+function mpClose(){MP.view='';if(cur==='s-game'&&!G)showHub('deploy')}
+function mpOpen(){if(TUT.on){toast('Finish the tutorial first','#ffd166');return}if(!mpAllowed()){mpView('off');return}if(MP.on&&(MP.st==='lobby'||MP.st==='done')&&!MP.solo){MP.st='lobby';mpView('lobby');return}if(MP.on)mpReset();mpView('home')}
+function mpClip(t){const ok=()=>toast('Copied','#5dff9b');try{navigator.clipboard.writeText(t).then(ok,()=>mpClip2(t,ok))}catch(e){mpClip2(t,ok)}}
+function mpClip2(t,ok){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-99px;top:0;opacity:0';document.body.appendChild(a);a.select();const r=document.execCommand('copy');a.remove();if(r)ok()}catch(e){}}
+Object.assign(ACT,{
+ mpOpen(){mpOpen()},mpCreate(){mpCreate()},
+ mpJoin(){const c=mpCodeIn(($('#mpIn')||{}).value);if(!c){toast('A room code has 6 letters and numbers','#ff4d6d');sfx('err');return}mpJoin(c)},
+ mpCopy(){mpClip(MP.code)},mpCopyOut(){const o=$('#mpOut');if(o){o.focus();o.select();mpClip(o.value)}},
+ mpRetry(){if(MP.bus){MP.bus.kick();setTimeout(()=>{if(MP.view==='lobby')mpView('lobby')},2500)}},
+ mpLeave(){const g=cur==='s-game';mpReset();MP.view='';closeModal();if(g)showHub('deploy')},
+ mpKick(s){if(MP.role!=='host')return;for(const k in MP.links){const L=MP.links[k];if(L.slot===+s&&L.slot>0)mpDeny(L,'kick')}},
+ mpStart(){if(MP.role!=='host'||!MP.on||MP.st==='play'||MP.ro.length<2)return;for(const k in MP.links){const L=MP.links[k];if(L.slot<0)mpLinkDown(L)}MP.seed=1+Math.floor(Math.random()*2147483000);mpRoster('go');mpBegin()},
+ mpManHost(){mpManHost()},mpManAccept(){mpManAccept()},mpManGuest(){if(!mpAllowed()){mpView('off');return}mpView('manG')},mpManReply(){mpManReply()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='mpIn'){e.preventDefault();ACT.mpJoin()}});
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='mpIn'){const v=t.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(v!==t.value)t.value=v}});
+{const _m=modal;modal=function(h,b){if(MP.view&&!MP.draw){MP.view='';if(MP.on&&!mpLive()&&MP.st!=='done')mpReset()}return _m(h,b)}}
+{const _t=tDeploy;tDeploy=function(){let h=_t();const a=`data-act="deploy" data-arg="${MPSI}">Deploy</button>`;if(h.includes(a))h=h.replace(a,mpAllowed()?'data-act="mpOpen" id="mpCardB">Play together</button><span class="pill" style="color:#5dff9b">2 to 4 players</span>':'data-act="mpOpen" id="mpCardB">Turned off</button><span class="pill" style="color:var(--mu)">Parental Controls</span>');return h}}
+{const _s=startMission;startMission=function(si){if(+si===MPSI&&!MP.starting){mpOpen();return}if(MP.on&&!MP.starting)mpReset();return _s(si)}}
+{const _h=showHub;showHub=function(t){if(MP.on)mpReset();MP.view='';return _h(t)}}
+
+/* ---------- the mission ---------- */
+function mpBegin(){MP.st='play';MP.down=0;MP.downT=0;MP.menu=0;MP.solo=0;MP.sq=0;MP.pq=0;MP.eid=0;MP.bid=0;MP.maxE=0;MP.maxB=0;MP.pm=new Map();MP.ids=new Map();MP.gh=[];MP.kills=0;MP.kb=80;MP.kbT=performance.now();MP.bossW={};MP.sn=0;MP.sa=0;MP.pn=0;MP.tS=0;MP.tgT=0;MP.inter=0;MP.lag=0;MP.view='';
+ MP.hostT=MP.t0=performance.now();MP.baseL=Math.max(1,Math.min(S.level,...MP.ro.map(p=>p.lvl)));MP.rem={};const now=performance.now();
+ for(const p of MP.ro)if(p.slot!==MP.slot)MP.rem[p.slot]={slot:p.slot,p,x:WORLD/2,y:WORLD/2,tx:WORLD/2,ty:WORLD/2,face:1,mv:0,down:0,dash:0,hp:1,sn:-1,pn:-1,em:0,emote:null,q:0,last:now};
+ for(const k in MP.links){MP.links[k].dm=new Map();MP.links[k].rx=now}
+ MP.starting=1;try{startMission(MPSI)}finally{MP.starting=0}
+ if(!G||G.si!==MPSI){mpReset();return}
+ G.df=null;dfTag();G.evT=1e9;G.ivT=1e9;G.hidden=null;
+ {let s=MP.seed|0||1;const r=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};G.decor=Array.from({length:80},()=>({x:r()*WORLD,y:r()*WORLD,r:16+r()*54,a:r()*TAU}))}
+ const o=[[-70,-40],[70,-40],[-70,50],[70,50]][MP.slot]||[0,0];G.p.x+=o[0];G.p.y+=o[1];G.cam.x=G.p.x;G.cam.y=G.p.y;for(const k in MP.rem){const r=MP.rem[k],q=[[-70,-40],[70,-40],[-70,50],[70,50]][r.slot];r.x=r.tx=WORLD/2+q[0];r.y=r.ty=WORLD/2+q[1]}
+ mpStat().n++;save();mpHudBuild();setTimeout(()=>{if(mpLive())banner('TEAM OF '+MP.ro.length,'#5dff9b')},1300)}
+const mpCount=()=>Math.max(1,MP.ro.length);
+function mpAlive(){const a=[],now=performance.now();if(!MP.down)a.push(G.p);for(const k in MP.rem){const r=MP.rem[k];if(!r.down&&now-r.last<4000)a.push(r)}return a}
+function mpOthersAlive(){const now=performance.now();for(const k in MP.rem){const r=MP.rem[k];if(!r.down&&now-r.last<4000)return true}return false}
+function mpGoDown(){const p=G.p;MP.down=1;MP.downT=10;p.hp=0;p.inv=1;p.shield=0;aim.on=0;joy.id=null;HD.joy.style.display='none';banner('YOU ARE DOWN','#ff4d6d');sfx('lose');hud();mpHudTick(1)}
+function mpRevive(){if(!MP.down||!mpLive()||G.over)return;const p=G.p;MP.down=0;p.hp=G.st.hp*.5;p.inv=2.5;banner('BACK IN THE FIGHT','#5dff9b');sfx('heal');ring(p.x,p.y,10,160,'#5dff9b',.6,7);emit(p.x,p.y,'#5dff9b',24,200,.7,3);hud();mpHudTick(1)}
+function mpFinish(win){if(!mpLive()||G.over)return;MP.st='done';MP.down=0;MP.menu=0;if(win)mpStat().w++;mpHudClear();HD.pause.classList.remove('on');if(MP.solo)mpReset();endMission(!!win)}
+/* a guest whose host is gone keeps playing alone: its puppets become normal enemies */
+function mpSolo(){if(!mpLive()||MP.role!=='guest')return;mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
+ for(const e of G.en.slice()){if(e.mid>mx)mx=e.mid;if(!e.pup)continue;e.pup=0;e.mpPend=0;e.tg=undefined;e.mpSpd=null;if(!e.boss){e.spd=e.mpSpd0||e.spd;e.noShoot=0}if(e.hp<=0)kill(e)}
+ MP.eid=mx;MP.pm=new Map();G.spawnLeft=0;G.spawnT=.5;G.inter=0;G.vac=0;MP.inter=0;toast('The host left. You can finish the mission on your own.','#ffd166');mpHudBuild()}
+function mpMyState(){const p=G.p,em=G.emote?EMOTES.findIndex(e=>e.id===G.emote.id)+1:0;return [Math.round(p.x),Math.round(p.y),(p.moving?1:0)|(MP.down?2:0)|(p.dash>0?4:0)|(p.face>0?8:0),MP.down?0:Math.max(1,Math.min(255,Math.ceil(p.hp/G.st.hp*255))),MP.sn,Math.round(MP.sa*100)/100,em,MP.pn]}
+function mpSetRem(r,s){if(!Array.isArray(s))return;const f=s[2]|0;r.tx=mpN(s[0],24,WORLD-24,r.tx);r.ty=mpN(s[1],24,WORLD-24,r.ty);r.mv=f&1;r.down=f&2?1:0;r.dash=f&4?1:0;r.face=f&8?1:-1;r.hp=mpN(s[3],0,255,255)/255;r.sa=mpN(s[5],-7,7,0);r.last=performance.now();
+ const sn=s[4]&255,pn=s[7]&255,em=Math.round(mpN(s[6],0,EMOTES.length,0)),col=(POWERS[r.p.look.power]||POWERS.fire).col;
+ if(r.sn>=0&&sn!==r.sn&&!r.down&&G.fx.length<420){const a=mpN(s[5],-7,7,0);line(r.x+Math.cos(a)*18,r.y-6+Math.sin(a)*18,r.x+Math.cos(a)*230,r.y-6+Math.sin(a)*230,col,.14,3)}r.sn=sn;
+ if(r.pn>=0&&pn!==r.pn&&!r.down){ring(r.x,r.y,20,250,col,.6,10);ring(r.x,r.y,10,170,'#ffffff',.4,4)}r.pn=pn;
+ if(em!==r.em){r.em=em;r.emote=em?{id:EMOTES[em-1].id,k:0}:null}}
+/* host: guests report the total damage they dealt to each enemy, so a lost packet cannot lose or double damage */
+function mpOnState(L,m){const r=MP.rem[L.slot];if(!r||G.over)return;const q=mpN(m.q,0,1e9,0);if(q<=r.q)return;r.q=q;mpSetRem(r,m.s);
+ if(Array.isArray(m.d))for(const a of m.d.slice(0,100)){if(!Array.isArray(a))continue;const e=MP.ids.get(a[0]);if(!e||e.dead)continue;const cum=mpN(a[1],0,1e15,0),prev=L.dm.get(a[0])||0;
+  if(a[2]>0)e.frz=Math.max(e.frz,mpN(a[2],0,e.boss?12:35,0)/10);if(a[3]>0)e.stun=Math.max(e.stun,mpN(a[3],0,e.boss?6:20,0)/10);if(a[4]>0)e.slow=Math.max(e.slow,mpN(a[4],0,30,0)/10);
+  if(cum>prev){L.dm.set(a[0],cum);if(!(e.ent>0)){e.hp-=cum-prev;e.hit=.08;if(e.hp<=0)kill(e)}}}}
+function mpHostAI(dt){const al=mpAlive();MP.tgT-=dt;const re=MP.tgT<=0;if(re)MP.tgT=.4;
+ for(const e of G.en){if(e.dead)continue;
+  if(re||e.tg===undefined||al.indexOf(e.tg)<0){let b=null,bd=1e18;for(const t of al){const d=d2(e,t)*(t===e.tg?.7:1);if(d<bd){bd=d;b=t}}e.tg=b}
+  const t=e.tg;if(e.boss)continue;
+  if(t===G.p){if(e.mpSpd!=null){e.spd=e.mpSpd;e.mpSpd=null;e.noShoot=0}continue}
+  if(e.mpSpd==null){e.mpSpd=e.spd;e.spd=0;e.noShoot=1}
+  if(!t||e.hook>0||e.frz>0||e.stun>0)continue;
+  const dx=t.x-e.x,dy=t.y-e.y,d=Math.hypot(dx,dy)||1,sp=e.mpSpd*(e.slow>0?.5:1);
+  if(e.T.ranged&&d<280){const s=e.side||(e.side=Math.random()<.5?1:-1);e.x+=(-dy/d*s*.8-dx/d*.35)*sp*dt;e.y+=(dx/d*s*.8-dy/d*.35)*sp*dt}else if(d>e.r+8){e.x+=dx/d*sp*dt;e.y+=dy/d*sp*dt}
+  if(e.T.ranged){e.st-=dt;if(e.st<=0&&d<560){e.st=rand(1.8,2.8);dfFire(e,dx,dy,d);sfx('eshot')}}
+  e.x=clamp(e.x,e.r,WORLD-e.r);e.y=clamp(e.y,e.r,WORLD-e.r)}}
+function mpSnap(now){const e=[],b=[],pl=[[MP.slot].concat(mpMyState())];MP.ids=new Map();
+ for(const q of G.en){if(q.dead)continue;if(!q.mid)q.mid=++MP.eid;MP.ids.set(q.mid,q);const ti=q.boss?-1:MPT.indexOf(q.type);if(ti<0&&!q.boss)continue;e.push([q.mid,ti,Math.round(q.x),Math.round(q.y),Math.max(0,Math.min(255,Math.ceil(q.hp/q.max*255))),(q.frz>0?1:0)|(q.stun>0?2:0)])}
+ MP.gh=MP.gh.filter(g=>now-g[6]<700);for(const g of MP.gh){if(e.length>=128)break;e.push(g.slice(0,6))}e.sort((a,b)=>a[0]-b[0]);
+ for(const q of G.eb){if(!q.mid){q.mid=++MP.bid;q.mt=now}if(now-q.mt<450&&b.length<90)b.push([q.mid,Math.round(q.x),Math.round(q.y),Math.round(q.vx),Math.round(q.vy),q.r,Math.round(q.dmg*10)/10,q.col])}
+ for(const k in MP.rem){const r=MP.rem[k];pl.push([r.slot,Math.round(r.tx),Math.round(r.ty),(r.mv?1:0)|(r.down||now-r.last>=4000?2:0)|(r.dash?4:0)|(r.face>0?8:0),Math.round(r.hp*255),r.sn<0?0:r.sn,r.sa||0,r.em,r.pn<0?0:r.pn])}
+ return {t:'s',q:++MP.sq,w:G.wave,f:G.inter>0?1:0,e,b,p:pl}}
+function mpPupMake(id,ti,x,y){let e=null;
+ if(ti===-1){if(G.bossRef||MP.bossW[G.wave]||(G.wave!==5&&G.wave!==10))return null;MP.bossW[G.wave]=1;spawnBoss();e=G.bossRef;if(!e)return null;e.x=x;e.y=y;G.bossOn=1;banner('WARNING · BOSS','#ff4d6d');sfx('boss')}
+ else{const type=MPT[ti];if(!type||MP.pm.size>=110)return null;const n=G.en.length;spawnEnemy(type,x,y);e=G.en[n];if(!e)return null;e.mpSpd0=e.spd;e.spd=0;e.noShoot=1}
+ e.mid=id;e.pup=1;e.mpD=0;e.mpS=0;e.mpDt=-9;e.mpSt=-9;e.tx=x;e.ty=y;MP.pm.set(id,e);return e}
+function mpPupGone(e){MP.pm.delete(e.mid);e.pup=0;e.mpGone=1;if(e.dead)return;const now=performance.now();MP.kb=Math.min(80,MP.kb+(now-MP.kbT)/1000*25);MP.kbT=now;
+ if(MP.kb<1||MP.kills>=2500){e.dead=1;if(e.boss){G.bossRef=null;HD.boss.classList.remove('on')}return}MP.kb--;MP.kills++;e.hp=0;kill(e)}
+function mpOnSnap(m){const q=mpN(m.q,0,1e9,0);if(q<=MP.sq||G.over)return;MP.sq=q;const now=performance.now();MP.hostT=now;MP.lag=0;
+ const w=Math.round(mpN(m.w,1,G.sec.waves,1));if(w>G.wave&&w<=1+Math.floor((now-MP.t0)/8000)){G.wave=w;G.bossOn=0;banner('WAVE '+w,G.sec.col);sfx('wave');S.c.maxWave=Math.max(S.c.maxWave,w);hud()}
+ const it=m.f&1;if(it&&!MP.inter){banner('WAVE CLEAR','#5dff9b');sfx('wave');G.vac=1;if(MP.down)mpRevive();save()}else if(!it&&MP.inter)G.vac=0;MP.inter=it;
+ const seen=new Set();
+ if(Array.isArray(m.e))for(const a of m.e.slice(0,130)){if(!Array.isArray(a))continue;const id=a[0];if(!Number.isInteger(id)||id<1||id>1e9)continue;const x=mpN(a[2],0,WORLD,null),y=mpN(a[3],0,WORLD,null);if(x===null||y===null)continue;
+  const gone=(a[5]|0)&4;let e=MP.pm.get(id);if(!e){if(id<=MP.maxE&&a[1]!==-1||gone&&a[1]===-1)continue;e=mpPupMake(id,a[1],x,y);if(!e)continue;if(id>MP.maxE)MP.maxE=id}
+  if(gone)continue;seen.add(id);e.tx=x;e.ty=y;const hh=mpN(a[4],0,255,255)/255*e.max,fl=a[5]|0;if(fl&1)e.frz=Math.max(e.frz,.22);if(fl&2)e.stun=Math.max(e.stun,.22);
+  if(e.mpPend){if(now-e.mpPt>1500){e.mpPend=0;e.hp=Math.max(1,hh)}}else if(hh<e.hp)e.hp=hh;else if(hh>e.hp&&G.t-e.mpDt>.7)e.hp=hh}
+ for(const e of[...MP.pm.values()])if(!seen.has(e.mid))mpPupGone(e);
+ if(Array.isArray(m.b)){const cap=1.6*8*(1+.1*eLevel());for(const a of m.b.slice(0,100)){if(!Array.isArray(a))continue;const id=a[0];if(!Number.isInteger(id)||id<=MP.maxB)continue;MP.maxB=id;const x=mpN(a[1],-60,WORLD+60,null),y=mpN(a[2],-60,WORLD+60,null);if(x===null||y===null||G.eb.length>300)continue;
+  G.eb.push({x,y,vx:mpN(a[3],-420,420,0),vy:mpN(a[4],-420,420,0),r:mpN(a[5],3,12,6),dmg:mpN(a[6],0,cap,0),life:4,col:typeof a[7]==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(a[7])?a[7]:'#ff4d6d',mid:id})}}
+ if(Array.isArray(m.p))for(const a of m.p.slice(0,MPMAX)){if(!Array.isArray(a))continue;const r=MP.rem[a[0]];if(r)mpSetRem(r,a.slice(1))}}
+function mpPre(dt){const p=G.p;
+ if(MP.down||MP.menu){for(const k in keys)keys[k]=0;joy.dx=joy.dy=0;aim.on=0}
+ if(MP.down){p.hp=0;p.inv=Math.max(p.inv,.5);p.shield=0;G.shotT=Math.max(G.shotT,.5);G.spT=Math.max(G.spT,.3);p.dashCd=Math.max(p.dashCd,.3);G.dsT=Math.max(G.dsT,.3)}
+ if(MP.role==='guest'){G.spawnLeft=1;G.spawnT=9;G.inter=0;for(const e of MP.pm.values()){if(!e.boss)e.spd=0;e.noShoot=1;e.vx=e.vy=0}}}
+function mpPost(dt){const p=G.p,now=performance.now(),k=1-Math.exp(-dt*14);G.slowT=0;
+ for(const i in MP.rem){const r=MP.rem[i];r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;if(r.emote&&(r.emote.k+=dt/1.6)>=1)r.emote=null}
+ if(MP.down){p.hp=0;MP.downT-=dt;if(MP.downT<=0&&mpOthersAlive())mpRevive()}
+ if(MP.role==='guest'){
+  for(const e of MP.pm.values()){if(e.dead){e.dead=0;if(G.en.indexOf(e)<0)G.en.push(e);e.mpD+=e.max*3;e.mpDt=G.t}e.x+=(e.tx-e.x)*k;e.y+=(e.ty-e.y)*k}
+  const L=MP.links.h,gap=L&&L.mode===2?140:66;
+  if(L&&now-MP.tS>=gap){MP.tS=now;const d=[];for(const e of MP.pm.values()){if(d.length>=90)break;if(e.mpD>e.mpS)e.mpSt=now;if(now-e.mpSt<1000||e.mpPend){e.mpS=e.mpD;d.push([e.mid,Math.round(e.mpD),e.frz>.3?Math.round(e.frz*10):0,e.stun>.3?Math.round(e.stun*10):0,e.slow>.3?Math.round(e.slow*10):0])}}mpSend(L,{t:'p',q:++MP.pq,s:mpMyState(),d},1)}
+  if(now-MP.hostT>10000)mpSolo();else if(now-MP.hostT>3000)MP.lag=1}
+ else{mpHostAI(dt);
+  if(G.inter>0){if(!MP.inter){MP.inter=1;if(MP.down)mpRevive()}}else MP.inter=0;
+  const fast=now-MP.tS>=66,slow=now-(MP.tR||0)>=150;if(fast||slow){const s=mpSnap(now);for(const i in MP.links){const L=MP.links[i];if(L.slot<0)continue;if(L.mode===1&&fast)mpSend(L,s,1);else if(L.mode===2&&slow)mpSend(L,s,1)}if(fast)MP.tS=now;if(slow)MP.tR=now}
+  if(MP.down&&!mpOthersAlive()){mpCast({t:'end',w:0});mpFinish(false);return}}
+ mpHudTick()}
+function mpDraw(c){for(const i in MP.rem){const r=MP.rem[i],pl=r.p,col=MPCOL[r.slot];if(!pl)continue;
+  c.save();c.globalAlpha=r.down?.35:1;let ok=0;if(pl.lookOk){try{drawHero(c,r.x,r.y,1,mpHeroOpt(pl.look,r));ok=1}catch(e){pl.lookOk=0}}
+  if(!ok){c.fillStyle='#0b0f1a';c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(r.x,r.y,16,0,TAU);c.fill();c.stroke()}c.restore();
+  c.save();c.strokeStyle=col;c.lineWidth=2;c.globalAlpha=.85;c.beginPath();c.ellipse(r.x,r.y+29,21,7,0,0,TAU);c.stroke();c.globalAlpha=1;
+  c.font='700 12px Rajdhani, sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.8)';c.strokeText(pl.name,r.x,r.y-50);c.fillStyle=col;c.fillText(pl.name,r.x,r.y-50);
+  c.fillStyle='rgba(0,0,0,.65)';c.fillRect(r.x-18,r.y-45,36,4);c.fillStyle=r.down?'#ff4d6d':col;c.fillRect(r.x-18,r.y-45,36*(r.down?1:r.hp),4);
+  if(r.down){c.strokeStyle='#ff4d6d';c.lineWidth=4;c.beginPath();c.moveTo(r.x-11,r.y-15);c.lineTo(r.x+11,r.y+7);c.moveTo(r.x+11,r.y-15);c.lineTo(r.x-11,r.y+7);c.stroke()}c.restore()}}
+function mpArrows(){const c=cx;c.setTransform(DPR,0,0,DPR,0,0);for(const i in MP.rem){const r=MP.rem[i],bx=(r.x-G.cam.x)*ZOOM+W/2,by=(r.y-G.cam.y)*ZOOM+H/2;if(bx>=0&&bx<=W&&by>=0&&by<=H)continue;
+  const a=Math.atan2(by-H/2,bx-W/2),ex=clamp(W/2+Math.cos(a)*W,26,W-26),ey=clamp(H/2+Math.sin(a)*H,96,H-26);c.save();c.translate(ex,ey);c.rotate(a);c.globalAlpha=r.down?.5:.95;c.fillStyle=MPCOL[r.slot];c.beginPath();c.moveTo(13,0);c.lineTo(-7,-8);c.lineTo(-3,0);c.lineTo(-7,8);c.closePath();c.fill();c.restore()}}
+/* team panel: names go in with textContent only */
+function mpHudBuild(){mpHudClear();if(!mpLive())return;const t=document.createElement('div');t.id='mpTeam';for(const i in MP.rem){const r=MP.rem[i],row=document.createElement('div');row.className='mpt';row.style.setProperty('--c',MPCOL[r.slot]);
+  const b=document.createElement('b');b.setAttribute('translate','no');b.textContent=r.p?r.p.name:'';const bar=document.createElement('i'),f=document.createElement('u'),em=document.createElement('em');bar.appendChild(f);row.append(b,bar,em);r.el=row;r.elF=f;r.elS=em;r.shown=null;t.appendChild(row)}
+ const hl=document.querySelector('#s-game .hud .hl');if(hl)hl.appendChild(t);const m=document.createElement('div');m.id='mpMsg';const hc=document.querySelector('#s-game .hud .hc');if(hc)hc.appendChild(m);MP.hudT=0;MP.msgTx=null;mpHudTick(1)}
+function mpHudClear(){for(const id of['mpTeam','mpMsg']){const e=document.getElementById(id);if(e)e.remove()}}
+function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0)<200)return;MP.hudT=now;
+ for(const i in MP.rem){const r=MP.rem[i];if(!r.el)continue;const dn=r.down||now-r.last>=4000,key=(dn?'d':'u')+Math.round(r.hp*20);if(key===r.shown)continue;r.shown=key;r.el.classList.toggle('dn',!!dn);r.elF.style.width=(dn?100:Math.round(r.hp*100))+'%';const tx=dn?'DOWN':'';if(r.elS.textContent!==tx)r.elS.textContent=tx}
+ const m=document.getElementById('mpMsg');if(!m)return;let tx='';if(MP.down)tx='YOU ARE DOWN'+(mpOthersAlive()?' · '+Math.max(1,Math.ceil(MP.downT)):'');else if(MP.lag&&MP.role==='guest')tx='Waiting for the host';
+ if(MP.msgTx!==tx){MP.msgTx=tx;m.textContent=tx}m.classList.toggle('on',!!tx)}
+
+/* ---------- engine hooks: they only act inside a live team mission ---------- */
+{const _e=eLevel;eLevel=function(){return G&&G.sec.mp?Math.max(1,(MP.on&&MP.baseL||S.level)*.8)+(G.wave-1)*1.2:_e()}}
+{const _n=nextWave;nextWave=function(){if(!mpLive())return _n();
+ if(MP.role==='guest'){if(!G.wave){G.wave=1;G.bossOn=0;banner('WAVE 1',G.sec.col);sfx('wave');S.c.maxWave=Math.max(S.c.maxWave,1);hud()}G.spawnLeft=1;G.spawnT=9;return}
+ _n();if(!G||G.over||!mpLive())return;G.spawnLeft=Math.max(1,Math.round(G.spawnLeft*(1+.6*(mpCount()-1))))}}
+{const _x=enemyExtra;enemyExtra=function(e){_x(e);if(mpLive()&&!e.boss){const m=1+.35*(mpCount()-1);e.hp*=m;e.max*=m}}}
+{const _x=bossExtra;bossExtra=function(b,s){_x(b,s);if(mpLive()){const m=1+.8*(mpCount()-1);b.hp*=m;b.max*=m}}}
+{const _s=spawnEnemy;spawnEnemy=function(type,x,y){if(x==null&&mpLive()&&MP.role==='host'){const al=mpAlive(),t=al.length?pick(al):null;if(t&&t!==G.p){const a=rand(0,TAU),d=Math.max(720,Math.hypot(W,H)/ZOOM*.55+40);x=clamp(t.x+Math.cos(a)*d,30,WORLD-30);y=clamp(t.y+Math.sin(a)*d,30,WORLD-30)}}return _s(type,x,y)}}
+{const _b=bossAI;bossAI=function(e,dt,dx,dy,d){if(mpLive()){if(MP.role==='guest'&&e.pup){e.rot+=dt;return}const t=e.tg;if(t&&t!==G.p){dx=t.x-e.x;dy=t.y-e.y;d=Math.hypot(dx,dy)||1}}return _b(e,dt,dx,dy,d)}}
+{const _h=hurt;hurt=function(e,dmg,kind,noCrit){if(!mpLive())return _h(e,dmg,kind,noCrit);if(MP.down)return;
+ if(e&&e.pup){const h0=e.hp,r=_h(e,dmg,kind,noCrit);if(e.hp<h0){e.mpD+=h0-e.hp;e.mpDt=G.t}return r}return _h(e,dmg,kind,noCrit)}}
+{const _k=kill;kill=function(e){if(mpLive()&&MP.role==='host'&&e&&!e.dead&&!e.boss){const ti=MPT.indexOf(e.type);if(ti>=0){if(!e.mid)e.mid=++MP.eid;MP.gh.push([e.mid,ti,Math.round(e.x),Math.round(e.y),0,4,performance.now()])}}
+ if(mpLive()&&MP.role==='guest'&&e&&e.pup){if(!e.mpPend){e.mpPend=1;e.mpPt=performance.now();e.mpD+=e.max*.05}if(e.T&&e.T.bomb){e.frz=Math.max(e.frz,.8);e.mpD+=e.max*3}e.mpDt=G.t;return}return _k(e)}}
+{const _n=nearest;nearest=function(pt,range,skip){return mpLive()&&MP.down?null:_n(pt,range,skip)}}
+{const _f=fireShot;fireShot=function(tx,ty){if(mpLive()){MP.sn=(MP.sn+1)&255;MP.sa=Math.atan2(ty-G.p.y,tx-G.p.x)}return _f(tx,ty)}}
+{const _p=usePower;usePower=function(){if(!mpLive())return _p();if(MP.down)return;const t=G.spT;_p();if(G&&t<=0&&G.spT>0)MP.pn=(MP.pn+1)&255}}
+{const _r=repair;repair=function(){if(mpLive()&&MP.down)return;return _r()}}
+{const _u=update;update=function(dt){if(!mpLive())return _u(dt);mpPre(dt);_u(dt);if(mpLive()&&!G.over)mpPost(dt)}}
+{const _r=render;render=function(){_r();if(mpLive())mpArrows()}}
+{const _c=cpRender;cpRender=function(c){_c(c);if(mpLive())mpDraw(c)}}
+{const _e=endMission;endMission=function(win,abort){if(!mpLive()||G.over)return _e(win,abort);
+ if(abort){MP.st='done';mpHudClear();mpReset();return _e(win,abort)}
+ if(win){if(MP.role==='guest')return;mpCast(mpSnap(performance.now()));mpCast({t:'end',w:1});mpFinish(true);return}
+ if(MP.down)return;if(mpOthersAlive()){mpGoDown();return}
+ if(MP.role==='host'){mpCast({t:'end',w:0});mpFinish(false);return}
+ mpGoDown()}}
+/* the pause button opens the menu, but a shared fight cannot stop */
+{const _p=pause;pause=function(){const h=HD.pause.querySelector('h2');let n=$('#mpPNote');
+ if(!mpLive()||G.over){if(h&&MP.pTxt){h.textContent='Paused';MP.pTxt=0}if(n)n.style.display='none';return _p()}
+ if(HD.pause.classList.contains('on')){resume();return}
+ if(!n){n=document.createElement('p');n.id='mpPNote';n.textContent='The fight goes on while this menu is open.';if(h)h.after(n)}n.style.display='block';if(h){h.textContent='Team menu';MP.pTxt=1}
+ MP.menu=1;HD.pause.classList.add('on');pauseBtns();aim.on=0;joy.id=null;HD.joy.style.display='none';for(const k in keys)keys[k]=0}}
+{const _r=resume;resume=function(){MP.menu=0;return _r()}}
+/* Multiplayer strings: MPK is the English source, one line per key. Each MPI18 block has one line per MPK line, in the same order (same rule as I18K/I18T). */
+const MPK=`Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.
+Play together
+2 to 4 players
+Turned off
+Online multiplayer
+Allowed
+Rooms are private. Only players who have the code can join, and there is no chat.
+Turn this off to stop online play on this device.
+Create a room
+You get a room code to share with your friends.
+Join a room
+Type the room code your friend gave you.
+Room code
+Join
+Team missions won
+Join with a long code
+Opening a room
+Looking for the room
+Connecting to the host
+Connecting
+Could not connect
+This browser cannot open multiplayer rooms. Update it, or open the game in a current version of Chrome, Safari, Firefox or Edge.
+The room service could not be reached. Check your internet connection and try again.
+No room answered to that code. Check the code, and ask the host to keep the room window open.
+The two devices could not reach each other. Try a different network. The same Wi-Fi works best.
+This room is full. A room holds 4 players.
+That team is in a mission right now. Try again when it ends.
+You and the host have different versions of the game. Both of you should reload the game page.
+The host removed you from the room.
+The host closed the room.
+The connection to the room was lost. Join the room again.
+That code could not be read. Copy the whole text and try again.
+You can also use a long code instead of the room code.
+Try again
+Multiplayer is turned off
+A parent has turned off online multiplayer on this device.
+Tell your friends to open BATTLE GO, choose Multiplayer Sector and type this code.
+The room service cannot be reached right now, so the room code may not work. You can still invite friends with a long code.
+Team
+Players {0} / {1}
+Host
+You
+Remove
+Start mission
+Everyone starts together. Nobody can join after the start.
+Waiting for at least one friend to join.
+Invite with a long code
+Waiting for the host to start the mission.
+Enemies get tougher with more players. Everyone keeps their own XP, coins and drops.
+Leave room
+Use this when the room code does not connect. It links one friend at a time.
+Copy this invite and send it to your friend
+Copy
+Paste the reply your friend sends back
+Connect
+Paste the invite the host sent you
+Copy this reply and send it back to the host
+Keep this window open. You join as soon as the host pastes your reply.
+{0} left the team
+Finish the tutorial first
+A room code has 6 letters and numbers
+The host left. You can finish the mission on your own.
+TEAM OF {0}
+YOU ARE DOWN
+BACK IN THE FIGHT
+DOWN
+Waiting for the host
+The fight goes on while this menu is open.
+Team menu`.split('\n');
+const MPI18={
+ar:`العب مهمة واحدة كفريق مع 2 إلى 4 أصدقاء عبر الإنترنت. كل لاعب يستخدم هاتفه أو حاسوبه.
+العبوا معًا
+من 2 إلى 4 لاعبين
+متوقف
+اللعب الجماعي عبر الإنترنت
+مسموح
+الغرف خاصة. لا ينضم إلا من لديه الرمز، ولا توجد دردشة.
+أوقف هذا لمنع اللعب عبر الإنترنت على هذا الجهاز.
+إنشاء غرفة
+ستحصل على رمز غرفة تشاركه مع أصدقائك.
+الانضمام إلى غرفة
+اكتب رمز الغرفة الذي أعطاك إياه صديقك.
+رمز الغرفة
+انضمام
+مهمات الفريق التي فزت بها
+الانضمام برمز طويل
+جارٍ فتح غرفة
+جارٍ البحث عن الغرفة
+جارٍ الاتصال بالمضيف
+جارٍ الاتصال
+تعذّر الاتصال
+هذا المتصفح لا يستطيع فتح غرف اللعب الجماعي. حدّثه، أو افتح اللعبة في إصدار حديث من Chrome أو Safari أو Firefox أو Edge.
+تعذّر الوصول إلى خدمة الغرف. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.
+لم تُجب أي غرفة على هذا الرمز. تحقق من الرمز، واطلب من المضيف إبقاء نافذة الغرفة مفتوحة.
+لم يتمكن الجهازان من الوصول إلى بعضهما. جرّب شبكة أخرى. شبكة Wi-Fi نفسها هي الأفضل.
+هذه الغرفة ممتلئة. الغرفة تتسع لـ 4 لاعبين.
+هذا الفريق في مهمة الآن. حاول مرة أخرى عندما تنتهي.
+لديك أنت والمضيف إصداران مختلفان من اللعبة. على كليكما إعادة تحميل صفحة اللعبة.
+أزالك المضيف من الغرفة.
+أغلق المضيف الغرفة.
+انقطع الاتصال بالغرفة. انضم إلى الغرفة من جديد.
+تعذّرت قراءة هذا الرمز. انسخ النص كاملًا وحاول مرة أخرى.
+يمكنك أيضًا استخدام رمز طويل بدلًا من رمز الغرفة.
+حاول مرة أخرى
+اللعب الجماعي متوقف
+أوقف أحد الوالدين اللعب الجماعي عبر الإنترنت على هذا الجهاز.
+اطلب من أصدقائك فتح BATTLE GO واختيار Multiplayer Sector وكتابة هذا الرمز.
+لا يمكن الوصول إلى خدمة الغرف الآن، لذلك قد لا يعمل رمز الغرفة. ما زال بإمكانك دعوة الأصدقاء برمز طويل.
+الفريق
+اللاعبون {0} / {1}
+المضيف
+أنت
+إزالة
+بدء المهمة
+الجميع يبدأ معًا. لا يمكن لأحد الانضمام بعد البدء.
+بانتظار انضمام صديق واحد على الأقل.
+دعوة برمز طويل
+بانتظار أن يبدأ المضيف المهمة.
+الأعداء يصبحون أقوى كلما زاد اللاعبون. كل لاعب يحتفظ بخبرته وعملاته وغنائمه.
+مغادرة الغرفة
+استخدم هذا عندما لا يتصل رمز الغرفة. يربط صديقًا واحدًا في كل مرة.
+انسخ هذه الدعوة وأرسلها إلى صديقك
+نسخ
+الصق الرد الذي يرسله صديقك
+اتصال
+الصق الدعوة التي أرسلها لك المضيف
+انسخ هذا الرد وأرسله إلى المضيف
+أبقِ هذه النافذة مفتوحة. ستنضم فور أن يلصق المضيف ردّك.
+{0} غادر الفريق
+أكمل التدريب أولًا
+رمز الغرفة يتكون من 6 أحرف وأرقام
+غادر المضيف. يمكنك إكمال المهمة وحدك.
+فريق من {0}
+لقد سقطت
+عدت إلى القتال
+سقط
+بانتظار المضيف
+القتال مستمر وهذه القائمة مفتوحة.
+قائمة الفريق`,
+he:`שחקו משימה אחת כצוות עם 2 עד 4 חברים ברשת. כל שחקן משתמש בטלפון או במחשב שלו.
+שחקו יחד
+2 עד 4 שחקנים
+כבוי
+משחק מרובה משתתפים ברשת
+מותר
+החדרים פרטיים. רק מי שיש לו את הקוד יכול להצטרף, ואין צ'אט.
+כבו את זה כדי לחסום משחק ברשת במכשיר הזה.
+יצירת חדר
+תקבלו קוד חדר לשתף עם החברים.
+הצטרפות לחדר
+הקלידו את קוד החדר שקיבלתם מהחבר.
+קוד חדר
+הצטרפות
+משימות צוות שניצחתם
+הצטרפות עם קוד ארוך
+פותח חדר
+מחפש את החדר
+מתחבר למארח
+מתחבר
+החיבור נכשל
+הדפדפן הזה לא יכול לפתוח חדרים מרובי משתתפים. עדכנו אותו, או פתחו את המשחק בגרסה עדכנית של Chrome, Safari, Firefox או Edge.
+לא ניתן להגיע לשירות החדרים. בדקו את החיבור לאינטרנט ונסו שוב.
+אף חדר לא ענה לקוד הזה. בדקו את הקוד, ובקשו מהמארח להשאיר את חלון החדר פתוח.
+שני המכשירים לא הצליחו להגיע זה לזה. נסו רשת אחרת. הכי טוב על אותו Wi-Fi.
+החדר מלא. בחדר יש מקום ל-4 שחקנים.
+הצוות הזה באמצע משימה. נסו שוב כשהיא תסתיים.
+לכם ולמארח יש גרסאות שונות של המשחק. שניכם צריכים לטעון מחדש את דף המשחק.
+המארח הוציא אתכם מהחדר.
+המארח סגר את החדר.
+החיבור לחדר אבד. הצטרפו לחדר שוב.
+לא ניתן לקרוא את הקוד הזה. העתיקו את כל הטקסט ונסו שוב.
+אפשר גם להשתמש בקוד ארוך במקום קוד החדר.
+נסו שוב
+המשחק מרובה המשתתפים כבוי
+הורה כיבה את המשחק ברשת במכשיר הזה.
+בקשו מהחברים לפתוח את BATTLE GO, לבחור Multiplayer Sector ולהקליד את הקוד הזה.
+כרגע לא ניתן להגיע לשירות החדרים, ולכן ייתכן שקוד החדר לא יעבוד. עדיין אפשר להזמין חברים עם קוד ארוך.
+צוות
+שחקנים {0} / {1}
+מארח
+אתם
+הסרה
+התחלת משימה
+כולם מתחילים יחד. אי אפשר להצטרף אחרי ההתחלה.
+ממתין שלפחות חבר אחד יצטרף.
+הזמנה עם קוד ארוך
+ממתין שהמארח יתחיל את המשימה.
+האויבים מתחזקים ככל שיש יותר שחקנים. כל אחד שומר את ה-XP, המטבעות והשלל שלו.
+יציאה מהחדר
+השתמשו בזה כשקוד החדר לא מתחבר. זה מחבר חבר אחד בכל פעם.
+העתיקו את ההזמנה הזו ושלחו אותה לחבר
+העתקה
+הדביקו את התשובה שהחבר שולח בחזרה
+התחברות
+הדביקו את ההזמנה שהמארח שלח לכם
+העתיקו את התשובה הזו ושלחו אותה בחזרה למארח
+השאירו את החלון הזה פתוח. תצטרפו ברגע שהמארח ידביק את התשובה שלכם.
+{0} עזב את הצוות
+סיימו קודם את ההדרכה
+קוד חדר מורכב מ-6 אותיות ומספרים
+המארח עזב. אפשר לסיים את המשימה לבד.
+צוות של {0}
+נפלתם
+חזרתם לקרב
+נפל
+ממתין למארח
+הקרב נמשך בזמן שהתפריט הזה פתוח.
+תפריט צוות`,
+fa:`یک مأموریت را به‌صورت تیمی با ۲ تا ۴ دوست آنلاین بازی کنید. هر بازیکن از گوشی یا رایانهٔ خودش استفاده می‌کند.
+با هم بازی کنید
+۲ تا ۴ بازیکن
+خاموش
+بازی چندنفرهٔ آنلاین
+مجاز
+اتاق‌ها خصوصی‌اند. فقط کسانی که کد را دارند می‌توانند وارد شوند و گفت‌وگویی وجود ندارد.
+برای جلوگیری از بازی آنلاین در این دستگاه، این را خاموش کنید.
+ساخت اتاق
+یک کد اتاق می‌گیرید تا با دوستانتان به اشتراک بگذارید.
+پیوستن به اتاق
+کد اتاقی را که دوستتان داده است بنویسید.
+کد اتاق
+پیوستن
+مأموریت‌های تیمی برنده‌شده
+پیوستن با کد بلند
+در حال باز کردن اتاق
+در حال جست‌وجوی اتاق
+در حال اتصال به میزبان
+در حال اتصال
+اتصال برقرار نشد
+این مرورگر نمی‌تواند اتاق چندنفره باز کند. آن را به‌روز کنید یا بازی را در نسخهٔ جدید Chrome، Safari، Firefox یا Edge باز کنید.
+دسترسی به سرویس اتاق ممکن نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.
+هیچ اتاقی به این کد پاسخ نداد. کد را بررسی کنید و از میزبان بخواهید پنجرهٔ اتاق را باز نگه دارد.
+دو دستگاه نتوانستند به هم برسند. شبکهٔ دیگری را امتحان کنید. همان Wi-Fi بهترین نتیجه را می‌دهد.
+این اتاق پر است. هر اتاق ۴ بازیکن جا دارد.
+آن تیم الان در مأموریت است. وقتی تمام شد دوباره تلاش کنید.
+شما و میزبان نسخه‌های متفاوتی از بازی دارید. هر دو باید صفحهٔ بازی را دوباره بارگذاری کنید.
+میزبان شما را از اتاق حذف کرد.
+میزبان اتاق را بست.
+اتصال به اتاق قطع شد. دوباره به اتاق بپیوندید.
+این کد خوانده نشد. کل متن را کپی کنید و دوباره تلاش کنید.
+می‌توانید به‌جای کد اتاق از کد بلند هم استفاده کنید.
+تلاش دوباره
+بازی چندنفره خاموش است
+یکی از والدین بازی چندنفرهٔ آنلاین را در این دستگاه خاموش کرده است.
+به دوستانتان بگویید BATTLE GO را باز کنند، Multiplayer Sector را انتخاب کنند و این کد را بنویسند.
+الان دسترسی به سرویس اتاق ممکن نیست، پس شاید کد اتاق کار نکند. هنوز می‌توانید دوستان را با کد بلند دعوت کنید.
+تیم
+بازیکنان {0} / {1}
+میزبان
+شما
+حذف
+شروع مأموریت
+همه با هم شروع می‌کنند. بعد از شروع کسی نمی‌تواند وارد شود.
+در انتظار پیوستن دست‌کم یک دوست.
+دعوت با کد بلند
+در انتظار شروع مأموریت توسط میزبان.
+با بازیکنان بیشتر، دشمنان قوی‌تر می‌شوند. هر کس XP، سکه‌ها و غنیمت‌های خودش را نگه می‌دارد.
+خروج از اتاق
+وقتی کد اتاق وصل نمی‌شود از این استفاده کنید. هر بار یک دوست را وصل می‌کند.
+این دعوت را کپی کنید و برای دوستتان بفرستید
+کپی
+پاسخی را که دوستتان می‌فرستد اینجا بچسبانید
+اتصال
+دعوتی را که میزبان فرستاده بچسبانید
+این پاسخ را کپی کنید و برای میزبان بفرستید
+این پنجره را باز نگه دارید. به‌محض اینکه میزبان پاسخ شما را بچسباند وارد می‌شوید.
+{0} تیم را ترک کرد
+اول آموزش را تمام کنید
+کد اتاق ۶ حرف و عدد دارد
+میزبان رفت. می‌توانید مأموریت را تنها تمام کنید.
+تیم {0} نفره
+از پا افتادید
+برگشتید به نبرد
+از پا افتاده
+در انتظار میزبان
+تا وقتی این منو باز است، نبرد ادامه دارد.
+منوی تیم`,
+es:`Juega una misión en equipo con 2 a 4 amigos en línea. Cada jugador usa su propio teléfono o PC.
+Jugar juntos
+De 2 a 4 jugadores
+Desactivado
+Multijugador en línea
+Permitido
+Las salas son privadas. Solo pueden entrar los jugadores que tienen el código, y no hay chat.
+Desactívalo para impedir el juego en línea en este dispositivo.
+Crear una sala
+Recibes un código de sala para compartir con tus amigos.
+Unirse a una sala
+Escribe el código de sala que te dio tu amigo.
+Código de sala
+Unirse
+Misiones de equipo ganadas
+Unirse con un código largo
+Abriendo una sala
+Buscando la sala
+Conectando con el anfitrión
+Conectando
+No se pudo conectar
+Este navegador no puede abrir salas multijugador. Actualízalo o abre el juego en una versión reciente de Chrome, Safari, Firefox o Edge.
+No se pudo acceder al servicio de salas. Revisa tu conexión a internet e inténtalo de nuevo.
+Ninguna sala respondió a ese código. Revisa el código y pide al anfitrión que mantenga abierta la ventana de la sala.
+Los dos dispositivos no pudieron conectarse entre sí. Prueba otra red. Lo mejor es la misma Wi-Fi.
+Esta sala está llena. Una sala admite 4 jugadores.
+Ese equipo está en una misión ahora mismo. Inténtalo de nuevo cuando termine.
+El anfitrión y tú tenéis versiones distintas del juego. Ambos debéis recargar la página del juego.
+El anfitrión te ha quitado de la sala.
+El anfitrión ha cerrado la sala.
+Se perdió la conexión con la sala. Vuelve a unirte a la sala.
+No se pudo leer ese código. Copia todo el texto e inténtalo de nuevo.
+También puedes usar un código largo en lugar del código de sala.
+Reintentar
+El multijugador está desactivado
+Un padre o una madre ha desactivado el multijugador en línea en este dispositivo.
+Di a tus amigos que abran BATTLE GO, elijan Multiplayer Sector y escriban este código.
+Ahora mismo no se puede acceder al servicio de salas, así que el código de sala quizá no funcione. Aún puedes invitar a amigos con un código largo.
+Equipo
+Jugadores {0} / {1}
+Anfitrión
+Tú
+Quitar
+Empezar misión
+Todos empiezan a la vez. Nadie puede entrar después del inicio.
+Esperando a que se una al menos un amigo.
+Invitar con un código largo
+Esperando a que el anfitrión empiece la misión.
+Los enemigos son más duros con más jugadores. Cada uno conserva su XP, sus monedas y su botín.
+Salir de la sala
+Úsalo cuando el código de sala no conecte. Enlaza a un amigo cada vez.
+Copia esta invitación y envíasela a tu amigo
+Copiar
+Pega la respuesta que te envíe tu amigo
+Conectar
+Pega la invitación que te envió el anfitrión
+Copia esta respuesta y envíasela al anfitrión
+Mantén esta ventana abierta. Entrarás en cuanto el anfitrión pegue tu respuesta.
+{0} ha dejado el equipo
+Termina primero el tutorial
+Un código de sala tiene 6 letras y números
+El anfitrión se fue. Puedes terminar la misión por tu cuenta.
+EQUIPO DE {0}
+HAS CAÍDO
+DE VUELTA AL COMBATE
+CAÍDO
+Esperando al anfitrión
+El combate sigue mientras este menú está abierto.
+Menú del equipo`,
+fr:`Jouez une mission en équipe avec 2 à 4 amis en ligne. Chaque joueur utilise son propre téléphone ou PC.
+Jouer ensemble
+2 à 4 joueurs
+Désactivé
+Multijoueur en ligne
+Autorisé
+Les salons sont privés. Seuls les joueurs qui ont le code peuvent entrer, et il n'y a pas de chat.
+Désactivez ceci pour empêcher le jeu en ligne sur cet appareil.
+Créer un salon
+Vous recevez un code de salon à partager avec vos amis.
+Rejoindre un salon
+Saisissez le code de salon donné par votre ami.
+Code du salon
+Rejoindre
+Missions d'équipe gagnées
+Rejoindre avec un code long
+Ouverture d'un salon
+Recherche du salon
+Connexion à l'hôte
+Connexion
+Connexion impossible
+Ce navigateur ne peut pas ouvrir de salons multijoueurs. Mettez-le à jour ou ouvrez le jeu dans une version récente de Chrome, Safari, Firefox ou Edge.
+Le service de salons est injoignable. Vérifiez votre connexion internet et réessayez.
+Aucun salon n'a répondu à ce code. Vérifiez le code et demandez à l'hôte de garder la fenêtre du salon ouverte.
+Les deux appareils n'ont pas pu se joindre. Essayez un autre réseau. Le même Wi-Fi fonctionne le mieux.
+Ce salon est plein. Un salon accueille 4 joueurs.
+Cette équipe est en mission en ce moment. Réessayez quand elle sera terminée.
+Vous et l'hôte avez des versions différentes du jeu. Rechargez tous les deux la page du jeu.
+L'hôte vous a retiré du salon.
+L'hôte a fermé le salon.
+La connexion au salon a été perdue. Rejoignez le salon à nouveau.
+Ce code est illisible. Copiez tout le texte et réessayez.
+Vous pouvez aussi utiliser un code long à la place du code du salon.
+Réessayer
+Le multijoueur est désactivé
+Un parent a désactivé le multijoueur en ligne sur cet appareil.
+Dites à vos amis d'ouvrir BATTLE GO, de choisir Multiplayer Sector et de saisir ce code.
+Le service de salons est injoignable pour le moment, le code du salon risque donc de ne pas fonctionner. Vous pouvez quand même inviter des amis avec un code long.
+Équipe
+Joueurs {0} / {1}
+Hôte
+Vous
+Retirer
+Lancer la mission
+Tout le monde commence ensemble. Personne ne peut rejoindre après le départ.
+En attente d'au moins un ami.
+Inviter avec un code long
+En attente du lancement de la mission par l'hôte.
+Les ennemis sont plus coriaces avec plus de joueurs. Chacun garde son XP, ses pièces et son butin.
+Quitter le salon
+À utiliser quand le code du salon ne se connecte pas. Il relie un ami à la fois.
+Copiez cette invitation et envoyez-la à votre ami
+Copier
+Collez la réponse que votre ami vous renvoie
+Connecter
+Collez l'invitation envoyée par l'hôte
+Copiez cette réponse et renvoyez-la à l'hôte
+Gardez cette fenêtre ouverte. Vous entrez dès que l'hôte colle votre réponse.
+{0} a quitté l'équipe
+Terminez d'abord le tutoriel
+Un code de salon compte 6 lettres et chiffres
+L'hôte est parti. Vous pouvez terminer la mission seul.
+ÉQUIPE DE {0}
+VOUS ÊTES À TERRE
+DE RETOUR AU COMBAT
+À TERRE
+En attente de l'hôte
+Le combat continue pendant que ce menu est ouvert.
+Menu d'équipe`,
+de:`Spiele eine Mission im Team mit 2 bis 4 Freunden online. Jeder Spieler nutzt sein eigenes Handy oder seinen eigenen PC.
+Zusammen spielen
+2 bis 4 Spieler
+Ausgeschaltet
+Online-Mehrspieler
+Erlaubt
+Räume sind privat. Nur Spieler mit dem Code können beitreten, und es gibt keinen Chat.
+Schalte dies aus, um Online-Spiele auf diesem Gerät zu sperren.
+Raum erstellen
+Du bekommst einen Raumcode, den du mit deinen Freunden teilst.
+Raum beitreten
+Gib den Raumcode ein, den dein Freund dir gegeben hat.
+Raumcode
+Beitreten
+Gewonnene Team-Missionen
+Mit langem Code beitreten
+Raum wird geöffnet
+Raum wird gesucht
+Verbindung zum Gastgeber
+Verbindung wird hergestellt
+Verbindung fehlgeschlagen
+Dieser Browser kann keine Mehrspieler-Räume öffnen. Aktualisiere ihn oder öffne das Spiel in einer aktuellen Version von Chrome, Safari, Firefox oder Edge.
+Der Raumdienst ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.
+Kein Raum hat auf diesen Code geantwortet. Prüfe den Code und bitte den Gastgeber, das Raumfenster offen zu lassen.
+Die beiden Geräte konnten einander nicht erreichen. Versuche ein anderes Netzwerk. Dasselbe WLAN klappt am besten.
+Dieser Raum ist voll. Ein Raum fasst 4 Spieler.
+Dieses Team ist gerade in einer Mission. Versuche es erneut, wenn sie vorbei ist.
+Du und der Gastgeber habt verschiedene Versionen des Spiels. Ladet beide die Spielseite neu.
+Der Gastgeber hat dich aus dem Raum entfernt.
+Der Gastgeber hat den Raum geschlossen.
+Die Verbindung zum Raum ist abgebrochen. Tritt dem Raum erneut bei.
+Dieser Code konnte nicht gelesen werden. Kopiere den ganzen Text und versuche es erneut.
+Du kannst statt des Raumcodes auch einen langen Code verwenden.
+Erneut versuchen
+Mehrspieler ist ausgeschaltet
+Ein Elternteil hat den Online-Mehrspieler auf diesem Gerät ausgeschaltet.
+Sag deinen Freunden, sie sollen BATTLE GO öffnen, Multiplayer Sector wählen und diesen Code eingeben.
+Der Raumdienst ist gerade nicht erreichbar, daher funktioniert der Raumcode vielleicht nicht. Du kannst Freunde trotzdem mit einem langen Code einladen.
+Team
+Spieler {0} / {1}
+Gastgeber
+Du
+Entfernen
+Mission starten
+Alle starten gemeinsam. Nach dem Start kann niemand mehr beitreten.
+Warte, bis mindestens ein Freund beitritt.
+Mit langem Code einladen
+Warte darauf, dass der Gastgeber die Mission startet.
+Mit mehr Spielern werden die Gegner stärker. Jeder behält seine eigenen XP, Münzen und Beute.
+Raum verlassen
+Nutze dies, wenn der Raumcode keine Verbindung herstellt. Es verbindet jeweils einen Freund.
+Kopiere diese Einladung und schicke sie deinem Freund
+Kopieren
+Füge die Antwort ein, die dein Freund zurückschickt
+Verbinden
+Füge die Einladung ein, die der Gastgeber dir geschickt hat
+Kopiere diese Antwort und schicke sie dem Gastgeber zurück
+Lass dieses Fenster offen. Du trittst bei, sobald der Gastgeber deine Antwort einfügt.
+{0} hat das Team verlassen
+Beende zuerst das Tutorial
+Ein Raumcode hat 6 Buchstaben und Ziffern
+Der Gastgeber ist gegangen. Du kannst die Mission allein beenden.
+TEAM AUS {0}
+DU BIST AM BODEN
+ZURÜCK IM KAMPF
+AM BODEN
+Warte auf den Gastgeber
+Der Kampf geht weiter, solange dieses Menü offen ist.
+Team-Menü`,
+pt:`Jogue uma missão em equipe com 2 a 4 amigos online. Cada jogador usa o próprio celular ou PC.
+Jogar juntos
+2 a 4 jogadores
+Desativado
+Multijogador online
+Permitido
+As salas são privadas. Só entra quem tem o código, e não há chat.
+Desative para impedir o jogo online neste dispositivo.
+Criar uma sala
+Você recebe um código de sala para compartilhar com seus amigos.
+Entrar em uma sala
+Digite o código de sala que seu amigo passou.
+Código da sala
+Entrar
+Missões em equipe vencidas
+Entrar com um código longo
+Abrindo uma sala
+Procurando a sala
+Conectando ao anfitrião
+Conectando
+Não foi possível conectar
+Este navegador não consegue abrir salas multijogador. Atualize-o ou abra o jogo em uma versão recente do Chrome, Safari, Firefox ou Edge.
+Não foi possível acessar o serviço de salas. Verifique sua conexão com a internet e tente de novo.
+Nenhuma sala respondeu a esse código. Confira o código e peça ao anfitrião para manter a janela da sala aberta.
+Os dois dispositivos não conseguiram se alcançar. Tente outra rede. O mesmo Wi-Fi funciona melhor.
+Esta sala está cheia. Uma sala comporta 4 jogadores.
+Essa equipe está em uma missão agora. Tente de novo quando ela terminar.
+Você e o anfitrião têm versões diferentes do jogo. Os dois devem recarregar a página do jogo.
+O anfitrião removeu você da sala.
+O anfitrião fechou a sala.
+A conexão com a sala foi perdida. Entre na sala de novo.
+Não foi possível ler esse código. Copie o texto inteiro e tente de novo.
+Você também pode usar um código longo em vez do código da sala.
+Tentar de novo
+O multijogador está desativado
+Um responsável desativou o multijogador online neste dispositivo.
+Peça aos seus amigos para abrir o BATTLE GO, escolher Multiplayer Sector e digitar este código.
+O serviço de salas está fora de alcance agora, então o código da sala pode não funcionar. Você ainda pode convidar amigos com um código longo.
+Equipe
+Jogadores {0} / {1}
+Anfitrião
+Você
+Remover
+Iniciar missão
+Todos começam juntos. Ninguém pode entrar depois do início.
+Aguardando pelo menos um amigo entrar.
+Convidar com um código longo
+Aguardando o anfitrião iniciar a missão.
+Os inimigos ficam mais fortes com mais jogadores. Cada um fica com seu próprio XP, moedas e itens.
+Sair da sala
+Use quando o código da sala não conectar. Liga um amigo por vez.
+Copie este convite e envie ao seu amigo
+Copiar
+Cole a resposta que seu amigo enviar de volta
+Conectar
+Cole o convite que o anfitrião enviou
+Copie esta resposta e envie de volta ao anfitrião
+Mantenha esta janela aberta. Você entra assim que o anfitrião colar sua resposta.
+{0} saiu da equipe
+Termine o tutorial primeiro
+Um código de sala tem 6 letras e números
+O anfitrião saiu. Você pode terminar a missão por conta própria.
+EQUIPE DE {0}
+VOCÊ CAIU
+DE VOLTA À LUTA
+CAÍDO
+Aguardando o anfitrião
+A luta continua enquanto este menu está aberto.
+Menu da equipe`,
+it:`Gioca una missione in squadra con 2-4 amici online. Ogni giocatore usa il proprio telefono o PC.
+Gioca insieme
+Da 2 a 4 giocatori
+Disattivato
+Multigiocatore online
+Consentito
+Le stanze sono private. Entra solo chi ha il codice, e non c'è chat.
+Disattivalo per bloccare il gioco online su questo dispositivo.
+Crea una stanza
+Ricevi un codice stanza da condividere con i tuoi amici.
+Entra in una stanza
+Scrivi il codice stanza che ti ha dato il tuo amico.
+Codice stanza
+Entra
+Missioni di squadra vinte
+Entra con un codice lungo
+Apertura della stanza
+Ricerca della stanza
+Connessione all'host
+Connessione
+Connessione non riuscita
+Questo browser non può aprire stanze multigiocatore. Aggiornalo oppure apri il gioco in una versione recente di Chrome, Safari, Firefox o Edge.
+Impossibile raggiungere il servizio delle stanze. Controlla la connessione a internet e riprova.
+Nessuna stanza ha risposto a quel codice. Controlla il codice e chiedi all'host di tenere aperta la finestra della stanza.
+I due dispositivi non sono riusciti a raggiungersi. Prova un'altra rete. La stessa Wi-Fi funziona meglio.
+Questa stanza è piena. Una stanza contiene 4 giocatori.
+Quella squadra è in missione in questo momento. Riprova quando finisce.
+Tu e l'host avete versioni diverse del gioco. Ricaricate entrambi la pagina del gioco.
+L'host ti ha rimosso dalla stanza.
+L'host ha chiuso la stanza.
+La connessione alla stanza è caduta. Entra di nuovo nella stanza.
+Impossibile leggere quel codice. Copia tutto il testo e riprova.
+Puoi anche usare un codice lungo al posto del codice stanza.
+Riprova
+Il multigiocatore è disattivato
+Un genitore ha disattivato il multigiocatore online su questo dispositivo.
+Di' ai tuoi amici di aprire BATTLE GO, scegliere Multiplayer Sector e scrivere questo codice.
+Il servizio delle stanze non è raggiungibile in questo momento, quindi il codice stanza potrebbe non funzionare. Puoi comunque invitare gli amici con un codice lungo.
+Squadra
+Giocatori {0} / {1}
+Host
+Tu
+Rimuovi
+Avvia missione
+Si parte tutti insieme. Nessuno può entrare dopo l'avvio.
+In attesa che entri almeno un amico.
+Invita con un codice lungo
+In attesa che l'host avvii la missione.
+Con più giocatori i nemici sono più forti. Ognuno tiene i propri XP, monete e bottino.
+Esci dalla stanza
+Usalo quando il codice stanza non si collega. Collega un amico alla volta.
+Copia questo invito e mandalo al tuo amico
+Copia
+Incolla la risposta che ti manda il tuo amico
+Collega
+Incolla l'invito che ti ha mandato l'host
+Copia questa risposta e rimandala all'host
+Tieni aperta questa finestra. Entri appena l'host incolla la tua risposta.
+{0} ha lasciato la squadra
+Prima finisci il tutorial
+Un codice stanza ha 6 lettere e numeri
+L'host se n'è andato. Puoi finire la missione da solo.
+SQUADRA DI {0}
+SEI A TERRA
+DI NUOVO IN BATTAGLIA
+A TERRA
+In attesa dell'host
+Il combattimento continua mentre questo menu è aperto.
+Menu squadra`,
+nl:`Speel één missie als team met 2 tot 4 vrienden online. Elke speler gebruikt zijn eigen telefoon of pc.
+Samen spelen
+2 tot 4 spelers
+Uitgeschakeld
+Online multiplayer
+Toegestaan
+Kamers zijn privé. Alleen spelers met de code kunnen meedoen, en er is geen chat.
+Zet dit uit om online spelen op dit apparaat te blokkeren.
+Kamer maken
+Je krijgt een kamercode om met je vrienden te delen.
+Naar een kamer gaan
+Typ de kamercode die je van je vriend hebt gekregen.
+Kamercode
+Meedoen
+Gewonnen teammissies
+Meedoen met een lange code
+Kamer wordt geopend
+Kamer wordt gezocht
+Verbinden met de host
+Verbinden
+Verbinden is mislukt
+Deze browser kan geen multiplayerkamers openen. Werk hem bij of open het spel in een recente versie van Chrome, Safari, Firefox of Edge.
+De kamerdienst is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.
+Geen kamer reageerde op die code. Controleer de code en vraag de host het kamervenster open te houden.
+De twee apparaten konden elkaar niet bereiken. Probeer een ander netwerk. Dezelfde wifi werkt het best.
+Deze kamer is vol. In een kamer passen 4 spelers.
+Dat team zit nu in een missie. Probeer het opnieuw als die klaar is.
+Jij en de host hebben verschillende versies van het spel. Laad allebei de spelpagina opnieuw.
+De host heeft je uit de kamer verwijderd.
+De host heeft de kamer gesloten.
+De verbinding met de kamer is verbroken. Ga opnieuw naar de kamer.
+Die code kon niet worden gelezen. Kopieer de hele tekst en probeer het opnieuw.
+Je kunt ook een lange code gebruiken in plaats van de kamercode.
+Opnieuw proberen
+Multiplayer is uitgeschakeld
+Een ouder heeft online multiplayer op dit apparaat uitgeschakeld.
+Zeg tegen je vrienden dat ze BATTLE GO openen, Multiplayer Sector kiezen en deze code typen.
+De kamerdienst is nu niet bereikbaar, dus de kamercode werkt misschien niet. Je kunt vrienden nog steeds uitnodigen met een lange code.
+Team
+Spelers {0} / {1}
+Host
+Jij
+Verwijderen
+Missie starten
+Iedereen begint samen. Na de start kan niemand meer meedoen.
+Wachten tot minstens één vriend meedoet.
+Uitnodigen met een lange code
+Wachten tot de host de missie start.
+Met meer spelers worden vijanden sterker. Iedereen houdt zijn eigen XP, munten en buit.
+Kamer verlaten
+Gebruik dit als de kamercode geen verbinding maakt. Het koppelt één vriend per keer.
+Kopieer deze uitnodiging en stuur die naar je vriend
+Kopiëren
+Plak het antwoord dat je vriend terugstuurt
+Verbinding maken
+Plak de uitnodiging die de host je stuurde
+Kopieer dit antwoord en stuur het terug naar de host
+Houd dit venster open. Je doet mee zodra de host je antwoord plakt.
+{0} heeft het team verlaten
+Maak eerst de tutorial af
+Een kamercode heeft 6 letters en cijfers
+De host is weg. Je kunt de missie alleen afmaken.
+TEAM VAN {0}
+JE LIGT NEER
+TERUG IN HET GEVECHT
+NEER
+Wachten op de host
+Het gevecht gaat door terwijl dit menu open is.
+Teammenu`,
+pl:`Zagraj jedną misję jako drużyna z 2 do 4 znajomych online. Każdy gracz korzysta z własnego telefonu lub komputera.
+Grajcie razem
+Od 2 do 4 graczy
+Wyłączone
+Gra wieloosobowa online
+Dozwolone
+Pokoje są prywatne. Dołączyć mogą tylko gracze, którzy mają kod, i nie ma czatu.
+Wyłącz to, aby zablokować grę online na tym urządzeniu.
+Utwórz pokój
+Dostaniesz kod pokoju, który przekażesz znajomym.
+Dołącz do pokoju
+Wpisz kod pokoju, który dał ci znajomy.
+Kod pokoju
+Dołącz
+Wygrane misje drużynowe
+Dołącz długim kodem
+Otwieranie pokoju
+Szukanie pokoju
+Łączenie z gospodarzem
+Łączenie
+Nie udało się połączyć
+Ta przeglądarka nie może otwierać pokoi gry wieloosobowej. Zaktualizuj ją albo otwórz grę w aktualnej wersji Chrome, Safari, Firefox lub Edge.
+Nie można połączyć się z usługą pokoi. Sprawdź połączenie z internetem i spróbuj ponownie.
+Żaden pokój nie odpowiedział na ten kod. Sprawdź kod i poproś gospodarza, aby nie zamykał okna pokoju.
+Oba urządzenia nie mogły się ze sobą połączyć. Spróbuj innej sieci. Najlepiej działa to samo Wi-Fi.
+Ten pokój jest pełny. Pokój mieści 4 graczy.
+Ta drużyna jest teraz na misji. Spróbuj ponownie, gdy się skończy.
+Ty i gospodarz macie różne wersje gry. Oboje odświeżcie stronę gry.
+Gospodarz usunął cię z pokoju.
+Gospodarz zamknął pokój.
+Połączenie z pokojem zostało utracone. Dołącz do pokoju ponownie.
+Nie udało się odczytać tego kodu. Skopiuj cały tekst i spróbuj ponownie.
+Zamiast kodu pokoju możesz też użyć długiego kodu.
+Spróbuj ponownie
+Gra wieloosobowa jest wyłączona
+Rodzic wyłączył grę wieloosobową online na tym urządzeniu.
+Powiedz znajomym, aby otworzyli BATTLE GO, wybrali Multiplayer Sector i wpisali ten kod.
+Usługa pokoi jest teraz niedostępna, więc kod pokoju może nie działać. Nadal możesz zaprosić znajomych długim kodem.
+Drużyna
+Gracze {0} / {1}
+Gospodarz
+Ty
+Usuń
+Rozpocznij misję
+Wszyscy zaczynają razem. Po starcie nikt nie może dołączyć.
+Czekanie, aż dołączy co najmniej jeden znajomy.
+Zaproś długim kodem
+Czekanie, aż gospodarz rozpocznie misję.
+Im więcej graczy, tym silniejsi wrogowie. Każdy zachowuje własne XP, monety i łupy.
+Opuść pokój
+Użyj tego, gdy kod pokoju nie łączy. Łączy jednego znajomego naraz.
+Skopiuj to zaproszenie i wyślij je znajomemu
+Kopiuj
+Wklej odpowiedź, którą odeśle znajomy
+Połącz
+Wklej zaproszenie, które wysłał ci gospodarz
+Skopiuj tę odpowiedź i odeślij ją gospodarzowi
+Nie zamykaj tego okna. Dołączysz, gdy tylko gospodarz wklei twoją odpowiedź.
+{0} opuszcza drużynę
+Najpierw ukończ samouczek
+Kod pokoju ma 6 liter i cyfr
+Gospodarz wyszedł. Możesz dokończyć misję samodzielnie.
+DRUŻYNA: {0}
+LEŻYSZ
+WRACASZ DO WALKI
+LEŻY
+Czekanie na gospodarza
+Walka trwa, gdy to menu jest otwarte.
+Menu drużyny`,
+ru:`Пройдите одну миссию командой с 2–4 друзьями онлайн. Каждый играет на своём телефоне или ПК.
+Играть вместе
+От 2 до 4 игроков
+Выключено
+Сетевая игра
+Разрешено
+Комнаты закрытые. Войти могут только игроки, у которых есть код, и чата нет.
+Выключите, чтобы запретить сетевую игру на этом устройстве.
+Создать комнату
+Вы получите код комнаты, чтобы поделиться им с друзьями.
+Войти в комнату
+Введите код комнаты, который дал вам друг.
+Код комнаты
+Войти
+Выигранные командные миссии
+Войти по длинному коду
+Открываем комнату
+Ищем комнату
+Подключаемся к хозяину
+Подключение
+Не удалось подключиться
+Этот браузер не может открывать комнаты сетевой игры. Обновите его или откройте игру в свежей версии Chrome, Safari, Firefox или Edge.
+Служба комнат недоступна. Проверьте подключение к интернету и попробуйте снова.
+Ни одна комната не ответила на этот код. Проверьте код и попросите хозяина не закрывать окно комнаты.
+Два устройства не смогли связаться друг с другом. Попробуйте другую сеть. Лучше всего работает один и тот же Wi-Fi.
+Комната заполнена. В комнате помещается 4 игрока.
+Эта команда сейчас на миссии. Попробуйте снова, когда она закончится.
+У вас и у хозяина разные версии игры. Обоим нужно перезагрузить страницу игры.
+Хозяин удалил вас из комнаты.
+Хозяин закрыл комнату.
+Связь с комнатой потеряна. Войдите в комнату снова.
+Не удалось прочитать этот код. Скопируйте весь текст и попробуйте снова.
+Вместо кода комнаты можно использовать длинный код.
+Повторить
+Сетевая игра выключена
+Родитель выключил сетевую игру на этом устройстве.
+Скажите друзьям открыть BATTLE GO, выбрать Multiplayer Sector и ввести этот код.
+Служба комнат сейчас недоступна, поэтому код комнаты может не сработать. Вы всё равно можете пригласить друзей длинным кодом.
+Команда
+Игроки {0} / {1}
+Хозяин
+Вы
+Удалить
+Начать миссию
+Все начинают вместе. После старта войти уже нельзя.
+Ждём, пока войдёт хотя бы один друг.
+Пригласить длинным кодом
+Ждём, пока хозяин начнёт миссию.
+Чем больше игроков, тем сильнее враги. Каждый сохраняет свои XP, монеты и добычу.
+Выйти из комнаты
+Используйте, когда код комнаты не подключается. Связывает по одному другу за раз.
+Скопируйте это приглашение и отправьте другу
+Копировать
+Вставьте ответ, который пришлёт друг
+Подключить
+Вставьте приглашение, которое прислал хозяин
+Скопируйте этот ответ и отправьте его хозяину
+Не закрывайте это окно. Вы войдёте, как только хозяин вставит ваш ответ.
+{0} покидает команду
+Сначала пройдите обучение
+Код комнаты состоит из 6 букв и цифр
+Хозяин вышел. Вы можете закончить миссию самостоятельно.
+КОМАНДА: {0}
+ВЫ ВЫБЫЛИ
+СНОВА В БОЮ
+ВЫБЫЛ
+Ждём хозяина
+Бой продолжается, пока это меню открыто.
+Меню команды`,
+uk:`Пройдіть одну місію командою з 2–4 друзями онлайн. Кожен грає на власному телефоні або ПК.
+Грати разом
+Від 2 до 4 гравців
+Вимкнено
+Мережева гра
+Дозволено
+Кімнати приватні. Увійти можуть лише гравці, які мають код, і чату немає.
+Вимкніть, щоб заборонити мережеву гру на цьому пристрої.
+Створити кімнату
+Ви отримаєте код кімнати, щоб поділитися ним із друзями.
+Увійти до кімнати
+Введіть код кімнати, який дав вам друг.
+Код кімнати
+Увійти
+Виграні командні місії
+Увійти за довгим кодом
+Відкриваємо кімнату
+Шукаємо кімнату
+Підключаємося до господаря
+Підключення
+Не вдалося підключитися
+Цей браузер не може відкривати кімнати мережевої гри. Оновіть його або відкрийте гру в новій версії Chrome, Safari, Firefox чи Edge.
+Служба кімнат недоступна. Перевірте підключення до інтернету та спробуйте ще раз.
+Жодна кімната не відповіла на цей код. Перевірте код і попросіть господаря не закривати вікно кімнати.
+Два пристрої не змогли зв'язатися один з одним. Спробуйте іншу мережу. Найкраще працює той самий Wi-Fi.
+Кімната заповнена. У кімнаті вміщується 4 гравці.
+Ця команда зараз на місії. Спробуйте ще раз, коли вона закінчиться.
+У вас і в господаря різні версії гри. Обом треба перезавантажити сторінку гри.
+Господар вилучив вас із кімнати.
+Господар закрив кімнату.
+Зв'язок із кімнатою втрачено. Увійдіть до кімнати знову.
+Не вдалося прочитати цей код. Скопіюйте весь текст і спробуйте ще раз.
+Замість коду кімнати можна використати довгий код.
+Спробувати ще раз
+Мережеву гру вимкнено
+Хтось із батьків вимкнув мережеву гру на цьому пристрої.
+Скажіть друзям відкрити BATTLE GO, вибрати Multiplayer Sector і ввести цей код.
+Служба кімнат зараз недоступна, тож код кімнати може не спрацювати. Ви все одно можете запросити друзів довгим кодом.
+Команда
+Гравці {0} / {1}
+Господар
+Ви
+Вилучити
+Почати місію
+Усі починають разом. Після старту увійти вже не можна.
+Чекаємо, доки увійде хоча б один друг.
+Запросити довгим кодом
+Чекаємо, доки господар почне місію.
+Що більше гравців, то сильніші вороги. Кожен зберігає власні XP, монети й здобич.
+Вийти з кімнати
+Використовуйте, коли код кімнати не підключається. З'єднує по одному другу за раз.
+Скопіюйте це запрошення й надішліть другові
+Копіювати
+Вставте відповідь, яку надішле друг
+Підключити
+Вставте запрошення, яке надіслав господар
+Скопіюйте цю відповідь і надішліть її господареві
+Не закривайте це вікно. Ви увійдете, щойно господар вставить вашу відповідь.
+{0} залишає команду
+Спершу пройдіть навчання
+Код кімнати складається з 6 літер і цифр
+Господар вийшов. Ви можете завершити місію самостійно.
+КОМАНДА: {0}
+ВИ ВИБУЛИ
+ЗНОВУ В БОЮ
+ВИБУВ
+Чекаємо на господаря
+Бій триває, поки це меню відкрите.
+Меню команди`,
+tr:`Bir görevi 2 ila 4 arkadaşınla çevrimiçi takım olarak oyna. Her oyuncu kendi telefonunu veya bilgisayarını kullanır.
+Birlikte oyna
+2 ila 4 oyuncu
+Kapalı
+Çevrimiçi çok oyunculu
+İzin verildi
+Odalar özeldir. Yalnızca kodu olan oyuncular katılabilir ve sohbet yoktur.
+Bu cihazda çevrimiçi oyunu engellemek için bunu kapat.
+Oda oluştur
+Arkadaşlarınla paylaşacağın bir oda kodu alırsın.
+Odaya katıl
+Arkadaşının verdiği oda kodunu yaz.
+Oda kodu
+Katıl
+Kazanılan takım görevleri
+Uzun kodla katıl
+Oda açılıyor
+Oda aranıyor
+Oda sahibine bağlanılıyor
+Bağlanılıyor
+Bağlanılamadı
+Bu tarayıcı çok oyunculu oda açamıyor. Tarayıcıyı güncelle veya oyunu güncel bir Chrome, Safari, Firefox ya da Edge sürümünde aç.
+Oda hizmetine ulaşılamadı. İnternet bağlantını kontrol et ve yeniden dene.
+Bu koda hiçbir oda yanıt vermedi. Kodu kontrol et ve oda sahibinden oda penceresini açık tutmasını iste.
+İki cihaz birbirine ulaşamadı. Başka bir ağ dene. En iyisi aynı Wi-Fi.
+Bu oda dolu. Bir oda 4 oyuncu alır.
+O takım şu anda bir görevde. Bittiğinde yeniden dene.
+Sende ve oda sahibinde oyunun farklı sürümleri var. İkiniz de oyun sayfasını yenileyin.
+Oda sahibi seni odadan çıkardı.
+Oda sahibi odayı kapattı.
+Odayla bağlantı koptu. Odaya yeniden katıl.
+Bu kod okunamadı. Metnin tamamını kopyala ve yeniden dene.
+Oda kodu yerine uzun kod da kullanabilirsin.
+Yeniden dene
+Çok oyunculu kapalı
+Bir ebeveyn bu cihazda çevrimiçi çok oyunculuyu kapattı.
+Arkadaşlarına BATTLE GO'yu açmalarını, Multiplayer Sector'ü seçmelerini ve bu kodu yazmalarını söyle.
+Oda hizmetine şu anda ulaşılamıyor, bu yüzden oda kodu çalışmayabilir. Arkadaşlarını yine de uzun kodla davet edebilirsin.
+Takım
+Oyuncular {0} / {1}
+Oda sahibi
+Sen
+Çıkar
+Görevi başlat
+Herkes birlikte başlar. Başladıktan sonra kimse katılamaz.
+En az bir arkadaşın katılması bekleniyor.
+Uzun kodla davet et
+Oda sahibinin görevi başlatması bekleniyor.
+Oyuncu sayısı arttıkça düşmanlar güçlenir. Herkes kendi XP'sini, paralarını ve ganimetini alır.
+Odadan çık
+Oda kodu bağlanmadığında bunu kullan. Her seferinde bir arkadaşı bağlar.
+Bu daveti kopyala ve arkadaşına gönder
+Kopyala
+Arkadaşının geri gönderdiği yanıtı yapıştır
+Bağlan
+Oda sahibinin gönderdiği daveti yapıştır
+Bu yanıtı kopyala ve oda sahibine geri gönder
+Bu pencereyi açık tut. Oda sahibi yanıtını yapıştırır yapıştırmaz katılırsın.
+{0} takımdan ayrıldı
+Önce eğitimi bitir
+Oda kodu 6 harf ve rakamdan oluşur
+Oda sahibi ayrıldı. Görevi tek başına bitirebilirsin.
+{0} KİŞİLİK TAKIM
+YERE DÜŞTÜN
+SAVAŞA DÖNDÜN
+YERDE
+Oda sahibi bekleniyor
+Bu menü açıkken savaş devam eder.
+Takım menüsü`,
+el:`Παίξτε μία αποστολή ως ομάδα με 2 έως 4 φίλους online. Κάθε παίκτης χρησιμοποιεί το δικό του κινητό ή υπολογιστή.
+Παίξτε μαζί
+2 έως 4 παίκτες
+Απενεργοποιημένο
+Online παιχνίδι με φίλους
+Επιτρέπεται
+Τα δωμάτια είναι ιδιωτικά. Μπαίνουν μόνο όσοι έχουν τον κωδικό και δεν υπάρχει συνομιλία.
+Απενεργοποιήστε το για να εμποδίσετε το online παιχνίδι σε αυτή τη συσκευή.
+Δημιουργία δωματίου
+Παίρνετε έναν κωδικό δωματίου για να τον δώσετε στους φίλους σας.
+Είσοδος σε δωμάτιο
+Γράψτε τον κωδικό δωματίου που σας έδωσε ο φίλος σας.
+Κωδικός δωματίου
+Είσοδος
+Νίκες σε ομαδικές αποστολές
+Είσοδος με μακρύ κωδικό
+Άνοιγμα δωματίου
+Αναζήτηση δωματίου
+Σύνδεση με τον οικοδεσπότη
+Σύνδεση
+Η σύνδεση απέτυχε
+Αυτός ο περιηγητής δεν μπορεί να ανοίξει δωμάτια πολλών παικτών. Ενημερώστε τον ή ανοίξτε το παιχνίδι σε πρόσφατη έκδοση Chrome, Safari, Firefox ή Edge.
+Η υπηρεσία δωματίων δεν είναι προσβάσιμη. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο και δοκιμάστε ξανά.
+Κανένα δωμάτιο δεν απάντησε σε αυτόν τον κωδικό. Ελέγξτε τον κωδικό και ζητήστε από τον οικοδεσπότη να κρατήσει ανοιχτό το παράθυρο του δωματίου.
+Οι δύο συσκευές δεν μπόρεσαν να βρουν η μία την άλλη. Δοκιμάστε άλλο δίκτυο. Το ίδιο Wi-Fi λειτουργεί καλύτερα.
+Το δωμάτιο είναι γεμάτο. Ένα δωμάτιο χωρά 4 παίκτες.
+Αυτή η ομάδα είναι σε αποστολή τώρα. Δοκιμάστε ξανά όταν τελειώσει.
+Εσείς και ο οικοδεσπότης έχετε διαφορετικές εκδόσεις του παιχνιδιού. Φορτώστε ξανά και οι δύο τη σελίδα του παιχνιδιού.
+Ο οικοδεσπότης σας αφαίρεσε από το δωμάτιο.
+Ο οικοδεσπότης έκλεισε το δωμάτιο.
+Η σύνδεση με το δωμάτιο χάθηκε. Μπείτε ξανά στο δωμάτιο.
+Αυτός ο κωδικός δεν διαβάστηκε. Αντιγράψτε όλο το κείμενο και δοκιμάστε ξανά.
+Μπορείτε επίσης να χρησιμοποιήσετε μακρύ κωδικό αντί για τον κωδικό δωματίου.
+Δοκιμάστε ξανά
+Το παιχνίδι με φίλους είναι απενεργοποιημένο
+Ένας γονέας απενεργοποίησε το online παιχνίδι με φίλους σε αυτή τη συσκευή.
+Πείτε στους φίλους σας να ανοίξουν το BATTLE GO, να επιλέξουν Multiplayer Sector και να γράψουν αυτόν τον κωδικό.
+Η υπηρεσία δωματίων δεν είναι προσβάσιμη αυτή τη στιγμή, οπότε ο κωδικός δωματίου ίσως δεν λειτουργήσει. Μπορείτε ακόμα να καλέσετε φίλους με μακρύ κωδικό.
+Ομάδα
+Παίκτες {0} / {1}
+Οικοδεσπότης
+Εσείς
+Αφαίρεση
+Έναρξη αποστολής
+Όλοι ξεκινούν μαζί. Κανείς δεν μπορεί να μπει μετά την έναρξη.
+Αναμονή για τουλάχιστον έναν φίλο.
+Πρόσκληση με μακρύ κωδικό
+Αναμονή για έναρξη της αποστολής από τον οικοδεσπότη.
+Με περισσότερους παίκτες οι εχθροί γίνονται πιο δυνατοί. Ο καθένας κρατά τα δικά του XP, νομίσματα και λάφυρα.
+Έξοδος από το δωμάτιο
+Χρησιμοποιήστε το όταν ο κωδικός δωματίου δεν συνδέεται. Συνδέει έναν φίλο κάθε φορά.
+Αντιγράψτε αυτή την πρόσκληση και στείλτε τη στον φίλο σας
+Αντιγραφή
+Επικολλήστε την απάντηση που σας στέλνει ο φίλος σας
+Σύνδεση τώρα
+Επικολλήστε την πρόσκληση που σας έστειλε ο οικοδεσπότης
+Αντιγράψτε αυτή την απάντηση και στείλτε τη πίσω στον οικοδεσπότη
+Κρατήστε αυτό το παράθυρο ανοιχτό. Μπαίνετε μόλις ο οικοδεσπότης επικολλήσει την απάντησή σας.
+Ο παίκτης {0} έφυγε από την ομάδα
+Ολοκληρώστε πρώτα την εκπαίδευση
+Ο κωδικός δωματίου έχει 6 γράμματα και αριθμούς
+Ο οικοδεσπότης έφυγε. Μπορείτε να ολοκληρώσετε την αποστολή μόνοι σας.
+ΟΜΑΔΑ ΤΩΝ {0}
+ΕΙΣΤΕ ΕΚΤΟΣ ΜΑΧΗΣ
+ΠΙΣΩ ΣΤΗ ΜΑΧΗ
+ΕΚΤΟΣ ΜΑΧΗΣ
+Αναμονή για τον οικοδεσπότη
+Η μάχη συνεχίζεται όσο αυτό το μενού είναι ανοιχτό.
+Μενού ομάδας`,
+cs:`Zahrajte si jednu misi jako tým se 2 až 4 kamarády online. Každý hráč používá svůj telefon nebo počítač.
+Hrát společně
+2 až 4 hráči
+Vypnuto
+Online hra více hráčů
+Povoleno
+Místnosti jsou soukromé. Připojit se mohou jen hráči, kteří mají kód, a není tu žádný chat.
+Vypněte to, chcete-li na tomto zařízení zakázat online hru.
+Vytvořit místnost
+Dostanete kód místnosti, který pošlete kamarádům.
+Připojit se k místnosti
+Napište kód místnosti, který vám dal kamarád.
+Kód místnosti
+Připojit se
+Vyhrané týmové mise
+Připojit se dlouhým kódem
+Otevírání místnosti
+Hledání místnosti
+Připojování k hostiteli
+Připojování
+Připojení se nezdařilo
+Tento prohlížeč neumí otevřít místnosti pro více hráčů. Aktualizujte ho nebo otevřete hru v aktuální verzi Chrome, Safari, Firefox nebo Edge.
+Služba místností není dostupná. Zkontrolujte připojení k internetu a zkuste to znovu.
+Na tento kód neodpověděla žádná místnost. Zkontrolujte kód a požádejte hostitele, aby nechal okno místnosti otevřené.
+Obě zařízení se nedokázala spojit. Zkuste jinou síť. Nejlépe funguje stejná Wi-Fi.
+Tato místnost je plná. Do místnosti se vejdou 4 hráči.
+Tento tým je právě na misi. Zkuste to znovu, až skončí.
+Vy a hostitel máte různé verze hry. Oba znovu načtěte stránku hry.
+Hostitel vás odebral z místnosti.
+Hostitel místnost zavřel.
+Spojení s místností se ztratilo. Připojte se k místnosti znovu.
+Tento kód se nepodařilo přečíst. Zkopírujte celý text a zkuste to znovu.
+Místo kódu místnosti můžete použít také dlouhý kód.
+Zkusit znovu
+Hra více hráčů je vypnutá
+Rodič na tomto zařízení vypnul online hru více hráčů.
+Řekněte kamarádům, ať otevřou BATTLE GO, vyberou Multiplayer Sector a napíšou tento kód.
+Služba místností teď není dostupná, takže kód místnosti nemusí fungovat. Kamarády můžete stále pozvat dlouhým kódem.
+Tým
+Hráči {0} / {1}
+Hostitel
+Vy
+Odebrat
+Spustit misi
+Všichni začínají společně. Po startu se už nikdo nepřipojí.
+Čeká se, až se připojí aspoň jeden kamarád.
+Pozvat dlouhým kódem
+Čeká se, až hostitel spustí misi.
+S více hráči jsou nepřátelé silnější. Každý si nechává vlastní XP, mince a kořist.
+Opustit místnost
+Použijte, když se kód místnosti nepřipojí. Propojí vždy jednoho kamaráda.
+Zkopírujte tuto pozvánku a pošlete ji kamarádovi
+Kopírovat
+Vložte odpověď, kterou kamarád pošle zpět
+Připojit
+Vložte pozvánku, kterou vám poslal hostitel
+Zkopírujte tuto odpověď a pošlete ji zpět hostiteli
+Nechte toto okno otevřené. Připojíte se, jakmile hostitel vloží vaši odpověď.
+{0} opouští tým
+Nejprve dokončete výuku
+Kód místnosti má 6 písmen a číslic
+Hostitel odešel. Misi můžete dokončit sami.
+TÝM: {0}
+JSTE MIMO BOJ
+ZPĚT V BOJI
+MIMO BOJ
+Čeká se na hostitele
+Boj pokračuje, i když je tato nabídka otevřená.
+Nabídka týmu`,
+ro:`Joacă o misiune în echipă cu 2 până la 4 prieteni online. Fiecare jucător își folosește propriul telefon sau PC.
+Jucați împreună
+2 până la 4 jucători
+Oprit
+Multiplayer online
+Permis
+Camerele sunt private. Pot intra doar jucătorii care au codul și nu există chat.
+Oprește pentru a bloca jocul online pe acest dispozitiv.
+Creează o cameră
+Primești un cod de cameră pe care îl dai prietenilor.
+Intră într-o cameră
+Scrie codul de cameră primit de la prietenul tău.
+Codul camerei
+Intră
+Misiuni de echipă câștigate
+Intră cu un cod lung
+Se deschide camera
+Se caută camera
+Conectare la gazdă
+Conectare
+Conectarea nu a reușit
+Acest browser nu poate deschide camere multiplayer. Actualizează-l sau deschide jocul într-o versiune recentă de Chrome, Safari, Firefox sau Edge.
+Serviciul de camere nu a putut fi contactat. Verifică conexiunea la internet și încearcă din nou.
+Nicio cameră nu a răspuns la acest cod. Verifică codul și roagă gazda să țină deschisă fereastra camerei.
+Cele două dispozitive nu au reușit să se găsească. Încearcă altă rețea. Același Wi-Fi merge cel mai bine.
+Camera este plină. Într-o cameră încap 4 jucători.
+Echipa aceea este într-o misiune acum. Încearcă din nou când se termină.
+Tu și gazda aveți versiuni diferite ale jocului. Reîncărcați amândoi pagina jocului.
+Gazda te-a scos din cameră.
+Gazda a închis camera.
+Conexiunea cu camera s-a pierdut. Intră din nou în cameră.
+Codul nu a putut fi citit. Copiază tot textul și încearcă din nou.
+Poți folosi și un cod lung în locul codului camerei.
+Încearcă din nou
+Multiplayerul este oprit
+Un părinte a oprit multiplayerul online pe acest dispozitiv.
+Spune-le prietenilor să deschidă BATTLE GO, să aleagă Multiplayer Sector și să scrie acest cod.
+Serviciul de camere nu poate fi contactat acum, așa că e posibil ca codul camerei să nu meargă. Poți totuși invita prieteni cu un cod lung.
+Echipă
+Jucători {0} / {1}
+Gazdă
+Tu
+Scoate
+Pornește misiunea
+Toți încep împreună. Nimeni nu mai poate intra după start.
+Se așteaptă să intre cel puțin un prieten.
+Invită cu un cod lung
+Se așteaptă ca gazda să pornească misiunea.
+Cu mai mulți jucători, inamicii sunt mai puternici. Fiecare își păstrează propriile XP, monede și pradă.
+Părăsește camera
+Folosește asta când codul camerei nu se conectează. Leagă câte un prieten pe rând.
+Copiază această invitație și trimite-o prietenului tău
+Copiază
+Lipește răspunsul trimis înapoi de prietenul tău
+Conectează
+Lipește invitația trimisă de gazdă
+Copiază acest răspuns și trimite-l înapoi gazdei
+Ține fereastra deschisă. Intri imediat ce gazda lipește răspunsul tău.
+{0} a părăsit echipa
+Termină mai întâi tutorialul
+Un cod de cameră are 6 litere și cifre
+Gazda a plecat. Poți termina misiunea pe cont propriu.
+ECHIPĂ DE {0}
+EȘTI LA PĂMÂNT
+ÎNAPOI ÎN LUPTĂ
+LA PĂMÂNT
+Se așteaptă gazda
+Lupta continuă cât timp acest meniu este deschis.
+Meniul echipei`,
+sv:`Spela ett uppdrag som ett lag med 2 till 4 vänner online. Varje spelare använder sin egen telefon eller dator.
+Spela tillsammans
+2 till 4 spelare
+Avstängt
+Flerspelarläge online
+Tillåtet
+Rummen är privata. Bara spelare som har koden kan gå med, och det finns ingen chatt.
+Stäng av detta för att stoppa onlinespel på den här enheten.
+Skapa ett rum
+Du får en rumskod att dela med dina vänner.
+Gå med i ett rum
+Skriv rumskoden som din vän gav dig.
+Rumskod
+Gå med
+Vunna laguppdrag
+Gå med via en lång kod
+Öppnar ett rum
+Letar efter rummet
+Ansluter till värden
+Ansluter
+Det gick inte att ansluta
+Den här webbläsaren kan inte öppna flerspelarrum. Uppdatera den eller öppna spelet i en aktuell version av Chrome, Safari, Firefox eller Edge.
+Rumstjänsten gick inte att nå. Kontrollera din internetanslutning och försök igen.
+Inget rum svarade på den koden. Kontrollera koden och be värden hålla rumsfönstret öppet.
+De två enheterna kunde inte nå varandra. Prova ett annat nätverk. Samma wifi fungerar bäst.
+Rummet är fullt. Ett rum rymmer 4 spelare.
+Det laget är i ett uppdrag just nu. Försök igen när det är slut.
+Du och värden har olika versioner av spelet. Ladda om spelsidan båda två.
+Värden tog bort dig från rummet.
+Värden stängde rummet.
+Anslutningen till rummet bröts. Gå med i rummet igen.
+Den koden gick inte att läsa. Kopiera hela texten och försök igen.
+Du kan också använda en lång kod i stället för rumskoden.
+Försök igen
+Flerspelarläget är avstängt
+En förälder har stängt av flerspelarläget online på den här enheten.
+Säg åt dina vänner att öppna BATTLE GO, välja Multiplayer Sector och skriva den här koden.
+Rumstjänsten går inte att nå just nu, så rumskoden kanske inte fungerar. Du kan ändå bjuda in vänner med en lång kod.
+Lag
+Spelare {0} / {1}
+Värd
+Du
+Ta bort
+Starta uppdraget
+Alla startar tillsammans. Ingen kan gå med efter starten.
+Väntar på att minst en vän går med.
+Bjud in med en lång kod
+Väntar på att värden startar uppdraget.
+Fienderna blir tuffare med fler spelare. Alla behåller sin egen XP, sina mynt och sitt byte.
+Lämna rummet
+Använd detta när rumskoden inte ansluter. Det kopplar ihop en vän i taget.
+Kopiera den här inbjudan och skicka den till din vän
+Kopiera
+Klistra in svaret som din vän skickar tillbaka
+Anslut
+Klistra in inbjudan som värden skickade
+Kopiera det här svaret och skicka tillbaka det till värden
+Håll det här fönstret öppet. Du går med så snart värden klistrar in ditt svar.
+{0} lämnade laget
+Gör klart guiden först
+En rumskod har 6 bokstäver och siffror
+Värden lämnade. Du kan avsluta uppdraget på egen hand.
+LAG OM {0}
+DU ÄR NERE
+TILLBAKA I STRIDEN
+NERE
+Väntar på värden
+Striden fortsätter medan den här menyn är öppen.
+Lagmeny`,
+zh:`与 2 到 4 位好友在线组队完成一场任务。每位玩家使用自己的手机或电脑。
+一起玩
+2 到 4 名玩家
+已关闭
+在线多人游戏
+已允许
+房间是私密的。只有拥有房间码的玩家才能加入，而且没有聊天功能。
+关闭此项可阻止在这台设备上进行在线游戏。
+创建房间
+你会得到一个房间码，可以分享给好友。
+加入房间
+输入好友给你的房间码。
+房间码
+加入
+获胜的组队任务
+用长码加入
+正在开启房间
+正在寻找房间
+正在连接房主
+正在连接
+无法连接
+此浏览器无法开启多人房间。请更新浏览器，或用新版 Chrome、Safari、Firefox 或 Edge 打开游戏。
+无法连接房间服务。请检查网络连接后重试。
+没有房间回应这个房间码。请检查房间码，并请房主保持房间窗口打开。
+两台设备无法互相连接。请换一个网络试试。使用同一个 Wi-Fi 效果最好。
+房间已满。一个房间最多 4 名玩家。
+那支队伍正在任务中。等任务结束后再试。
+你和房主的游戏版本不同。请双方都重新加载游戏页面。
+房主已将你移出房间。
+房主已关闭房间。
+与房间的连接已断开。请重新加入房间。
+无法读取这段代码。请复制完整文本后重试。
+你也可以用长码代替房间码。
+重试
+多人游戏已关闭
+家长已在这台设备上关闭在线多人游戏。
+告诉好友打开 BATTLE GO，选择 Multiplayer Sector，然后输入这个房间码。
+目前无法连接房间服务，房间码可能无法使用。你仍然可以用长码邀请好友。
+队伍
+玩家 {0} / {1}
+房主
+你
+移出
+开始任务
+所有人一起开始。开始后无法再加入。
+正在等待至少一位好友加入。
+用长码邀请
+正在等待房主开始任务。
+玩家越多，敌人越强。每个人保留自己的 XP、金币和掉落。
+离开房间
+房间码连不上时使用。每次连接一位好友。
+复制这份邀请并发给好友
+复制
+粘贴好友发回的回复
+连接
+粘贴房主发给你的邀请
+复制这份回复并发回给房主
+请保持此窗口打开。房主粘贴你的回复后，你就会加入。
+{0} 离开了队伍
+请先完成教程
+房间码由 6 个字母和数字组成
+房主已离开。你可以独自完成任务。
+{0} 人小队
+你已倒下
+重返战斗
+倒下
+正在等待房主
+此菜单打开时战斗仍在继续。
+队伍菜单`,
+'zh-TW':`與 2 到 4 位好友線上組隊完成一場任務。每位玩家使用自己的手機或電腦。
+一起玩
+2 到 4 名玩家
+已關閉
+線上多人遊戲
+已允許
+房間是私人的。只有擁有房間碼的玩家才能加入，而且沒有聊天功能。
+關閉此項可阻止在這台裝置上進行線上遊戲。
+建立房間
+你會得到一組房間碼，可以分享給好友。
+加入房間
+輸入好友給你的房間碼。
+房間碼
+加入
+獲勝的組隊任務
+用長碼加入
+正在開啟房間
+正在尋找房間
+正在連線到房主
+正在連線
+無法連線
+此瀏覽器無法開啟多人房間。請更新瀏覽器，或用新版 Chrome、Safari、Firefox 或 Edge 開啟遊戲。
+無法連上房間服務。請檢查網路連線後再試一次。
+沒有房間回應這組房間碼。請檢查房間碼，並請房主保持房間視窗開啟。
+兩台裝置無法互相連線。請換一個網路試試。使用同一個 Wi-Fi 效果最好。
+房間已滿。一個房間最多 4 名玩家。
+那支隊伍正在任務中。等任務結束後再試。
+你和房主的遊戲版本不同。請雙方都重新載入遊戲頁面。
+房主已將你移出房間。
+房主已關閉房間。
+與房間的連線已中斷。請重新加入房間。
+無法讀取這段代碼。請複製完整文字後再試一次。
+你也可以用長碼代替房間碼。
+再試一次
+多人遊戲已關閉
+家長已在這台裝置上關閉線上多人遊戲。
+告訴好友開啟 BATTLE GO，選擇 Multiplayer Sector，然後輸入這組房間碼。
+目前無法連上房間服務，房間碼可能無法使用。你仍然可以用長碼邀請好友。
+隊伍
+玩家 {0} / {1}
+房主
+你
+移出
+開始任務
+所有人一起開始。開始後無法再加入。
+正在等待至少一位好友加入。
+用長碼邀請
+正在等待房主開始任務。
+玩家越多，敵人越強。每個人保留自己的 XP、金幣和掉落物。
+離開房間
+房間碼連不上時使用。每次連接一位好友。
+複製這份邀請並傳給好友
+複製
+貼上好友傳回的回覆
+連線
+貼上房主傳給你的邀請
+複製這份回覆並傳回給房主
+請保持此視窗開啟。房主貼上你的回覆後，你就會加入。
+{0} 離開了隊伍
+請先完成教學
+房間碼由 6 個字母和數字組成
+房主已離開。你可以獨自完成任務。
+{0} 人小隊
+你已倒下
+重返戰鬥
+倒下
+正在等待房主
+此選單開啟時戰鬥仍在繼續。
+隊伍選單`,
+ja:`2〜4人の友だちとオンラインでチームを組み、1つのミッションをプレイします。各プレイヤーは自分のスマホかPCを使います。
+いっしょにプレイ
+2〜4人
+オフ
+オンラインマルチプレイ
+許可
+ルームは非公開です。コードを知っているプレイヤーだけが参加でき、チャットはありません。
+オフにすると、この端末でオンラインプレイができなくなります。
+ルームを作る
+友だちに伝えるルームコードが発行されます。
+ルームに参加
+友だちから聞いたルームコードを入力してください。
+ルームコード
+参加
+チームミッションの勝利数
+長いコードで参加
+ルームを開いています
+ルームを探しています
+ホストに接続しています
+接続中
+接続できませんでした
+このブラウザではマルチプレイのルームを開けません。ブラウザを更新するか、最新の Chrome、Safari、Firefox、Edge でゲームを開いてください。
+ルームサービスに接続できませんでした。インターネット接続を確認して、もう一度お試しください。
+そのコードに応答するルームがありません。コードを確認し、ホストにルームの画面を開いたままにしてもらってください。
+2台の端末がつながりませんでした。別のネットワークをお試しください。同じ Wi-Fi が最も確実です。
+このルームは満員です。ルームの定員は4人です。
+そのチームは今ミッション中です。終わってからもう一度お試しください。
+あなたとホストでゲームのバージョンが違います。両方でゲームのページを再読み込みしてください。
+ホストがあなたをルームから外しました。
+ホストがルームを閉じました。
+ルームとの接続が切れました。もう一度ルームに参加してください。
+そのコードを読み取れませんでした。全文をコピーして、もう一度お試しください。
+ルームコードの代わりに長いコードも使えます。
+もう一度試す
+マルチプレイはオフです
+保護者がこの端末のオンラインマルチプレイをオフにしています。
+友だちに、BATTLE GO を開いて Multiplayer Sector を選び、このコードを入力するよう伝えてください。
+現在ルームサービスに接続できないため、ルームコードが使えない可能性があります。長いコードなら友だちを招待できます。
+チーム
+プレイヤー {0} / {1}
+ホスト
+あなた
+外す
+ミッション開始
+全員同時にスタートします。開始後は参加できません。
+友だちが1人以上参加するのを待っています。
+長いコードで招待
+ホストがミッションを開始するのを待っています。
+人数が増えると敵が強くなります。XP、コイン、ドロップは各自のものです。
+ルームを出る
+ルームコードでつながらないときに使います。1回につき友だち1人をつなぎます。
+この招待をコピーして友だちに送ってください
+コピー
+友だちから返ってきた返信を貼り付けてください
+接続
+ホストから届いた招待を貼り付けてください
+この返信をコピーしてホストに送り返してください
+この画面を開いたままにしてください。ホストが返信を貼り付けるとすぐに参加できます。
+{0} がチームを離れました
+先にチュートリアルを終えてください
+ルームコードは英数字6文字です
+ホストが退出しました。ミッションは1人で続けられます。
+{0}人チーム
+ダウンしました
+戦線復帰
+ダウン
+ホストを待っています
+このメニューを開いている間も戦闘は続きます。
+チームメニュー`,
+ko:`친구 2~4명과 온라인으로 팀을 이뤄 하나의 임무를 플레이하세요. 각자 자기 휴대폰이나 PC를 사용합니다.
+함께 플레이
+2~4명
+꺼짐
+온라인 멀티플레이
+허용됨
+방은 비공개입니다. 코드를 가진 플레이어만 참가할 수 있고 채팅은 없습니다.
+이 기기에서 온라인 플레이를 막으려면 끄세요.
+방 만들기
+친구들과 공유할 방 코드를 받습니다.
+방 참가
+친구가 알려준 방 코드를 입력하세요.
+방 코드
+참가
+승리한 팀 임무
+긴 코드로 참가
+방을 여는 중
+방을 찾는 중
+방장에게 연결하는 중
+연결 중
+연결하지 못했습니다
+이 브라우저에서는 멀티플레이 방을 열 수 없습니다. 브라우저를 업데이트하거나 최신 Chrome, Safari, Firefox, Edge에서 게임을 여세요.
+방 서비스에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.
+그 코드에 응답하는 방이 없습니다. 코드를 확인하고, 방장에게 방 창을 열어 두라고 하세요.
+두 기기가 서로 연결되지 못했습니다. 다른 네트워크로 시도하세요. 같은 Wi-Fi가 가장 잘 됩니다.
+방이 가득 찼습니다. 한 방에 4명까지 들어갑니다.
+그 팀은 지금 임무 중입니다. 끝난 뒤 다시 시도하세요.
+방장과 게임 버전이 다릅니다. 둘 다 게임 페이지를 새로 고치세요.
+방장이 당신을 방에서 내보냈습니다.
+방장이 방을 닫았습니다.
+방과의 연결이 끊어졌습니다. 방에 다시 참가하세요.
+그 코드를 읽을 수 없습니다. 전체 텍스트를 복사해 다시 시도하세요.
+방 코드 대신 긴 코드를 쓸 수도 있습니다.
+다시 시도
+멀티플레이가 꺼져 있습니다
+보호자가 이 기기에서 온라인 멀티플레이를 껐습니다.
+친구들에게 BATTLE GO를 열고 Multiplayer Sector를 선택한 뒤 이 코드를 입력하라고 알려 주세요.
+지금 방 서비스에 연결할 수 없어 방 코드가 작동하지 않을 수 있습니다. 그래도 긴 코드로 친구를 초대할 수 있습니다.
+팀
+플레이어 {0} / {1}
+방장
+나
+내보내기
+임무 시작
+모두 함께 시작합니다. 시작한 뒤에는 참가할 수 없습니다.
+친구가 한 명 이상 참가하기를 기다리는 중입니다.
+긴 코드로 초대
+방장이 임무를 시작하기를 기다리는 중입니다.
+플레이어가 많을수록 적이 강해집니다. XP, 코인, 전리품은 각자 가집니다.
+방 나가기
+방 코드로 연결되지 않을 때 사용하세요. 한 번에 친구 한 명을 연결합니다.
+이 초대를 복사해 친구에게 보내세요
+복사
+친구가 보내 준 답장을 붙여 넣으세요
+연결
+방장이 보낸 초대를 붙여 넣으세요
+이 답장을 복사해 방장에게 다시 보내세요
+이 창을 열어 두세요. 방장이 답장을 붙여 넣으면 바로 참가합니다.
+{0} 님이 팀을 떠났습니다
+먼저 튜토리얼을 마치세요
+방 코드는 문자와 숫자 6자리입니다
+방장이 나갔습니다. 혼자서 임무를 끝낼 수 있습니다.
+{0}인 팀
+쓰러졌습니다
+전투 복귀
+쓰러짐
+방장을 기다리는 중
+이 메뉴가 열려 있는 동안에도 전투는 계속됩니다.
+팀 메뉴`,
+hi:`2 से 4 दोस्तों के साथ ऑनलाइन एक टीम बनकर एक मिशन खेलें। हर खिलाड़ी अपना फ़ोन या PC इस्तेमाल करता है।
+साथ खेलें
+2 से 4 खिलाड़ी
+बंद
+ऑनलाइन मल्टीप्लेयर
+अनुमति है
+कमरे निजी हैं। केवल वही खिलाड़ी जुड़ सकते हैं जिनके पास कोड है, और कोई चैट नहीं है।
+इस डिवाइस पर ऑनलाइन खेल रोकने के लिए इसे बंद करें।
+कमरा बनाएँ
+आपको एक कमरा कोड मिलेगा जिसे आप दोस्तों को दे सकते हैं।
+कमरे में जुड़ें
+दोस्त का दिया हुआ कमरा कोड लिखें।
+कमरा कोड
+जुड़ें
+जीते गए टीम मिशन
+लंबे कोड से जुड़ें
+कमरा खोला जा रहा है
+कमरा खोजा जा रहा है
+होस्ट से जोड़ा जा रहा है
+जोड़ा जा रहा है
+कनेक्ट नहीं हो सका
+यह ब्राउज़र मल्टीप्लेयर कमरे नहीं खोल सकता। इसे अपडेट करें, या गेम को Chrome, Safari, Firefox या Edge के नए संस्करण में खोलें।
+कमरा सेवा तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।
+इस कोड पर किसी कमरे ने जवाब नहीं दिया। कोड जाँचें, और होस्ट से कमरे की विंडो खुली रखने को कहें।
+दोनों डिवाइस एक-दूसरे तक नहीं पहुँच सके। कोई दूसरा नेटवर्क आज़माएँ। एक ही Wi-Fi सबसे अच्छा काम करता है।
+यह कमरा भरा हुआ है। एक कमरे में 4 खिलाड़ी आ सकते हैं।
+वह टीम अभी मिशन में है। मिशन खत्म होने पर फिर कोशिश करें।
+आपके और होस्ट के पास गेम के अलग-अलग संस्करण हैं। दोनों गेम का पेज दोबारा लोड करें।
+होस्ट ने आपको कमरे से हटा दिया।
+होस्ट ने कमरा बंद कर दिया।
+कमरे से कनेक्शन टूट गया। कमरे में दोबारा जुड़ें।
+वह कोड पढ़ा नहीं जा सका। पूरा टेक्स्ट कॉपी करें और फिर कोशिश करें।
+आप कमरा कोड की जगह लंबा कोड भी इस्तेमाल कर सकते हैं।
+फिर कोशिश करें
+मल्टीप्लेयर बंद है
+माता-पिता ने इस डिवाइस पर ऑनलाइन मल्टीप्लेयर बंद कर दिया है।
+दोस्तों से कहें कि वे BATTLE GO खोलें, Multiplayer Sector चुनें और यह कोड लिखें।
+अभी कमरा सेवा तक पहुँचा नहीं जा सकता, इसलिए कमरा कोड शायद काम न करे। आप फिर भी लंबे कोड से दोस्तों को बुला सकते हैं।
+टीम
+खिलाड़ी {0} / {1}
+होस्ट
+आप
+हटाएँ
+मिशन शुरू करें
+सब एक साथ शुरू करते हैं। शुरू होने के बाद कोई नहीं जुड़ सकता।
+कम से कम एक दोस्त के जुड़ने का इंतज़ार है।
+लंबे कोड से बुलाएँ
+होस्ट के मिशन शुरू करने का इंतज़ार है।
+ज़्यादा खिलाड़ियों के साथ दुश्मन और मज़बूत होते हैं। हर कोई अपना XP, सिक्के और लूट रखता है।
+कमरा छोड़ें
+जब कमरा कोड से कनेक्ट न हो तब इसे इस्तेमाल करें। यह एक बार में एक दोस्त को जोड़ता है।
+यह निमंत्रण कॉपी करें और अपने दोस्त को भेजें
+कॉपी करें
+दोस्त का भेजा हुआ जवाब यहाँ पेस्ट करें
+कनेक्ट करें
+होस्ट का भेजा हुआ निमंत्रण पेस्ट करें
+यह जवाब कॉपी करें और होस्ट को वापस भेजें
+यह विंडो खुली रखें। होस्ट के आपका जवाब पेस्ट करते ही आप जुड़ जाएँगे।
+{0} ने टीम छोड़ दी
+पहले ट्यूटोरियल पूरा करें
+कमरा कोड में 6 अक्षर और अंक होते हैं
+होस्ट चला गया। आप मिशन अकेले पूरा कर सकते हैं।
+{0} की टीम
+आप गिर गए
+लड़ाई में वापसी
+गिरा
+होस्ट का इंतज़ार है
+यह मेनू खुला रहने पर भी लड़ाई चलती रहती है।
+टीम मेनू`,
+id:`Mainkan satu misi sebagai tim bersama 2 sampai 4 teman secara online. Tiap pemain memakai ponsel atau PC sendiri.
+Main bersama
+2 sampai 4 pemain
+Dimatikan
+Multipemain online
+Diizinkan
+Ruang bersifat pribadi. Hanya pemain yang punya kode yang bisa bergabung, dan tidak ada obrolan.
+Matikan ini untuk menghentikan permainan online di perangkat ini.
+Buat ruang
+Kamu mendapat kode ruang untuk dibagikan ke teman.
+Gabung ke ruang
+Ketik kode ruang yang diberikan temanmu.
+Kode ruang
+Gabung
+Misi tim yang dimenangkan
+Gabung dengan kode panjang
+Membuka ruang
+Mencari ruang
+Menghubungkan ke tuan rumah
+Menghubungkan
+Tidak bisa terhubung
+Browser ini tidak bisa membuka ruang multipemain. Perbarui browser, atau buka game di versi terbaru Chrome, Safari, Firefox, atau Edge.
+Layanan ruang tidak bisa dijangkau. Periksa koneksi internetmu lalu coba lagi.
+Tidak ada ruang yang menjawab kode itu. Periksa kodenya, dan minta tuan rumah membiarkan jendela ruang tetap terbuka.
+Kedua perangkat tidak bisa saling terhubung. Coba jaringan lain. Wi-Fi yang sama paling lancar.
+Ruang ini penuh. Satu ruang memuat 4 pemain.
+Tim itu sedang dalam misi. Coba lagi setelah misinya selesai.
+Kamu dan tuan rumah memakai versi game yang berbeda. Kalian berdua perlu memuat ulang halaman game.
+Tuan rumah mengeluarkanmu dari ruang.
+Tuan rumah menutup ruang.
+Koneksi ke ruang terputus. Gabung ke ruang lagi.
+Kode itu tidak bisa dibaca. Salin seluruh teksnya lalu coba lagi.
+Kamu juga bisa memakai kode panjang sebagai pengganti kode ruang.
+Coba lagi
+Multipemain dimatikan
+Orang tua telah mematikan multipemain online di perangkat ini.
+Minta temanmu membuka BATTLE GO, memilih Multiplayer Sector, lalu mengetik kode ini.
+Layanan ruang tidak bisa dijangkau saat ini, jadi kode ruang mungkin tidak berfungsi. Kamu tetap bisa mengundang teman dengan kode panjang.
+Tim
+Pemain {0} / {1}
+Tuan rumah
+Kamu
+Keluarkan
+Mulai misi
+Semua mulai bersamaan. Tidak ada yang bisa bergabung setelah mulai.
+Menunggu setidaknya satu teman bergabung.
+Undang dengan kode panjang
+Menunggu tuan rumah memulai misi.
+Musuh makin kuat jika pemain makin banyak. Tiap pemain menyimpan XP, koin, dan jarahannya sendiri.
+Keluar dari ruang
+Pakai ini saat kode ruang tidak terhubung. Ini menghubungkan satu teman setiap kali.
+Salin undangan ini dan kirim ke temanmu
+Salin
+Tempel balasan yang dikirim temanmu
+Hubungkan
+Tempel undangan yang dikirim tuan rumah
+Salin balasan ini dan kirim kembali ke tuan rumah
+Biarkan jendela ini terbuka. Kamu bergabung begitu tuan rumah menempel balasanmu.
+{0} meninggalkan tim
+Selesaikan tutorial dulu
+Kode ruang terdiri dari 6 huruf dan angka
+Tuan rumah pergi. Kamu bisa menyelesaikan misi sendirian.
+TIM BERISI {0}
+KAMU TUMBANG
+KEMBALI BERTARUNG
+TUMBANG
+Menunggu tuan rumah
+Pertarungan terus berjalan selama menu ini terbuka.
+Menu tim`,
+ms:`Main satu misi sebagai pasukan bersama 2 hingga 4 rakan dalam talian. Setiap pemain menggunakan telefon atau PC sendiri.
+Main bersama
+2 hingga 4 pemain
+Dimatikan
+Berbilang pemain dalam talian
+Dibenarkan
+Bilik adalah peribadi. Hanya pemain yang ada kod boleh sertai, dan tiada sembang.
+Matikan ini untuk menghalang permainan dalam talian pada peranti ini.
+Cipta bilik
+Anda mendapat kod bilik untuk dikongsi dengan rakan.
+Sertai bilik
+Taip kod bilik yang diberikan oleh rakan anda.
+Kod bilik
+Sertai
+Misi pasukan yang dimenangi
+Sertai dengan kod panjang
+Membuka bilik
+Mencari bilik
+Menyambung kepada hos
+Menyambung
+Tidak dapat menyambung
+Pelayar ini tidak boleh membuka bilik berbilang pemain. Kemas kini pelayar, atau buka permainan dalam versi terkini Chrome, Safari, Firefox atau Edge.
+Perkhidmatan bilik tidak dapat dicapai. Semak sambungan internet anda dan cuba lagi.
+Tiada bilik yang menjawab kod itu. Semak kod, dan minta hos biarkan tetingkap bilik terbuka.
+Kedua-dua peranti tidak dapat berhubung. Cuba rangkaian lain. Wi-Fi yang sama paling baik.
+Bilik ini penuh. Satu bilik memuatkan 4 pemain.
+Pasukan itu sedang dalam misi. Cuba lagi selepas misi tamat.
+Anda dan hos menggunakan versi permainan yang berbeza. Kedua-dua anda perlu muat semula halaman permainan.
+Hos mengeluarkan anda dari bilik.
+Hos menutup bilik.
+Sambungan ke bilik terputus. Sertai bilik sekali lagi.
+Kod itu tidak dapat dibaca. Salin keseluruhan teks dan cuba lagi.
+Anda juga boleh menggunakan kod panjang sebagai ganti kod bilik.
+Cuba lagi
+Berbilang pemain dimatikan
+Ibu bapa telah mematikan berbilang pemain dalam talian pada peranti ini.
+Minta rakan anda buka BATTLE GO, pilih Multiplayer Sector dan taip kod ini.
+Perkhidmatan bilik tidak dapat dicapai sekarang, jadi kod bilik mungkin tidak berfungsi. Anda masih boleh menjemput rakan dengan kod panjang.
+Pasukan
+Pemain {0} / {1}
+Hos
+Anda
+Keluarkan
+Mulakan misi
+Semua bermula serentak. Tiada sesiapa boleh sertai selepas bermula.
+Menunggu sekurang-kurangnya seorang rakan menyertai.
+Jemput dengan kod panjang
+Menunggu hos memulakan misi.
+Musuh menjadi lebih kuat apabila pemain bertambah. Setiap pemain menyimpan XP, syiling dan rampasan sendiri.
+Keluar dari bilik
+Guna ini apabila kod bilik tidak bersambung. Ia menyambungkan seorang rakan setiap kali.
+Salin jemputan ini dan hantar kepada rakan anda
+Salin
+Tampal balasan yang dihantar oleh rakan anda
+Sambung
+Tampal jemputan yang dihantar oleh hos
+Salin balasan ini dan hantar semula kepada hos
+Biarkan tetingkap ini terbuka. Anda menyertai sebaik sahaja hos menampal balasan anda.
+{0} meninggalkan pasukan
+Selesaikan tutorial dahulu
+Kod bilik mempunyai 6 huruf dan nombor
+Hos telah keluar. Anda boleh menamatkan misi sendirian.
+PASUKAN {0} ORANG
+ANDA TUMBANG
+KEMBALI BERTEMPUR
+TUMBANG
+Menunggu hos
+Pertempuran diteruskan semasa menu ini terbuka.
+Menu pasukan`,
+vi:`Chơi một nhiệm vụ theo đội với 2 đến 4 người bạn trực tuyến. Mỗi người chơi dùng điện thoại hoặc PC của riêng mình.
+Chơi cùng nhau
+2 đến 4 người chơi
+Đã tắt
+Chơi nhiều người trực tuyến
+Được phép
+Phòng là riêng tư. Chỉ người chơi có mã mới vào được, và không có trò chuyện.
+Tắt mục này để chặn chơi trực tuyến trên thiết bị này.
+Tạo phòng
+Bạn nhận một mã phòng để gửi cho bạn bè.
+Vào phòng
+Nhập mã phòng mà bạn của bạn đã đưa.
+Mã phòng
+Vào
+Nhiệm vụ đội đã thắng
+Vào bằng mã dài
+Đang mở phòng
+Đang tìm phòng
+Đang kết nối với chủ phòng
+Đang kết nối
+Không kết nối được
+Trình duyệt này không mở được phòng chơi nhiều người. Hãy cập nhật trình duyệt, hoặc mở trò chơi bằng bản mới của Chrome, Safari, Firefox hoặc Edge.
+Không truy cập được dịch vụ phòng. Hãy kiểm tra kết nối internet rồi thử lại.
+Không có phòng nào trả lời mã đó. Hãy kiểm tra mã và nhờ chủ phòng giữ cửa sổ phòng mở.
+Hai thiết bị không kết nối được với nhau. Hãy thử mạng khác. Cùng một Wi-Fi là tốt nhất.
+Phòng đã đầy. Một phòng chứa 4 người chơi.
+Đội đó đang làm nhiệm vụ. Hãy thử lại khi nhiệm vụ kết thúc.
+Bạn và chủ phòng có phiên bản trò chơi khác nhau. Cả hai hãy tải lại trang trò chơi.
+Chủ phòng đã mời bạn ra khỏi phòng.
+Chủ phòng đã đóng phòng.
+Mất kết nối với phòng. Hãy vào phòng lại.
+Không đọc được mã đó. Hãy sao chép toàn bộ văn bản rồi thử lại.
+Bạn cũng có thể dùng mã dài thay cho mã phòng.
+Thử lại
+Chơi nhiều người đang tắt
+Phụ huynh đã tắt chơi nhiều người trực tuyến trên thiết bị này.
+Bảo bạn bè mở BATTLE GO, chọn Multiplayer Sector và nhập mã này.
+Hiện không truy cập được dịch vụ phòng, nên mã phòng có thể không dùng được. Bạn vẫn có thể mời bạn bè bằng mã dài.
+Đội
+Người chơi {0} / {1}
+Chủ phòng
+Bạn
+Mời ra
+Bắt đầu nhiệm vụ
+Mọi người bắt đầu cùng lúc. Không ai vào được sau khi bắt đầu.
+Đang chờ ít nhất một người bạn vào.
+Mời bằng mã dài
+Đang chờ chủ phòng bắt đầu nhiệm vụ.
+Càng đông người chơi, kẻ địch càng mạnh. Mỗi người giữ XP, xu và vật phẩm rơi của riêng mình.
+Rời phòng
+Dùng khi mã phòng không kết nối được. Mỗi lần kết nối một người bạn.
+Sao chép lời mời này và gửi cho bạn của bạn
+Sao chép
+Dán câu trả lời mà bạn của bạn gửi lại
+Kết nối
+Dán lời mời mà chủ phòng đã gửi cho bạn
+Sao chép câu trả lời này và gửi lại cho chủ phòng
+Giữ cửa sổ này mở. Bạn sẽ vào ngay khi chủ phòng dán câu trả lời của bạn.
+{0} đã rời đội
+Hãy hoàn thành hướng dẫn trước
+Mã phòng gồm 6 chữ cái và chữ số
+Chủ phòng đã rời đi. Bạn có thể tự hoàn thành nhiệm vụ.
+ĐỘI {0} NGƯỜI
+BẠN ĐÃ GỤC
+TRỞ LẠI TRẬN ĐẤU
+ĐÃ GỤC
+Đang chờ chủ phòng
+Trận đấu vẫn tiếp diễn khi menu này đang mở.
+Menu đội`,
+th:`เล่นหนึ่งภารกิจเป็นทีมกับเพื่อน 2 ถึง 4 คนทางออนไลน์ ผู้เล่นแต่ละคนใช้โทรศัพท์หรือ PC ของตัวเอง
+เล่นด้วยกัน
+ผู้เล่น 2 ถึง 4 คน
+ปิดอยู่
+เล่นหลายคนออนไลน์
+อนุญาต
+ห้องเป็นแบบส่วนตัว เฉพาะผู้เล่นที่มีรหัสเท่านั้นที่เข้าร่วมได้ และไม่มีแชต
+ปิดตัวเลือกนี้เพื่อไม่ให้เล่นออนไลน์บนอุปกรณ์นี้
+สร้างห้อง
+คุณจะได้รหัสห้องไว้แชร์ให้เพื่อน
+เข้าร่วมห้อง
+พิมพ์รหัสห้องที่เพื่อนให้มา
+รหัสห้อง
+เข้าร่วม
+ภารกิจทีมที่ชนะ
+เข้าร่วมด้วยรหัสยาว
+กำลังเปิดห้อง
+กำลังค้นหาห้อง
+กำลังเชื่อมต่อกับเจ้าของห้อง
+กำลังเชื่อมต่อ
+เชื่อมต่อไม่ได้
+เบราว์เซอร์นี้เปิดห้องเล่นหลายคนไม่ได้ โปรดอัปเดตเบราว์เซอร์ หรือเปิดเกมใน Chrome, Safari, Firefox หรือ Edge เวอร์ชันล่าสุด
+ติดต่อบริการห้องไม่ได้ โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง
+ไม่มีห้องใดตอบรับรหัสนั้น โปรดตรวจสอบรหัส และขอให้เจ้าของห้องเปิดหน้าต่างห้องค้างไว้
+อุปกรณ์ทั้งสองเครื่องเชื่อมต่อถึงกันไม่ได้ ลองใช้เครือข่ายอื่น Wi-Fi เดียวกันได้ผลดีที่สุด
+ห้องนี้เต็มแล้ว หนึ่งห้องรับผู้เล่นได้ 4 คน
+ทีมนั้นกำลังทำภารกิจอยู่ ลองอีกครั้งเมื่อภารกิจจบ
+คุณกับเจ้าของห้องใช้เกมคนละเวอร์ชัน ทั้งสองคนควรโหลดหน้าเกมใหม่
+เจ้าของห้องนำคุณออกจากห้องแล้ว
+เจ้าของห้องปิดห้องแล้ว
+การเชื่อมต่อกับห้องหลุด โปรดเข้าร่วมห้องอีกครั้ง
+อ่านรหัสนั้นไม่ได้ โปรดคัดลอกข้อความทั้งหมดแล้วลองอีกครั้ง
+คุณใช้รหัสยาวแทนรหัสห้องได้เช่นกัน
+ลองอีกครั้ง
+การเล่นหลายคนปิดอยู่
+ผู้ปกครองได้ปิดการเล่นหลายคนออนไลน์บนอุปกรณ์นี้
+บอกเพื่อนให้เปิด BATTLE GO เลือก Multiplayer Sector แล้วพิมพ์รหัสนี้
+ตอนนี้ติดต่อบริการห้องไม่ได้ รหัสห้องจึงอาจใช้ไม่ได้ คุณยังเชิญเพื่อนด้วยรหัสยาวได้
+ทีม
+ผู้เล่น {0} / {1}
+เจ้าของห้อง
+คุณ
+นำออก
+เริ่มภารกิจ
+ทุกคนเริ่มพร้อมกัน หลังเริ่มแล้วจะไม่มีใครเข้าร่วมได้
+กำลังรอเพื่อนอย่างน้อยหนึ่งคนเข้าร่วม
+เชิญด้วยรหัสยาว
+กำลังรอเจ้าของห้องเริ่มภารกิจ
+ยิ่งผู้เล่นมาก ศัตรูยิ่งแกร่ง ทุกคนเก็บ XP เหรียญ และของดรอปของตัวเอง
+ออกจากห้อง
+ใช้เมื่อรหัสห้องเชื่อมต่อไม่ได้ เชื่อมเพื่อนได้ครั้งละหนึ่งคน
+คัดลอกคำเชิญนี้แล้วส่งให้เพื่อน
+คัดลอก
+วางคำตอบที่เพื่อนส่งกลับมา
+เชื่อมต่อ
+วางคำเชิญที่เจ้าของห้องส่งมาให้
+คัดลอกคำตอบนี้แล้วส่งกลับไปให้เจ้าของห้อง
+เปิดหน้าต่างนี้ค้างไว้ คุณจะเข้าร่วมทันทีที่เจ้าของห้องวางคำตอบของคุณ
+{0} ออกจากทีมแล้ว
+ทำบทสอนให้จบก่อน
+รหัสห้องมีตัวอักษรและตัวเลข 6 ตัว
+เจ้าของห้องออกไปแล้ว คุณเล่นภารกิจต่อคนเดียวจนจบได้
+ทีม {0} คน
+คุณล้มลง
+กลับสู่การต่อสู้
+ล้ม
+กำลังรอเจ้าของห้อง
+การต่อสู้ยังดำเนินต่อขณะเมนูนี้เปิดอยู่
+เมนูทีม`};
+I18P.unshift([/^Players (\d+) \/ (\d+)$/,MPK[39]],[/^TEAM OF (\d+)$/,MPK[62]],[/^(.{1,14}) left the team$/,MPK[58],1]);
+{const add=(c,m)=>{const t=MPI18[c];if(t){const L=t.split('\n');MPK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }

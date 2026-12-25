@@ -44,6 +44,17 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - Lore, item, sector and enemy names, item descriptions and text drawn on the game canvas are not translated.
 - Arabic, Hebrew and Persian switch the page to right-to-left. The mission HUD and touch controls are kept left-to-right so the joystick and buttons stay where players expect them.
 
+## Multiplayer Sector
+
+- The MULTIPLAYER SECTOR module (last module before BOOT) lets 2 to 4 friends play one 10-wave mission as a team. Its Deploy card opens a room window: one player creates a room and gets a 6-character code, the others type it, the host starts. Required level is 1.
+- It is free and needs no account or key. Devices connect directly (WebRTC). The handshake goes through the free public services in `MPNET` (PeerJS cloud server, two public MQTT brokers, Google and Cloudflare STUN), encrypted with a key made from the room code. Fallbacks: game traffic through a broker at a lower rate, then "long code" copy-and-paste invites that need no service. Do not add a paid or sign-up service.
+- Child safety, must stay: private rooms by code only, no public list or matchmaking, no free-text chat (only the existing emotes). Parental Controls has an "Online multiplayer" switch behind the PIN (`PC.mp` in `battlego_parent_v1`); when off, no room can be created or joined.
+- The host runs enemies and waves. Guests show them as puppets made by their own `spawnEnemy`/`spawnBoss`. Each device pays its own XP, coins and drops through the normal `kill()` and `endMission()`. No message carries coins, items or purchases, and none may be added.
+- Everything from a peer is untrusted: numbers go through `mpN`, names through `mpName` (written only with `textContent` or on the canvas), looks through `mpLookIn`, enemy types through `MPT`. Nothing received goes into the save. Guards limit how fast a host can send waves, bosses, kills and a win.
+- The engine hooks do nothing unless `mpLive()` is true, so solo missions run the old code. A team mission has no pause (the pause button opens a "Team menu"), no difficulty mode, no random events and no slow motion. A player at 0 HP is "down" and returns after 10 seconds while a teammate is alive. If the host leaves, each guest finishes alone. Leaving never removes what was earned.
+- Save key: `mp` (`{n,w}`, team missions played and won), in `XKEYS`, cleaned by the module's `merge()` wrapper. Strings: `MPK`/`MPI18`, same line-per-key rule as `I18K`/`I18T`.
+- Checking it needs two browser windows (two Playwright contexts) and internet access.
+
 ## Premium Shop and payments
 
 - `PAYCFG.provider` is `null`, which is demo mode: nobody is charged and nothing is delivered. Do not fake a payment or hand out premium items without a real, verified payment.
