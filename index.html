@@ -2945,7 +2945,8 @@ Object.assign(ACT,{
 
 /* ================= AUTO-SELL DUPLICATES (weapons + attachments) ================= */
 let wdT=0;
-const autoSellOn=()=>S.autoSell!==false;
+/* Off unless the player switched it on. A save with no autoSell key counts as off, so nothing is sold behind anyone's back. */
+const autoSellOn=()=>S.autoSell===true;
 const wepRank=w=>[w.r,w.inf?1:0,w.lv,S.wmods&&S.wmods[w.uid]?1:0,S.wepEq===w.uid?1:0];
 function wepBetter(a,b){const A=wepRank(a),B=wepRank(b);for(let i=0;i<A.length;i++)if(A[i]!==B[i])return A[i]>B[i];return a.uid<b.uid}
 function sellDupes(force){if(!force&&!autoSellOn())return 0;let n=0,tot=0,names={};
@@ -10153,6 +10154,64 @@ Object.assign(ACT,{
  langClose(){const el=$('#langScr');if(el)el.classList.remove('on');try{if(localStorage.getItem(LKEY)===null)localStorage.setItem(LKEY,LANG)}catch(e){}}
 });
 setLang(LANG,1);
+/* ================= BUG FIXES: HUB NOTICES · TOAST PLACEMENT · SOUND LABEL · LOADING TAP · HP TEXT · ORBITAL DRONE LOOK =================
+ Every fix wraps the earlier function, like the modules above. No save key is added or changed here.
+ Auto-sell is the one fix made in place (autoSellOn, in the AUTO-SELL module), because a const cannot be wrapped. */
+{const st=document.createElement('style');st.textContent=`#hubNote{display:none;flex:none;padding:8px max(3vw,12px);border-bottom:1px solid var(--ln);background:rgba(5,10,18,.6)}#hubNote.on{display:block}
+.hnote{--c:var(--cy);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;max-height:40vh;overflow-y:auto;background:linear-gradient(140deg,color-mix(in srgb,var(--c) 16%,transparent),var(--pan) 62%);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--c) 20%,transparent);animation:pop .25s ease-out}
+.hnx{flex:1 1 260px}.hnt{display:block;font:700 16px/1.2 Orbitron,sans-serif;letter-spacing:.03em;color:var(--ink)}.hnx p{margin:3px 0 0;font-size:15px;line-height:1.3;color:#d3e6f5}.hnx p.sub{color:var(--mu);font-size:14px}
+.hna{display:flex;flex-wrap:wrap;gap:8px;margin-inline-start:auto}
+@media(max-width:560px){#hubNote{padding:6px 8px}.hnote{padding:8px 10px}.hnx p{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.hnote{animation:none}}
+.ldskip.armed{opacity:1;color:var(--ink);text-shadow:0 0 12px var(--pc)}
+#bSnd{white-space:normal;line-height:1.25}`;document.head.appendChild(st)}
+/* ---------- hub notices: Welcome, Daily login and AFK rewards sit in a strip under the tabs, so the hub stays usable ---------- */
+const NOTE={welcome:0,swallow:0,afk:0,afkOnce:0,later:{}};
+const HN=document.createElement('div');HN.id='hubNote';HN.setAttribute('role','status');$('#hubmain').before(HN);
+function hubNotes(){const L=[];
+ if(NOTE.welcome&&S.power){const P=POWERS[S.power]||POWERS.fire;L.push({id:'welcome',col:P.col,h:'Welcome, '+esc(S.name),b:`<p>Your <b style="color:${P.col}">${P.name}</b> core is online.</p><p>Step 1: install your free <b>Metal Arm</b> here in the Cyber Lab.<br>Step 2: open <b>Deploy</b> and fight. Earn XP to unlock legs, jetpack, chest, eyes and more.</p>`,btn:[['noteOk','',"Let's go",'pri']]})}
+ if(S.power&&dailyReady()&&!NOTE.later.daily)L.push({id:'daily',col:'#ffd166',h:'Daily login reward',b:`<p class="sub">Day ${dailyIdx()+1} of 7. Log in every day to reach the Heavenly chest on day 7.</p>`,btn:[['noteLater','daily','Later',''],['claimDaily','','Claim reward','gold']]});
+ if(NOTE.afk){const A=afkPending();if(!A)NOTE.afk=0;else L.push({id:'afk',col:'#5dff9b',h:'While you were away',b:`<p class="sub">Your AFK Zone camp kept working for <b>${afkMinTxt(A.mins)}</b>${A.mins>=AFKCAP?' (12-hour maximum reached)':''}.</p><p><b style="color:var(--au)">+${fmt(A.c)} coins</b> · <b style="color:#3ef2ff">+${fmt(A.x)} XP</b> · +${fmt(A.s)} Scrap Metal</p>`,btn:[['noteLater','afk','Later',''],['afkClaim','','Claim','gold']]})}
+ return L}
+function renderNote(){const n=cur==='s-hub'?hubNotes()[0]:null,html=n?`<div class="hnote" style="--c:${n.col}"><div class="hnx"><b class="hnt">${n.h}</b>${n.b}</div><div class="hna">${n.btn.map(([a,arg,t,cls])=>`<button class="btn sm ${cls}" data-act="${a}" data-arg="${arg}">${t}</button>`).join('')}</div></div>`:'';
+ if(HN._h===html)return;HN._h=html;HN.innerHTML=html;HN.classList.toggle('on',!!n)}
+Object.assign(ACT,{noteOk(){NOTE.welcome=0;renderNote()},noteLater(k){if(k==='afk')NOTE.afk=0;else NOTE.later[k]=1;renderNote()}});
+{const _r=renderHub;renderHub=function(){_r();renderNote()}}
+/* "Later" lasts until the hub is opened again. dailyShown and afkHubEnter.shown keep the two old timed popups from opening. */
+{const _s=showHub;showHub=function(t){dailyShown=1;afkHubEnter.shown=1;NOTE.later={};if(!NOTE.afkOnce&&afkPending()){NOTE.afkOnce=1;NOTE.afk=1}_s(t)}}
+/* new game: the callback still runs, and the Welcome window it opens 0.2 s later is shown as the notice instead */
+{const _l=loadScreen;loadScreen=function(done){const k=$('.ldskip');if(k)k.classList.remove('armed');_l(()=>{NOTE.welcome=1;NOTE.swallow=performance.now();done()})}}
+{const _m=modal;modal=function(html,btns){if(NOTE.swallow&&performance.now()-NOTE.swallow<3000&&cur==='s-hub'&&/^<h2 class="h2">Welcome, /.test(html)){NOTE.swallow=0;return}_m(html,btns)}}
+/* ---------- toasts: never over the hub header, the pause menu or the phone fight buttons ---------- */
+function toastPlace(){const st=$('#toasts').style,top='max(12px,env(safe-area-inset-top))',ls=$('#langScr');let t='',b='',mh='';
+ if(MOD.classList.contains('on')||(ls&&ls.classList.contains('on'))){t=top;b='auto'}
+ else if(cur==='s-hub'){t='auto';b='max(14px,env(safe-area-inset-bottom))'}
+ else if(cur==='s-game'){if(HD.pause.classList.contains('on')){t=top;b='auto';mh=Math.max(0,Math.round($('#pause .pbox').getBoundingClientRect().top)-20)+'px'}else if(innerWidth<1000){t=Math.round($('#s-game .hud').getBoundingClientRect().bottom+8)+'px';b='auto'}}
+ st.top=t;st.bottom=b;st.maxHeight=mh;st.overflow=mh?'hidden':''}
+{const _t=toast;toast=function(m,c){toastPlace();_t(m,c)}}
+{const _s=show;show=function(id){_s(id);if(id==='s-game')NOTE.welcome=0;toastPlace()}}
+for(const el of[MOD,HD.pause])new MutationObserver(toastPlace).observe(el,{attributes:true,attributeFilter:['class']});
+addEventListener('resize',toastPlace);
+/* ---------- title Sound button: the label tells the truth about both switches; taps go on → music off → all off ---------- */
+function sndLabel(){const a=!!S.set.sfx,b=!!S.set.music,w=v=>v?'on':'off';return a===b?'Sound: '+w(a):'Sound: '+w(a)+' · Music: '+w(b)}
+{const _i=initTitle;initTitle=function(){_i();$('#bSnd').textContent=sndLabel()}}
+ACT.toggleSound=function(){const a=!!S.set.sfx,b=!!S.set.music;if(a&&b)S.set.music=0;else{const v=(a||b)?0:1;S.set.sfx=v;S.set.music=v}S.set.music?musicOn():musicOff();save();initTitle()};
+/* ---------- loading screen: a tap that comes too early lights up "Tap to skip" and skips as soon as the lock opens ---------- */
+{const _k=ACT.loadSkip;ACT.loadSkip=function(){const me=LD;if(!me)return;const left=600-(performance.now()-me.t0);if(left<=0){_k();return}if(me.early)return;me.early=1;$('.ldskip').classList.add('armed');setTimeout(()=>{if(LD===me)loadFinish()},left+30)}}
+/* ---------- combat HP text: the current value can no longer read higher than the max ---------- */
+{const _h=hud;hud=function(){_h();if(!G)return;const p=G.p,m=Math.floor(G.st.hp);if(Math.ceil(p.hp)>m)HD.hpT.textContent=fmt(m)+' / '+fmt(G.st.hp)+(p.shield>0?' +'+fmt(p.shield):'')}}
+/* ---------- Drone Workshop orbital drones get their own look (a ringed orb). They used the Mini Drone companion's
+ picture at a smaller size, so a pilot with the free Mini Drone saw what looked like the same companion twice. ---------- */
+let ORB=0;
+function orbBody(c,col,t){const rx=12,ry=4.2,ph=t*3.2,mx=Math.cos(ph)*rx,my=Math.sin(ph)*ry,moon=()=>glowDot(c,mx,my,1.6,'#ffffff');
+ c.save();c.lineCap='round';c.rotate(-.5+Math.sin(t*1.3)*.12);c.strokeStyle=col;c.lineWidth=1.4;
+ c.globalAlpha=.55;c.beginPath();c.ellipse(0,0,rx,ry,0,Math.PI,TAU);c.stroke();c.globalAlpha=1;if(my<0)moon();
+ const g=c.createRadialGradient(-1.8,-2,.4,0,0,6.4);g.addColorStop(0,'#ffffff');g.addColorStop(.5,col);g.addColorStop(1,'#0e2230');
+ c.fillStyle=g;c.beginPath();c.arc(0,0,6,0,TAU);c.fill();
+ c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI);c.stroke();if(my>=0)moon();c.restore()}
+{const _b=cpBody;cpBody=function(c,id,col,t,ev,anim){if(ORB&&id==='drone'){orbBody(c,col,t);return}return _b(c,id,col,t,ev,anim)}}
+{const _r=wsRender;wsRender=function(c){ORB=1;try{_r(c)}finally{ORB=0}}}
+{const _d=drawWS;drawWS=function(c,w,h,W,L,t){ORB=W&&W.id==='drone'?1:0;try{_d(c,w,h,W,L,t)}finally{ORB=0}}}
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
