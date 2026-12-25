@@ -21,6 +21,7 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - Welcome, Daily login and AFK rewards are not popups. They show one at a time in the `#hubNote` strip under the tabs (`hubNotes()` in the bug-fix module), so the hub stays usable. Add a new hub prompt there instead of opening `modal()` when the hub opens.
 - `toastPlace()` decides where toasts go: bottom of the screen in the hub, under the HUD in a mission on a narrow screen, top while paused or while a window is open. Toasts must not cover the hub header, the pause menu or the phone fight buttons.
 - Auto-sell duplicates is off unless the player switched it on (`S.autoSell===true`). Never sell a player's items without that.
+- Two AFK sectors: AFK Zone (Lv 500, `afk:1`) and AFK Overdrive (Lv 1500, `afk:2`, module "AFK SECTORS"). There is one offline camp; `S.afk.tier===2` means it runs in AFK Overdrive. Rewards per sector are in `AFKT`. The module's own strings are translated in its `AFKK`/`AFKI18` tables, same line-per-key rule as `I18K`/`I18T`.
 - The Drone Workshop's orbital drones (`G.drs`) are drawn as ringed orbs. The Mini Drone picture belongs to the companion only, so the two are not mistaken for one companion shown twice.
 - Main data tables: `SECTORS`, `POWERS` (elements), `DIFFS` (difficulty modes), `WEP`, `CPS` (companions), `SKINS`, `COS` (cosmetics), `PREM` (Premium Shop catalog).
 

@@ -711,7 +711,7 @@ function renderStats(){const s=stats();$('#hStats').innerHTML=[['Power',fmt(rati
 const lockPill=t=>`<span class="pill" style="color:var(--mu)">${t}</span>`;
 function tDeploy(){
  const bo=[['xpboost','XP Booster · ×2 XP',useXp,'useXp'],['magnet','Coin Magnet · +50% coins',useMag,'useMag']].map(([k,n,on,a])=>`<button class="tog ${on&&S.cons[k]>0?'on':''}" data-act="${a}" ${S.cons[k]>0?'':'disabled'}>${n} · owned <b>${S.cons[k]}</b></button>`).join('');
- return `${dfBarHtml()}<div class="sect">Select a sector</div><div class="grid">${SECTORS.map((s,i)=>[s,i]).filter(([s])=>!s.wb).sort((a,b)=>a[0].lvl-b[0].lvl).map(([s,i])=>{const lock=S.level<s.lvl,clr=S.cleared.includes(i);return `<div class="card sector ${lock?'lock':''}" style="--c:${s.col}"><div class="hd"><div class="ico">${svg(s.endless?IC.rift:IC.sector)}</div><div><h4>${s.name}</h4><div class="sub">${s.raid?'3 boss fights back to back':s.endless?'Endless waves · boss every 5th wave':'10 waves · bosses on waves 5 and 10'}</div></div></div>${s.desc?`<div class="fx">${s.desc}</div>`:''}${s.ex?`<div class="sub">Exclusive first-clear reward: <b style="color:var(--au)">${wepDef(s.ex).name}</b>${s.cp?' + companion <b style="color:var(--au)">'+cpDef(s.cp).n+'</b>':''}${s.cpsk&&CPSK[s.cpsk]?' + companion skin <b style="color:var(--au)">'+CPSK[s.cpsk].n+'</b>'+(S.compSkins.includes(s.cpsk)?' ✓':''):''}</div>`:''}<div class="fx">Boss: <b style="color:${s.col}">${s.boss}</b></div>${s.relic?`<div class="sub">Relic: <b>${s.relic.n}</b> (${s.relic.fx}) · ${S.relics[i]?'<b style="color:var(--ok)">owned</b>':'in the sector shop for '+fmt(s.relic.cost)+' coins'}</div>`:''}${s.v2?`<div class="sub">Secret treasures found: <b>${S.treas[i]||0}</b> / 2</div>`:''}${s.afk?afkCardHtml():''}${dfBadge(i)}<div class="sub">Required level ${s.lvl}${clr?' · <b style="color:var(--ok)">Cleared</b>':''}${!s.endless&&!s.raid&&!clr?' · first clear pays double':''}</div><div class="act">${lock?lockPill('Locked · Lv '+s.lvl):`<button class="btn pri sm" data-act="deploy" data-arg="${i}">Deploy</button>`}</div></div>`}).join('')}</div>
+ return `${dfBarHtml()}<div class="sect">Select a sector</div><div class="grid">${SECTORS.map((s,i)=>[s,i]).filter(([s])=>!s.wb).sort((a,b)=>a[0].lvl-b[0].lvl).map(([s,i])=>{const lock=S.level<s.lvl,clr=S.cleared.includes(i);return `<div class="card sector ${lock?'lock':''}" style="--c:${s.col}"><div class="hd"><div class="ico">${svg(s.endless?IC.rift:IC.sector)}</div><div><h4>${s.name}</h4><div class="sub">${s.raid?'3 boss fights back to back':s.endless?'Endless waves · boss every 5th wave':'10 waves · bosses on waves 5 and 10'}</div></div></div>${s.desc?`<div class="fx">${s.desc}</div>`:''}${s.ex?`<div class="sub">Exclusive first-clear reward: <b style="color:var(--au)">${wepDef(s.ex).name}</b>${s.cp?' + companion <b style="color:var(--au)">'+cpDef(s.cp).n+'</b>':''}${s.cpsk&&CPSK[s.cpsk]?' + companion skin <b style="color:var(--au)">'+CPSK[s.cpsk].n+'</b>'+(S.compSkins.includes(s.cpsk)?' ✓':''):''}</div>`:''}<div class="fx">Boss: <b style="color:${s.col}">${s.boss}</b></div>${s.relic?`<div class="sub">Relic: <b>${s.relic.n}</b> (${s.relic.fx}) · ${S.relics[i]?'<b style="color:var(--ok)">owned</b>':'in the sector shop for '+fmt(s.relic.cost)+' coins'}</div>`:''}${s.v2?`<div class="sub">Secret treasures found: <b>${S.treas[i]||0}</b> / 2</div>`:''}${s.afk?afkCardHtml(i):''}${dfBadge(i)}<div class="sub">Required level ${s.lvl}${clr?' · <b style="color:var(--ok)">Cleared</b>':''}${!s.endless&&!s.raid&&!clr?' · first clear pays double':''}</div><div class="act">${lock?lockPill('Locked · Lv '+s.lvl):`<button class="btn pri sm" data-act="deploy" data-arg="${i}">Deploy</button>`}</div></div>`}).join('')}</div>
  <div class="sect">Mission boosters</div><div class="boosts">${bo}</div><p class="sub">Boosters switched on are used up when the mission starts. Buy more in the Shop.</p>`}
 function tLab(){return spiderHtml()+tLabBase()}
 function tLabBase(){const mm=mountMap();
@@ -2852,7 +2852,7 @@ const MONEYSI=SECTORS.length;
 SECTORS.push({name:'Golden Vault',lvl:1200,tr:14,col:'#ffd166',boss:'THE GOLD HOARDER',dec:'vault',fl:'#120d02',env:'coinrain',en:['goldbot','coinswarm','coinswarm','vaultguard','goblin'],bsp:'meteor',endless:1,v2:1,money:5,cpsk:'cp_golden',relic:{n:'Midas Touch',fx:'+10% damage',k:'dmg',v:.1,cost:1500000},mus:{r:[130.8,146.8,164.8,174.6],w:'square',arp:[1,1.25,1.5,2,1.5,1.25,2,3]},desc:'The money sector: endless waves where every coin is worth 5× and Golden Goblins burst into a jackpot. When your run ends, every coin you picked up is doubled. Survive 10 waves to crack the vault for the first time.'});
 NEWSEC.push(MONEYSI);HIDN[MONEYSI]={n:'THE GOLD RESERVE',boss:'KING MIDAS',col:'#ffd166',bsp:'meteor',sec:'goldreserve'};
 const AFKSI=SECTORS.length;
-SECTORS.push({name:'AFK Zone',lvl:1500,tr:12,col:'#5dff9b',boss:'THE NIGHT SHIFT',dec:'afkdeck',fl:'#030a08',env:'zzz',en:['afkdrone','afkdrone','afkbot','afkbrute'],bsp:'nova',endless:1,afk:1,mus:{r:[98,110,87.3,82.4],w:'sine',arp:[1,1.25,1.5,1.25,1,.75,1,1.25]},desc:'The AFK sector: endless waves where your character plays itself. It fights, collects, uses power and Dual Strike, and auto-revives. Take over any time with the controls. When you leave, it keeps earning offline at 30% of your session\'s rate for up to 12 hours.'});
+SECTORS.push({name:'AFK Zone',lvl:500,tr:12,col:'#5dff9b',boss:'THE NIGHT SHIFT',dec:'afkdeck',fl:'#030a08',env:'zzz',en:['afkdrone','afkdrone','afkbot','afkbrute'],bsp:'nova',endless:1,afk:1,mus:{r:[98,110,87.3,82.4],w:'sine',arp:[1,1.25,1.5,1.25,1,.75,1,1.25]},desc:'The AFK sector: endless waves where your character plays itself. It fights, collects, uses power and Dual Strike, and auto-revives. Take over any time with the controls. When you leave, it keeps earning offline at 30% of your session\'s rate for up to 12 hours.'});
 /* ---------- money sector ---------- */
 function mvKill(e){if(!G.sec.money||!e.T||!e.T.jack)return;const v=Math.max(1,Math.round(e.coin*G.sec.money*3));for(let i=0;i<25;i++)G.orbs.push({k:'coin',x:e.x,y:e.y,v,vx:rand(-1,1)*320,vy:rand(-1,1)*320});ring(e.x,e.y,6,120,'#ffd166',.5,6);floater(e.x,e.y-30,'JACKPOT!','#ffd166',1);sfx('secret')}
 function mvWave(){if(G.wave!==11||S.cleared.includes(G.si))return;const s=G.sec;S.cleared.push(G.si);sec3FirstClear(s);const b=Math.round(150*(1+G.tr*1.6)*2);S.coins+=b;S.c.coinsEarned+=b;G.coins+=b;banner('VAULT CRACKED','#ffd166');sfx('secret');toast('First clear of the Golden Vault · +'+fmt(b)+' coins · Tycoon title unlocked. Keep going, it never ends!','#ffd166');save()}
@@ -12237,6 +12237,643 @@ function orbBody(c,col,t){const rx=12,ry=4.2,ph=t*3.2,mx=Math.cos(ph)*rx,my=Math
 {const _b=cpBody;cpBody=function(c,id,col,t,ev,anim){if(ORB&&id==='drone'){orbBody(c,col,t);return}return _b(c,id,col,t,ev,anim)}}
 {const _r=wsRender;wsRender=function(c){ORB=1;try{_r(c)}finally{ORB=0}}}
 {const _d=drawWS;drawWS=function(c,w,h,W,L,t){ORB=W&&W.id==='drone'?1:0;try{_d(c,w,h,W,L,t)}finally{ORB=0}}}
+/* ================= AFK SECTORS: AFK Zone unlocks at Lv 500, AFK Overdrive at Lv 1500 =================
+ There is one offline camp. It runs in the AFK sector played last: S.afk.tier is 2 for AFK Overdrive; saves without it count as the AFK Zone.
+ What a camp built up can always be claimed. If the player is below that sector's level, the camp then pauses until they play there again.
+ The strings below are added to the language maps here (AFKK, one line per key in each AFKI18 block, same order), apart from I18K/I18T. */
+Object.assign(ET,{dreamwisp:{hp:1.4,spd:170,dmg:1.3,r:11,xp:1.5,col:'#b48cff',sh:'drone'},dreambot:{hp:2,spd:105,dmg:1.6,r:16,xp:2.4,col:'#ffd166',sh:'sq',ranged:1},dreamtitan:{hp:8,spd:55,dmg:3.4,r:32,xp:6,col:'#7a5cff',sh:'brute'}});
+Object.assign(DEC2,{dreamdeck:(c,d,t)=>{if(d.s>.55){c.fillStyle='#120a2a';c.strokeStyle='rgba(180,140,255,.65)';c.lineWidth=1.5;rr(c,-30,-13,60,26,6);c.fill();c.stroke();c.font='900 13px Orbitron,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=`rgba(255,209,102,${.6+.35*Math.sin(t*2+d.a)})`;c.fillText('AFK+',0,1)}
+ else{const r=d.r*.32;c.fillStyle='rgba(180,140,255,.55)';c.beginPath();c.arc(0,0,r,Math.PI*.3,Math.PI*1.7);c.arc(r*.45,0,r*.8,Math.PI*1.62,Math.PI*.38,true);c.closePath();c.fill();const sh=Math.max(0,Math.sin(t*2.4+d.a*5));c.globalCompositeOperation='lighter';glowDot(c,r*.9,-r*.9,1.5+sh*2.5,'#ffe9a8');c.globalCompositeOperation='source-over'}}});
+Object.assign(ENV2,{dreamz:(c,t)=>{for(let i=0;i<24;i++){const a=.2+.5*Math.abs(Math.sin(t*1.3+i*1.7));c.fillStyle=`rgba(255,233,168,${a*.6})`;c.fillRect(fr(sr(i+70))*W,fr(sr(i+90))*H,2,2)}
+ c.font='700 18px Orbitron,sans-serif';for(let i=0;i<12;i++){const ph=fr(t*.07+sr(i+11)),a=.3*Math.sin(ph*Math.PI);c.fillStyle=i%3?`rgba(180,140,255,${a})`:`rgba(255,209,102,${a})`;c.fillText('z',fr(sr(i+5))*W+Math.sin(t+i)*12,H-ph*H)}}});
+const AFK2SI=SECTORS.length;
+SECTORS.push({name:'AFK Overdrive',lvl:1500,tr:13,col:'#b48cff',boss:'THE GRAVEYARD SHIFT',dec:'dreamdeck',fl:'#07031a',env:'dreamz',en:['dreamwisp','dreamwisp','dreambot','dreamtitan'],bsp:'nova',endless:1,afk:2,mus:{r:[87.3,98,73.4,82.4],w:'triangle',arp:[1,1.5,1.25,2,1.5,1.25,1,.75]},desc:'The upgraded AFK sector. Your character plays itself here too, but every enemy drops 50% more coins and XP. When you leave, it keeps earning offline at 35% of your session\'s rate for up to 16 hours, with double Scrap Metal and a Gold Chest for every 4 hours.'});
+const AFKT={1:{si:AFKSI,pct:.3,cap:AFKCAP,scrap:2,mult:1,chestH:0},2:{si:AFK2SI,pct:.35,cap:16*60,scrap:4,mult:1.5,chestH:4}};
+const afkTier=()=>S.afk.tier===2?2:1,afkOf=si=>SECTORS[si]&&SECTORS[si].afk===2?2:1;
+{const _m=merge;merge=function(o){const d=_m(o),A=d.afk;if(A&&typeof A==='object'){if(A.tier!==2)delete A.tier;if(!(A.gm>=0&&A.gm<AFKT[2].chestH*60))delete A.gm}return d}}
+{const _k=kill;kill=function(e){if(e&&!e.dead&&!e.afkx&&G&&G.sec.afk===2){e.afkx=1;e.coin*=AFKT[2].mult;e.xp*=AFKT[2].mult}return _k(e)}}
+{const _e=afkEnd;afkEnd=function(){const on=G&&G.sec&&G.sec.afk&&!G.over,t=on?afkOf(G.si):0,m=on?G.t/60:0,had=!!S.afk.rate;_e();if(t&&(m>=.5||!had)){if(t===2)S.afk.tier=2;else delete S.afk.tier}}}
+{const _p=afkPending;afkPending=function(){const tier=afkTier();if(tier===1){const P=_p();return P&&Object.assign(P,{g:0,cap:P.mins>=AFKCAP,tier})}
+ const A=S.afk;if(!A.since)return null;const T=AFKT[2],R=afkRate(),mins=Math.min(T.cap,(Date.now()-A.since)/60000);if(mins<1)return null;
+ return {mins,c:Math.round(R.c*T.pct*mins),x:Math.round(R.x*T.pct*mins),s:Math.floor(mins*T.scrap),g:Math.floor(((A.gm||0)+mins)/(T.chestH*60)),cap:mins>=T.cap,tier}}}
+{const _c=afkClaim;afkClaim=function(){const P=afkPending();if(!P)return;const A=S.afk,T=AFKT[P.tier];
+ if(T.chestH){A.gm=((A.gm||0)+P.mins)%(T.chestH*60);if(P.g)S.chests.gold+=P.g}
+ _c();if(P.g)toast('+'+P.g+' Gold Chest'+(P.g>1?'s':''),'#ffd166');
+ if(S.level<SECTORS[T.si].lvl){A.since=0;save();renderHub()}}}
+const afkGain=P=>`<b style="color:var(--au)">+${fmt(P.c)} coins</b> · <b style="color:#3ef2ff">+${fmt(P.x)} XP</b> · <b>+${fmt(P.s)} Scrap Metal</b>${P.g?` · <b style="color:#ffd166">+${P.g} Gold Chest${P.g>1?'s':''}</b>`:''}`;
+afkCardHtml=function(si){const tier=afkOf(si),T=AFKT[tier],s=SECTORS[T.si],A=S.afk,lock=S.level<s.lvl,mine=afkTier()===tier,P=mine?afkPending():null;
+ const perks=[`Offline camp pays ${Math.round(T.pct*100)}% of your session rate for up to ${T.cap/60} hours`,`${T.scrap} Scrap Metal per offline minute`];
+ if(T.mult>1)perks.unshift('+50% coins and XP from every enemy');if(T.chestH)perks.push('1 Gold Chest for every 4 hours offline');
+ let h=`${tier===2?`<div class="sub afkup" style="color:${s.col}"><b>Upgraded AFK sector</b></div>`:''}<ul class="afkp">${perks.map(p=>`<li>${p}</li>`).join('')}</ul>`;
+ if(!mine){if(!lock)h+=`<div class="sub">${A.since||A.rate?'Your offline camp runs in the last AFK sector you played':'Play 30 seconds here to set your own rate'}</div>`;return h}
+ if(lock&&!P&&!A.since&&!A.rate)return h;
+ h+=`<div class="sub">${A.rate?`Last session: ${fmt(A.rate.c)} coins/min, ${fmt(A.rate.x)} XP/min`:'Play 30 seconds here to set your own rate'}</div>`;
+ if(P)h+=`<div class="sub">${afkGain(P)}</div><div class="act"><button class="btn sm gold" data-act="afkClaim">Claim AFK rewards · ${afkMinTxt(P.mins)}</button></div>`;
+ else if(A.since)h+='<div class="sub">Offline camp running · Rewards build up from 1 minute</div>';
+ else if(A.rate)h+='<div class="sub">Camp paused · Reach the required level and play a session to restart it</div>';
+ return h};
+{const _h=hubNotes;hubNotes=function(){const L=_h(),n=L.find(x=>x.id==='afk'),P=n&&afkPending();if(P){const s=SECTORS[AFKT[P.tier].si];n.col=s.col;
+ n.b=`<p class="sub"><b style="color:${s.col}">${s.name}</b> · Offline camp kept working for <b>${afkMinTxt(P.mins)}</b>${P.cap?' · Maximum reached':''}</p><p>${afkGain(P)}</p>`}return L}}
+{const st=document.createElement('style');st.textContent=`.afkp{margin:6px 0 4px;padding:0;padding-inline-start:18px;font-size:12px;line-height:1.4;opacity:.92}.afkp li::marker{color:var(--c)}.afkup{letter-spacing:.06em;text-transform:uppercase;font-size:11px}`;document.head.appendChild(st)}
+const AFKK=`Offline camp pays {0}% of your session rate for up to {1} hours
+{0} Scrap Metal per offline minute
++50% coins and XP from every enemy
+1 Gold Chest for every 4 hours offline
+Last session: {0} coins/min, {1} XP/min
+Play 30 seconds here to set your own rate
+Your offline camp runs in the last AFK sector you played
+Claim AFK rewards
+Offline camp running
+Rewards build up from 1 minute
+Camp paused
+Reach the required level and play a session to restart it
+Offline camp kept working for
+Maximum reached
+AFK rewards claimed
+While you were away
+Claim
++{0} {1}
++{0} coins, +{1} XP
+coins
+XP
+Upgraded AFK sector`.split('\n');
+const AFKI18={
+hi:`ऑफ़लाइन कैंप आपके सत्र की दर का {0}% देता है, {1} घंटे तक
+हर ऑफ़लाइन मिनट {0} Scrap Metal
+हर दुश्मन से +50% सिक्के और XP
+हर 4 घंटे ऑफ़लाइन पर 1 Gold Chest
+पिछला सत्र: {0} सिक्के/मिनट, {1} XP/मिनट
+अपनी दर तय करने के लिए यहाँ 30 सेकंड खेलें
+आपका ऑफ़लाइन कैंप आखिरी खेले गए AFK सेक्टर में चलता है
+AFK इनाम लें
+ऑफ़लाइन कैंप चल रहा है
+इनाम 1 मिनट से जमा होने लगते हैं
+कैंप रुका हुआ है
+दोबारा शुरू करने के लिए ज़रूरी लेवल पर पहुँचें और एक सत्र खेलें
+ऑफ़लाइन कैंप इतनी देर काम करता रहा:
+अधिकतम सीमा पूरी
+AFK इनाम मिल गए
+जब आप दूर थे
+लें
++{0} {1}
++{0} सिक्के, +{1} XP
+सिक्के
+XP
+अपग्रेडेड AFK सेक्टर`,
+id:`Kamp offline memberi {0}% dari laju sesimu hingga {1} jam
+{0} Scrap Metal per menit offline
++50% koin dan XP dari setiap musuh
+1 Gold Chest untuk setiap 4 jam offline
+Sesi terakhir: {0} koin/menit, {1} XP/menit
+Main 30 detik di sini untuk menetapkan lajumu sendiri
+Kamp offline-mu berjalan di sektor AFK terakhir yang kamu mainkan
+Klaim hadiah AFK
+Kamp offline berjalan
+Hadiah mulai terkumpul dari 1 menit
+Kamp dijeda
+Capai level yang dibutuhkan dan mainkan satu sesi untuk memulainya lagi
+Kamp offline terus bekerja selama
+Batas maksimum tercapai
+Hadiah AFK diklaim
+Selama kamu pergi
+Klaim
++{0} {1}
++{0} koin, +{1} XP
+koin
+XP
+Sektor AFK yang ditingkatkan`,
+ms:`Kem luar talian memberi {0}% daripada kadar sesi anda sehingga {1} jam
+{0} Scrap Metal setiap minit luar talian
++50% syiling dan XP daripada setiap musuh
+1 Gold Chest bagi setiap 4 jam luar talian
+Sesi terakhir: {0} syiling/minit, {1} XP/minit
+Main 30 saat di sini untuk menetapkan kadar anda sendiri
+Kem luar talian anda berjalan di sektor AFK terakhir yang anda mainkan
+Tuntut ganjaran AFK
+Kem luar talian sedang berjalan
+Ganjaran mula terkumpul selepas 1 minit
+Kem dijeda
+Capai tahap yang diperlukan dan main satu sesi untuk memulakannya semula
+Kem luar talian terus bekerja selama
+Had maksimum dicapai
+Ganjaran AFK dituntut
+Semasa anda tiada
+Tuntut
++{0} {1}
++{0} syiling, +{1} XP
+syiling
+XP
+Sektor AFK yang dinaik taraf`,
+vi:`Trại ngoại tuyến trả {0}% tốc độ của phiên chơi, tối đa {1} giờ
+{0} Scrap Metal mỗi phút ngoại tuyến
++50% xu và XP từ mọi kẻ địch
+1 Gold Chest cho mỗi 4 giờ ngoại tuyến
+Phiên trước: {0} xu/phút, {1} XP/phút
+Chơi 30 giây ở đây để đặt tốc độ của riêng bạn
+Trại ngoại tuyến chạy ở khu vực AFK bạn chơi gần nhất
+Nhận thưởng AFK
+Trại ngoại tuyến đang chạy
+Phần thưởng bắt đầu tích lũy từ 1 phút
+Trại tạm dừng
+Đạt cấp độ yêu cầu và chơi một phiên để khởi động lại
+Trại ngoại tuyến đã làm việc trong
+Đã đạt mức tối đa
+Đã nhận thưởng AFK
+Trong lúc bạn vắng mặt
+Nhận
++{0} {1}
++{0} xu, +{1} XP
+xu
+XP
+Khu vực AFK nâng cấp`,
+th:`แคมป์ออฟไลน์ให้ {0}% ของอัตราในรอบที่เล่น นานสูงสุด {1} ชั่วโมง
+{0} Scrap Metal ต่อนาทีออฟไลน์
+เหรียญและ XP +50% จากศัตรูทุกตัว
+1 Gold Chest ทุก 4 ชั่วโมงที่ออฟไลน์
+รอบล่าสุด: {0} เหรียญ/นาที, {1} XP/นาที
+เล่นที่นี่ 30 วินาทีเพื่อตั้งอัตราของคุณเอง
+แคมป์ออฟไลน์ของคุณทำงานในเขต AFK ที่เล่นล่าสุด
+รับรางวัล AFK
+แคมป์ออฟไลน์กำลังทำงาน
+รางวัลเริ่มสะสมตั้งแต่ 1 นาที
+แคมป์หยุดชั่วคราว
+ไปให้ถึงเลเวลที่กำหนดแล้วเล่นหนึ่งรอบเพื่อเริ่มใหม่
+แคมป์ออฟไลน์ทำงานต่อเป็นเวลา
+ถึงขีดสูงสุดแล้ว
+รับรางวัล AFK แล้ว
+ระหว่างที่คุณไม่อยู่
+รับ
++{0} {1}
++{0} เหรียญ, +{1} XP
+เหรียญ
+XP
+เขต AFK ระดับอัปเกรด`,
+zh:`离线营地按你本局收益速度的 {0}% 发放，最长 {1} 小时
+每离线一分钟 {0} 个 Scrap Metal
+每个敌人掉落的金币和经验 +50%
+每离线 4 小时得 1 个 Gold Chest
+上一局：{0} 金币/分钟，{1} 经验/分钟
+在这里玩 30 秒来设定你自己的收益速度
+离线营地在你最后游玩的 AFK 区域运行
+领取挂机奖励
+离线营地运行中
+奖励从 1 分钟起开始累积
+营地已暂停
+达到所需等级并玩一局即可重新启动
+离线营地持续工作了
+已达上限
+已领取挂机奖励
+你离开期间
+领取
++{0} {1}
++{0} 金币，+{1} 经验
+金币
+经验
+升级版 AFK 区域`,
+'zh-TW':`離線營地依你本局收益速度的 {0}% 發放，最長 {1} 小時
+每離線一分鐘 {0} 個 Scrap Metal
+每個敵人掉落的金幣和經驗 +50%
+每離線 4 小時得 1 個 Gold Chest
+上一局：{0} 金幣/分鐘，{1} 經驗/分鐘
+在這裡玩 30 秒來設定你自己的收益速度
+離線營地在你最後遊玩的 AFK 區域運行
+領取掛機獎勵
+離線營地運行中
+獎勵從 1 分鐘起開始累積
+營地已暫停
+達到所需等級並玩一局即可重新啟動
+離線營地持續工作了
+已達上限
+已領取掛機獎勵
+你離開期間
+領取
++{0} {1}
++{0} 金幣，+{1} 經驗
+金幣
+經驗
+升級版 AFK 區域`,
+ja:`オフラインキャンプはプレイ時の効率の {0}% を最大 {1} 時間獲得
+オフライン1分ごとに {0} Scrap Metal
+すべての敵からのコインと XP が +50%
+オフライン4時間ごとに Gold Chest 1個
+前回のプレイ：{0} コイン/分、{1} XP/分
+ここで30秒プレイすると自分の効率が決まります
+オフラインキャンプは最後にプレイした AFK セクターで動きます
+放置報酬を受け取る
+オフラインキャンプ稼働中
+報酬は1分後から貯まります
+キャンプ停止中
+必要レベルに達して1回プレイすると再開します
+オフラインキャンプの稼働時間
+上限に達しました
+放置報酬を受け取りました
+留守中の成果
+受け取る
++{0} {1}
++{0} コイン、+{1} XP
+コイン
+XP
+強化版 AFK セクター`,
+ko:`오프라인 캠프는 플레이 속도의 {0}%를 최대 {1}시간 동안 지급
+오프라인 1분마다 Scrap Metal {0}개
+모든 적에게서 코인과 XP +50%
+오프라인 4시간마다 Gold Chest 1개
+지난 플레이: 분당 {0} 코인, 분당 {1} XP
+여기서 30초 플레이하면 내 속도가 정해져요
+오프라인 캠프는 마지막으로 플레이한 AFK 섹터에서 돌아가요
+방치 보상 받기
+오프라인 캠프 작동 중
+보상은 1분부터 쌓여요
+캠프 일시정지
+필요 레벨에 도달하고 한 판 플레이하면 다시 시작돼요
+오프라인 캠프 작동 시간
+최대치 도달
+방치 보상을 받았어요
+자리를 비운 동안
+받기
++{0} {1}
++{0} 코인, +{1} XP
+코인
+XP
+강화된 AFK 섹터`,
+el:`Η κατασκήνωση εκτός σύνδεσης δίνει το {0}% του ρυθμού της συνεδρίας σου για έως {1} ώρες
+{0} Scrap Metal ανά λεπτό εκτός σύνδεσης
++50% νομίσματα και XP από κάθε εχθρό
+1 Gold Chest για κάθε 4 ώρες εκτός σύνδεσης
+Τελευταία συνεδρία: {0} νομίσματα/λεπτό, {1} XP/λεπτό
+Παίξε 30 δευτερόλεπτα εδώ για να ορίσεις τον δικό σου ρυθμό
+Η κατασκήνωσή σου τρέχει στον τελευταίο τομέα AFK που έπαιξες
+Πάρε τις ανταμοιβές AFK
+Η κατασκήνωση εκτός σύνδεσης λειτουργεί
+Οι ανταμοιβές μαζεύονται από το 1ο λεπτό
+Η κατασκήνωση σταμάτησε
+Φτάσε το απαιτούμενο επίπεδο και παίξε μία συνεδρία για να ξαναρχίσει
+Η κατασκήνωση εκτός σύνδεσης δούλευε για
+Έφτασε το μέγιστο
+Πήρες τις ανταμοιβές AFK
+Όσο έλειπες
+Πάρε
++{0} {1}
++{0} νομίσματα, +{1} XP
+νομίσματα
+XP
+Αναβαθμισμένος τομέας AFK`,
+cs:`Offline tábor vyplácí {0} % tempa tvé hry až {1} hodin
+{0} Scrap Metal za každou offline minutu
++50 % mincí a XP z každého nepřítele
+1 Gold Chest za každé 4 hodiny offline
+Poslední hra: {0} mincí/min, {1} XP/min
+Hraj tu 30 sekund a nastavíš si vlastní tempo
+Offline tábor běží v AFK sektoru, který jsi hrál naposledy
+Vyzvednout AFK odměny
+Offline tábor běží
+Odměny se sbírají od 1 minuty
+Tábor pozastaven
+Dosáhni potřebné úrovně a odehraj jednu hru, aby se znovu spustil
+Offline tábor pracoval po dobu
+Dosaženo maxima
+AFK odměny vyzvednuty
+Zatímco jsi byl pryč
+Vyzvednout
++{0} {1}
++{0} mincí, +{1} XP
+mincí
+XP
+Vylepšený AFK sektor`,
+ro:`Tabăra offline plătește {0}% din ritmul sesiunii tale, până la {1} ore
+{0} Scrap Metal pe minut offline
++50% monede și XP de la fiecare inamic
+1 Gold Chest pentru fiecare 4 ore offline
+Ultima sesiune: {0} monede/min, {1} XP/min
+Joacă 30 de secunde aici ca să-ți setezi propriul ritm
+Tabăra offline rulează în ultimul sector AFK pe care l-ai jucat
+Revendică recompensele AFK
+Tabăra offline funcționează
+Recompensele se adună de la 1 minut
+Tabără în pauză
+Atinge nivelul necesar și joacă o sesiune ca să o repornești
+Tabăra offline a lucrat timp de
+Maximum atins
+Recompense AFK revendicate
+Cât ai fost plecat
+Revendică
++{0} {1}
++{0} monede, +{1} XP
+monede
+XP
+Sector AFK îmbunătățit`,
+sv:`Offlinelägret ger {0} % av din spelomgångs takt i upp till {1} timmar
+{0} Scrap Metal per offlineminut
++50 % mynt och XP från varje fiende
+1 Gold Chest för var fjärde timme offline
+Senaste omgång: {0} mynt/min, {1} XP/min
+Spela 30 sekunder här för att sätta din egen takt
+Ditt offlineläger körs i den AFK-sektor du spelade senast
+Hämta AFK-belöningar
+Offlinelägret är igång
+Belöningarna samlas från 1 minut
+Lägret pausat
+Nå rätt nivå och spela en omgång för att starta det igen
+Offlinelägret arbetade i
+Maxgränsen nådd
+AFK-belöningar hämtade
+Medan du var borta
+Hämta
++{0} {1}
++{0} mynt, +{1} XP
+mynt
+XP
+Uppgraderad AFK-sektor`,
+ru:`Офлайн-лагерь даёт {0}% от скорости вашей игры, до {1} часов
+{0} Scrap Metal за каждую минуту офлайн
++50% монет и опыта с каждого врага
+1 Gold Chest за каждые 4 часа офлайн
+Прошлая игра: {0} монет/мин, {1} опыта/мин
+Сыграйте здесь 30 секунд, чтобы задать свою скорость
+Офлайн-лагерь работает в последнем AFK-секторе, где вы играли
+Забрать AFK-награды
+Офлайн-лагерь работает
+Награды копятся с 1 минуты
+Лагерь на паузе
+Достигните нужного уровня и сыграйте раз, чтобы запустить его снова
+Офлайн-лагерь работал
+Достигнут максимум
+AFK-награды получены
+Пока вас не было
+Забрать
++{0} {1}
++{0} монет, +{1} опыта
+монет
+опыта
+Улучшенный AFK-сектор`,
+uk:`Офлайн-табір дає {0}% від швидкості вашої гри, до {1} годин
+{0} Scrap Metal за кожну хвилину офлайн
++50% монет і досвіду з кожного ворога
+1 Gold Chest за кожні 4 години офлайн
+Остання гра: {0} монет/хв, {1} досвіду/хв
+Зіграйте тут 30 секунд, щоб задати свою швидкість
+Офлайн-табір працює в останньому AFK-секторі, де ви грали
+Забрати AFK-нагороди
+Офлайн-табір працює
+Нагороди накопичуються з 1 хвилини
+Табір на паузі
+Досягніть потрібного рівня й зіграйте раз, щоб запустити його знову
+Офлайн-табір працював
+Досягнуто максимуму
+AFK-нагороди отримано
+Поки вас не було
+Забрати
++{0} {1}
++{0} монет, +{1} досвіду
+монет
+досвіду
+Покращений AFK-сектор`,
+tr:`Çevrimdışı kamp, oyun hızının %{0} kadarını {1} saate kadar verir
+Çevrimdışı her dakika {0} Scrap Metal
+Her düşmandan +%50 altın ve XP
+Çevrimdışı her 4 saatte 1 Gold Chest
+Son oyun: {0} altın/dk, {1} XP/dk
+Kendi hızını belirlemek için burada 30 saniye oyna
+Çevrimdışı kampın en son oynadığın AFK sektöründe çalışır
+AFK ödüllerini al
+Çevrimdışı kamp çalışıyor
+Ödüller 1 dakikadan itibaren birikir
+Kamp duraklatıldı
+Yeniden başlatmak için gereken seviyeye ulaş ve bir oyun oyna
+Çevrimdışı kamp şu kadar çalıştı:
+Üst sınıra ulaşıldı
+AFK ödülleri alındı
+Sen yokken
+Al
++{0} {1}
++{0} altın, +{1} XP
+altın
+XP
+Geliştirilmiş AFK sektörü`,
+it:`Il campo offline rende il {0}% del ritmo della tua sessione per un massimo di {1} ore
+{0} Scrap Metal per ogni minuto offline
++50% monete e XP da ogni nemico
+1 Gold Chest ogni 4 ore offline
+Ultima sessione: {0} monete/min, {1} XP/min
+Gioca qui 30 secondi per impostare il tuo ritmo
+Il campo offline funziona nell'ultimo settore AFK in cui hai giocato
+Riscuoti le ricompense AFK
+Campo offline attivo
+Le ricompense si accumulano da 1 minuto
+Campo in pausa
+Raggiungi il livello richiesto e gioca una sessione per riavviarlo
+Il campo offline ha lavorato per
+Massimo raggiunto
+Ricompense AFK riscosse
+Mentre eri via
+Riscuoti
++{0} {1}
++{0} monete, +{1} XP
+monete
+XP
+Settore AFK potenziato`,
+nl:`Het offline kamp levert {0}% van het tempo van je sessie op, tot {1} uur
+{0} Scrap Metal per offline minuut
++50% munten en XP van elke vijand
+1 Gold Chest voor elke 4 uur offline
+Laatste sessie: {0} munten/min, {1} XP/min
+Speel hier 30 seconden om je eigen tempo in te stellen
+Je offline kamp draait in de AFK-sector die je het laatst speelde
+AFK-beloningen ophalen
+Offline kamp draait
+Beloningen sparen zich op vanaf 1 minuut
+Kamp gepauzeerd
+Haal het vereiste level en speel een sessie om het weer te starten
+Het offline kamp werkte door gedurende
+Maximum bereikt
+AFK-beloningen opgehaald
+Terwijl je weg was
+Ophalen
++{0} {1}
++{0} munten, +{1} XP
+munten
+XP
+Verbeterde AFK-sector`,
+pl:`Obóz offline daje {0}% tempa twojej sesji przez maksymalnie {1} godzin
+{0} Scrap Metal za każdą minutę offline
++50% monet i XP z każdego wroga
+1 Gold Chest za każde 4 godziny offline
+Ostatnia sesja: {0} monet/min, {1} XP/min
+Zagraj tu 30 sekund, aby ustalić własne tempo
+Twój obóz offline działa w ostatnio granym sektorze AFK
+Odbierz nagrody AFK
+Obóz offline działa
+Nagrody zbierają się od 1 minuty
+Obóz wstrzymany
+Osiągnij wymagany poziom i zagraj jedną sesję, aby go wznowić
+Obóz offline pracował przez
+Osiągnięto maksimum
+Nagrody AFK odebrane
+Gdy cię nie było
+Odbierz
++{0} {1}
++{0} monet, +{1} XP
+monet
+XP
+Ulepszony sektor AFK`,
+fr:`Le camp hors ligne rapporte {0} % du rythme de ta session, jusqu'à {1} heures
+{0} Scrap Metal par minute hors ligne
++50 % de pièces et d'XP sur chaque ennemi
+1 Gold Chest toutes les 4 heures hors ligne
+Dernière session : {0} pièces/min, {1} XP/min
+Joue 30 secondes ici pour fixer ton propre rythme
+Ton camp hors ligne tourne dans le dernier secteur AFK joué
+Récupérer les récompenses AFK
+Camp hors ligne actif
+Les récompenses s'accumulent dès 1 minute
+Camp en pause
+Atteins le niveau requis et joue une session pour le relancer
+Le camp hors ligne a travaillé pendant
+Maximum atteint
+Récompenses AFK récupérées
+Pendant ton absence
+Récupérer
++{0} {1}
++{0} pièces, +{1} XP
+pièces
+XP
+Secteur AFK amélioré`,
+de:`Das Offline-Lager bringt {0} % deiner Sitzungsrate, bis zu {1} Stunden
+{0} Scrap Metal pro Offline-Minute
++50 % Münzen und EP von jedem Gegner
+1 Gold Chest alle 4 Stunden offline
+Letzte Sitzung: {0} Münzen/Min., {1} EP/Min.
+Spiele hier 30 Sekunden, um deine eigene Rate festzulegen
+Dein Offline-Lager läuft im zuletzt gespielten AFK-Sektor
+AFK-Belohnungen abholen
+Offline-Lager läuft
+Belohnungen sammeln sich ab 1 Minute
+Lager pausiert
+Erreiche das benötigte Level und spiele eine Sitzung, um es neu zu starten
+Das Offline-Lager hat gearbeitet:
+Maximum erreicht
+AFK-Belohnungen abgeholt
+Während du weg warst
+Abholen
++{0} {1}
++{0} Münzen, +{1} EP
+Münzen
+EP
+Verbesserter AFK-Sektor`,
+pt:`O acampamento offline rende {0}% do ritmo da sua sessão por até {1} horas
+{0} Scrap Metal por minuto offline
++50% de moedas e XP de cada inimigo
+1 Gold Chest a cada 4 horas offline
+Última sessão: {0} moedas/min, {1} XP/min
+Jogue 30 segundos aqui para definir seu próprio ritmo
+Seu acampamento offline roda no último setor AFK que você jogou
+Resgatar recompensas AFK
+Acampamento offline ativo
+As recompensas se acumulam a partir de 1 minuto
+Acampamento pausado
+Alcance o nível necessário e jogue uma sessão para reiniciá-lo
+O acampamento offline trabalhou por
+Máximo atingido
+Recompensas AFK resgatadas
+Enquanto você esteve fora
+Resgatar
++{0} {1}
++{0} moedas, +{1} XP
+moedas
+XP
+Setor AFK melhorado`,
+he:`מחנה האופליין מניב {0}% מקצב המשחק שלך, עד {1} שעות
+על כל דקת אופליין: {0} Scrap Metal
+עוד 50% מטבעות ו-XP מכל אויב
+על כל 4 שעות אופליין: Gold Chest אחד
+משחק אחרון: {0} מטבעות לדקה, {1} XP לדקה
+שחק כאן 30 שניות כדי לקבוע את הקצב שלך
+מחנה האופליין פועל בגזרת ה-AFK האחרונה ששיחקת בה
+קבל פרסי AFK
+מחנה האופליין פועל
+הפרסים מתחילים להצטבר אחרי דקה
+המחנה מושהה
+הגע לרמה הנדרשת ושחק משחק אחד כדי להפעיל אותו מחדש
+מחנה האופליין עבד במשך
+הגעת למקסימום
+קיבלת את פרסי ה-AFK
+בזמן שלא היית
+קבל
++{0} {1}
++{0} מטבעות, +{1} XP
+מטבעות
+XP
+גזרת AFK משודרגת`,
+fa:`اردوگاه آفلاین {0}% از نرخ بازی‌ات را تا {1} ساعت می‌دهد
+برای هر دقیقهٔ آفلاین: {0} Scrap Metal
+50% سکه و XP بیشتر از هر دشمن
+برای هر 4 ساعت آفلاین: 1 Gold Chest
+بازی قبلی: {0} سکه در دقیقه، {1} XP در دقیقه
+30 ثانیه اینجا بازی کن تا نرخ خودت تعیین شود
+اردوگاه آفلاینت در آخرین بخش AFK که بازی کردی کار می‌کند
+دریافت جوایز AFK
+اردوگاه آفلاین در حال کار است
+جوایز از 1 دقیقه جمع می‌شوند
+اردوگاه متوقف شده
+به سطح لازم برس و یک دست بازی کن تا دوباره شروع شود
+مدت کار اردوگاه آفلاین:
+به حداکثر رسید
+جوایز AFK دریافت شد
+وقتی نبودی
+دریافت
++{0} {1}
++{0} سکه، +{1} XP
+سکه
+XP
+بخش AFK ارتقایافته`,
+es:`El campamento sin conexión da el {0}% del ritmo de tu sesión, hasta {1} horas
+{0} Scrap Metal por minuto sin conexión
++50% de monedas y XP de cada enemigo
+1 Gold Chest por cada 4 horas sin conexión
+Última sesión: {0} monedas/min, {1} XP/min
+Juega 30 segundos aquí para fijar tu propio ritmo
+Tu campamento sin conexión funciona en el último sector AFK que jugaste
+Reclamar recompensas AFK
+Campamento sin conexión activo
+Las recompensas se acumulan desde 1 minuto
+Campamento en pausa
+Alcanza el nivel requerido y juega una sesión para reiniciarlo
+El campamento sin conexión trabajó durante
+Máximo alcanzado
+Recompensas AFK reclamadas
+Mientras no estabas
+Reclamar
++{0} {1}
++{0} monedas, +{1} XP
+monedas
+XP
+Sector AFK mejorado`,
+ar:`يمنحك المعسكر دون اتصال {0}% من معدل جلستك لمدة تصل إلى {1} ساعة
+لكل دقيقة دون اتصال: {0} Scrap Metal
+عملات وخبرة أكثر بنسبة 50% من كل عدو
+لكل 4 ساعات دون اتصال: 1 Gold Chest
+الجلسة الأخيرة: {0} عملة/دقيقة، {1} خبرة/دقيقة
+العب هنا 30 ثانية لتحديد معدلك الخاص
+يعمل معسكرك دون اتصال في آخر قطاع AFK لعبت فيه
+استلم مكافآت AFK
+المعسكر دون اتصال يعمل
+تتجمع المكافآت بدءًا من دقيقة واحدة
+المعسكر متوقف مؤقتًا
+صِل إلى المستوى المطلوب والعب جلسة واحدة لإعادة تشغيله
+عمل المعسكر دون اتصال لمدة
+تم بلوغ الحد الأقصى
+تم استلام مكافآت AFK
+أثناء غيابك
+استلم
++{0} {1}
++{0} عملة، +{1} خبرة
+عملات
+خبرة
+قطاع AFK مطوَّر`};
+I18P.unshift([/^Offline camp pays (\d+)% of your session rate for up to (\d+) hours$/,AFKK[0]],[/^(\d+) Scrap Metal per offline minute$/,AFKK[1]],[/^Last session: ([\d,.]+[KMB]?) coins\/min, ([\d,.]+[KMB]?) XP\/min$/,AFKK[4]],
+ [/^\+([\d,.]+[KMB]?) coins, \+([\d,.]+[KMB]?) XP$/,AFKK[18]],[/^\+([\d,.]+[KMB]?) (coins|XP|Scrap Metal|Gold Chests?)$/,AFKK[17],1]);
+{const add=(c,m)=>{const t=AFKI18[c];if(t){const L=t.split('\n');AFKK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v)m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 /* ================= REAL TUTORIAL: STEP BY STEP, WAIT FOR THE ACTION =================
  New players are walked through the hub and a practice fight. Each step points at the real
  control and waits until they do it. Skip anytime. Replay from the System tab.
