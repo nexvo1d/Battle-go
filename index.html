@@ -14159,12 +14159,18 @@ I18P.unshift([/^Auto-sold 1 weapon below Damage ([\d,.]+[KMB]?)$/,WLK[24]],[/^Au
    - Everything a peer sends is validated and clamped (mpN, mpName, mpLookIn, MPT), names are only written with textContent
      or on the canvas, and nothing received is stored in the save. A peer cannot send coins, items or purchases: there is
      no such message. Guards cap how fast waves, bosses and rewarded kills can arrive from a host.
-   - Parental Controls has an "Online multiplayer" switch (PC.mp, in battlego_parent_v1). */
-const MPV=1,MPMAX=4,MPABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MPCOL=['#3ef2ff','#ffd166','#ff6bd5','#5dff9b'],MPT=['drone','swarm','shooter','brute','bomber'];
+   - Parental Controls has an "Online multiplayer" switch (PC.mp, in battlego_parent_v1).
+   - Infinite mode (MP.inf, set by the host in the lobby, off by default, latched as G.mpInf when the mission starts): waves
+     never end, a boss comes every 5 waves. The run ends when a player dies (down for 15 seconds without a teammate standing
+     next to them) or when players leave: 1 leaver in a team that started with 2, 2 leavers in a team that started with 3 or 4.
+     A lost connection counts as leaving. There is no host migration, so a host who leaves ends the run for everyone.
+     Rewards follow the solo endless rules on each device, with enemy levels never above Infinity Rift's at the same wave.
+   - MPV is the protocol version. Pages with different versions refuse each other with a "reload the game page" message. */
+const MPV=2,MPMAX=4,MPABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MPCOL=['#3ef2ff','#ffd166','#ff6bd5','#5dff9b'],MPT=['drone','swarm','shooter','brute','bomber'];
 const MPNET={ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],mq:['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],pj:'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4'};
-const MPSI=SECTORS.length;
+const MPSI=SECTORS.length,MPRR=95,MPDT=15,MPR2='The run ends when a player dies or leaves the mission.',MPR4='The run ends when a player dies or when 2 players have left the mission.';
 SECTORS.push({name:'Multiplayer Sector',lvl:1,tr:0,col:'#5dff9b',boss:'THE LINKBREAKER',waves:10,mp:1,fl:'#061018',desc:'Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.'});
-const MP={on:0,role:'',st:'',code:'',me:'',slot:0,bus:null,links:{},ro:[],rem:{},view:'',tk:0,starting:0,pm:new Map(),ids:new Map(),iv:0,solo:0,down:0,menu:0};
+const MP={on:0,role:'',st:'',code:'',me:'',slot:0,bus:null,links:{},ro:[],rem:{},view:'',tk:0,starting:0,pm:new Map(),ids:new Map(),iv:0,solo:0,down:0,menu:0,inf:0};
 const mpLive=()=>!!(MP.on&&MP.st==='play'&&G&&G.sec&&G.sec.mp);
 const mpN=(v,lo,hi,d)=>typeof v==='number'&&v===v&&Math.abs(v)!==Infinity?clamp(v,lo,hi):d;
 const mpName=v=>{let s=typeof v==='string'?v.slice(0,60):'';try{s=s.normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu,'')}catch(e){s=s.replace(/[^A-Za-z0-9 _.\-]/g,'')}s=s.replace(/\s+/g,' ').trim().slice(0,14);return s||'PILOT'};
@@ -14268,8 +14274,8 @@ function mpSend(L,m,fast){if(!L)return;
 function mpCast(m,fast){for(const k in MP.links){const L=MP.links[k];if(L.mode===1||L.mode===2)mpSend(L,m,fast)}}
 function mpLinkUp(L,mode){L.mode=mode;L.rx=performance.now();if(MP.role==='guest')mpSend(L,{t:'join',v:MPV,n:S.name,l:S.level,k:mpMyLook()})}
 function mpLinkDown(L){if(L.mode===3)return;L.mode=3;try{if(L.pc)L.pc.close()}catch(e){}if(MP.links[L.pid]!==L)return;delete MP.links[L.pid];
- if(MP.role==='host'){const i=MP.ro.findIndex(p=>p.slot===L.slot&&L.slot>0);if(i>=0){const p=MP.ro[i];MP.ro.splice(i,1);delete MP.rem[L.slot];toast(p.name+' left the team','#ffd166');mpRoster()}else if(MP.view==='manH')mpView('lobby')}
- else if(mpLive())mpSolo();
+ if(MP.role==='host'){const i=MP.ro.findIndex(p=>p.slot===L.slot&&L.slot>0);if(i>=0){const p=MP.ro[i];MP.ro.splice(i,1);delete MP.rem[L.slot];toast(p.name+' left the team','#ffd166');mpRoster();mpLeft()}else if(MP.view==='manH')mpView('lobby')}
+ else if(mpLive())mpSolo(L.bye);
  else if(MP.st==='done'){mpReset();toast(MPERR.closed,'#ffd166')}
  else if(MP.st==='lobby')mpFail(L.bye?'closed':'lost')}
 function mpRecv(L,data){if(L.mode===3||L.mode===0||MP.links[L.pid]!==L)return;let m=data;if(typeof data==='string'){if(data.length>70000)return;try{m=JSON.parse(data)}catch(e){return}}
@@ -14292,7 +14298,7 @@ function mpBusMsg(from,d){if(!d||typeof d!=='object')return;
   else if(d.g&&L.mode===2)mpRecv(L,d.g)}}
 function mpBusChange(){if(MP.view==='lobby'&&MP.role==='host')mpView('lobby')}
 function mpNetClose(){const ls=MP.links,b=MP.bus;MP.links={};MP.bus=null;for(const k in ls)if(ls[k].mode<3)ls[k].mode=4;setTimeout(()=>{for(const k in ls)try{if(ls[k].pc)ls[k].pc.close()}catch(e){}if(b)b.close()},350)}
-function mpReset(){MP.tk++;if(MP.on)mpCast({t:'bye'});mpNetClose();clearInterval(MP.iv);MP.iv=0;MP.on=0;MP.role='';MP.st='';MP.code='';MP.ro=[];MP.rem={};MP.solo=0;MP.down=0;MP.menu=0;MP.pm=new Map();mpHudClear()}
+function mpReset(){MP.tk++;if(MP.on)mpCast({t:'bye'});mpNetClose();clearInterval(MP.iv);MP.iv=0;MP.on=0;MP.role='';MP.st='';MP.code='';MP.ro=[];MP.rem={};MP.solo=0;MP.down=0;MP.menu=0;MP.inf=0;MP.pm=new Map();mpHudClear()}
 const mpWait=(cond,ms,tk)=>new Promise(res=>{const t0=performance.now(),f=()=>{if(MP.tk!==tk)res(false);else if(cond())res(true);else if(performance.now()-t0>ms)res(false);else setTimeout(f,100)};f()});
 function mpTick(){if(!MP.on)return;const now=performance.now();for(const k in MP.links){const L=MP.links[k];
  if(L.mode===0){if(MP.role==='host'&&now-L.t0>(L.man?600000:30000))mpLinkDown(L);continue}
@@ -14319,34 +14325,35 @@ const mpIceDone=(pc,ms)=>new Promise(res=>{const t=setTimeout(res,ms),f=()=>{if(
 const mpSdpTrim=s=>s.split(/\r?\n/).filter(l=>!/^a=candidate:.* tcp /i.test(l)).join('\r\n');
 /* long codes are not compressed, so a browser without CompressionStream can read them too ('p' = plain) */
 function mpPack(tag,o){return tag+'p'+b64u(new TextEncoder().encode(JSON.stringify(o)))}
-async function mpUnpack(tag,t){try{t=String(t||'').replace(/\s+/g,'');if(t.slice(0,3)!==tag||t.length>9000)return null;if(t[3]!=='p')return null;const o=JSON.parse(new TextDecoder().decode(ub64u(t.slice(4))));return o&&typeof o==='object'&&o.v===MPV&&typeof o.p==='string'&&/^[a-z0-9]{8}$/.test(o.p)&&typeof o.s==='string'&&o.s.length<20000?o:null}catch(e){return null}}
+async function mpUnpack(tag,t){try{t=String(t||'').replace(/\s+/g,'');if(t.slice(0,3)!==tag||t.length>9000)return null;if(t[3]!=='p')return null;const o=JSON.parse(new TextDecoder().decode(ub64u(t.slice(4))));if(o&&typeof o==='object'&&typeof o.v==='number'&&o.v!==MPV)return 'ver';return o&&typeof o==='object'&&o.v===MPV&&typeof o.p==='string'&&/^[a-z0-9]{8}$/.test(o.p)&&typeof o.s==='string'&&o.s.length<20000?o:null}catch(e){return null}}
 async function mpManHost(){if(MP.role!=='host'||MP.st==='play'||!MP.on)return;if(MP.ro.length+Object.keys(MP.links).filter(k=>MP.links[k].slot<0).length>=MPMAX){toast(MPERR.full,'#ff4d6d');return}const tk=MP.tk;mpView('busy','Connecting');
  const L=mpMkLink(mpRnd(8));L.man=1;try{const pc=mpRtc(L,true,false);await pc.setLocalDescription(await pc.createOffer());await mpIceDone(pc,3500);if(MP.tk!==tk||L.mode!==0)return;MP.manL=L;MP.manOut=mpPack('BGI',{v:MPV,p:L.pid,s:mpSdpTrim(pc.localDescription.sdp)});if(MP.tk!==tk)return;mpView('manH')}catch(e){mpLinkDown(L);if(MP.tk===tk)mpView('lobby')}}
-async function mpManAccept(){const L=MP.manL,o=await mpUnpack('BGR',($('#mpInT')||{}).value);if(!L||L.mode!==0||MP.links[L.pid]!==L){mpView('lobby');return}if(!o||o.p!==L.pid){toast(MPERR.badinvite,'#ff4d6d');return}
+async function mpManAccept(){const L=MP.manL,o=await mpUnpack('BGR',($('#mpInT')||{}).value);if(!L||L.mode!==0||MP.links[L.pid]!==L){mpView('lobby');return}if(o==='ver'){toast(MPERR.ver,'#ff4d6d');return}if(!o||o.p!==L.pid){toast(MPERR.badinvite,'#ff4d6d');return}
  try{await L.pc.setRemoteDescription({type:'answer',sdp:o.s})}catch(e){toast(MPERR.badinvite,'#ff4d6d');return}const tk=MP.tk;mpView('busy','Connecting');await mpWait(()=>L.mode!==0||L.fail,15000,tk);if(MP.tk!==tk)return;if(L.mode!==1){mpLinkDown(L);toast(MPERR.nolink,'#ff4d6d')}mpView('lobby')}
-async function mpManReply(){if(!mpAllowed()){mpView('off');return}if(!mpCan())return;const o=await mpUnpack('BGI',($('#mpInT')||{}).value);if(!o){toast(MPERR.badinvite,'#ff4d6d');return}
+async function mpManReply(){if(!mpAllowed()){mpView('off');return}if(!mpCan())return;const o=await mpUnpack('BGI',($('#mpInT')||{}).value);if(o==='ver'){toast(MPERR.ver,'#ff4d6d');return}if(!o){toast(MPERR.badinvite,'#ff4d6d');return}
  mpReset();mpStartNet('guest');MP.st='join';MP.me=o.p;const tk=MP.tk;mpView('busy','Connecting');const L=mpMkLink('h');L.man=1;
  try{const pc=mpRtc(L,false,false);await pc.setRemoteDescription({type:'offer',sdp:o.s});await pc.setLocalDescription(await pc.createAnswer());await mpIceDone(pc,3500);if(MP.tk!==tk)return;MP.manOut=mpPack('BGR',{v:MPV,p:o.p,s:mpSdpTrim(pc.localDescription.sdp)});if(MP.tk!==tk)return;mpView('manG2')}catch(e){if(MP.tk===tk)mpFail('badinvite');return}
  await mpWait(()=>MP.st!=='join'||L.fail,600000,tk);if(MP.tk===tk&&MP.st==='join')mpFail(L.fail?'nolink':'lost')}
-function mpRoster(t){const r=MP.ro.map(p=>[p.slot,p.name,p.lvl,p.lk]);for(const k in MP.links){const L=MP.links[k];if(L.slot>=0)mpSend(L,{t:t||'ro',r,you:L.slot,sd:MP.seed})}if(mpLive())mpHudBuild();else if(MP.view==='lobby'||MP.view==='manH'&&t)mpView('lobby')}
+function mpRoster(t){const r=MP.ro.map(p=>[p.slot,p.name,p.lvl,p.lk]);for(const k in MP.links){const L=MP.links[k];if(L.slot>=0)mpSend(L,{t:t||'ro',r,you:L.slot,sd:MP.seed,i:MP.inf?1:0})}if(mpLive())mpHudBuild();else if(MP.view==='lobby'||MP.view==='manH'&&t)mpView('lobby')}
 function mpDeny(L,why){mpSend(L,{t:'no',why});setTimeout(()=>mpLinkDown(L),500)}
 function mpHostMsg(L,m){switch(m.t){
  case 'join':{if(L.slot>=0)return;if(m.v!==MPV){mpDeny(L,'ver');return}if(MP.st==='play'){mpDeny(L,'locked');return}let s=1;while(s<MPMAX&&MP.ro.some(p=>p.slot===s))s++;if(s>=MPMAX){mpDeny(L,'full');return}
   const lk=mpLookIn(m.k);L.slot=s;MP.ro.push({id:L.pid,slot:s,name:mpName(m.n),lvl:Math.round(mpN(m.l,1,MAXL,1)),lk,look:mpLook(lk)});MP.ro.sort((a,b)=>a.slot-b.slot);mpLookCheck();sfx('install');if(MP.view==='manH'||MP.view==='busy')MP.view='lobby';mpRoster();break}
  case 'p':if(mpLive()&&L.slot>0)mpOnState(L,m);break;
+ case 'x':if(mpLive()&&G.mpInf&&!G.over&&L.slot>0){const r=MP.rem[L.slot];if(r&&r.down&&r.dnT&&performance.now()-r.dnT>10000)mpEndRun(1,L.slot)}break;
  case 'bye':mpLinkDown(L);break}}
 function mpGuestMsg(L,m){switch(m.t){
  case 'ro':mpRoIn(m);break;
  case 'go':if((MP.st==='lobby'||MP.st==='done')&&mpRoIn(m)){MP.seed=Math.round(mpN(m.sd,1,2147483647,1));mpBegin()}break;
  case 's':if(mpLive()&&!MP.solo)mpOnSnap(m);break;
- case 'end':if(mpLive()&&!G.over){const w=m.w===1&&G.wave>=G.sec.waves&&!!MP.bossW[G.sec.waves];if(w&&G.bossRef&&G.bossRef.pup)mpPupGone(G.bossRef);mpFinish(w)}break;
+ case 'end':if(mpLive()&&!G.over){const w=!G.mpInf&&m.w===1&&G.wave>=G.sec.waves&&!!MP.bossW[G.sec.waves];if(w&&G.bossRef&&G.bossRef.pup)mpPupGone(G.bossRef);if(G.mpInf)mpWhy(Math.round(mpN(m.y,1,3,3)),Math.round(mpN(m.s,-1,MPMAX-1,-1)));mpFinish(w)}break;
  case 'no':if(mpLive())mpSolo();else mpFail(['full','locked','ver','kick'].includes(m.why)?m.why:'closed');break;
  case 'bye':L.bye=1;mpLinkDown(L);break}}
 function mpRoIn(m){if(!Array.isArray(m.r)||m.r.length<1||m.r.length>MPMAX)return false;const you=m.you,ro=[],used=new Set(),old=MP.ro;
  for(const a of m.r){if(!Array.isArray(a))return false;const s=a[0];if(!Number.isInteger(s)||s<0||s>=MPMAX||used.has(s))return false;used.add(s);const lk=mpLookIn(a[3]);ro.push({slot:s,name:mpName(a[1]),lvl:Math.round(mpN(a[2],1,MAXL,1)),lk,look:mpLook(lk)})}
- if(!Number.isInteger(you)||you<1||!used.has(you)||!used.has(0))return false;ro.sort((a,b)=>a.slot-b.slot);MP.ro=ro;MP.slot=you;mpLookCheck();
+ if(!Number.isInteger(you)||you<1||!used.has(you)||!used.has(0))return false;ro.sort((a,b)=>a.slot-b.slot);MP.ro=ro;MP.slot=you;MP.inf=m.i===1?1:0;mpLookCheck();
  if(MP.st==='join')MP.st='lobby';
- if(mpLive()){for(const p of old)if(p.slot!==you&&!used.has(p.slot))toast(p.name+' left the team','#ffd166');for(const k in MP.rem){if(!used.has(+k))delete MP.rem[k];else MP.rem[k].p=ro.find(p=>p.slot===+k)}mpHudBuild()}
+ if(mpLive()){for(const p of old)if(p.slot!==you&&!used.has(p.slot)){toast(p.name+' left the team','#ffd166');mpLeft()}for(const k in MP.rem){if(!used.has(+k))delete MP.rem[k];else MP.rem[k].p=ro.find(p=>p.slot===+k)}mpHudBuild()}
  else if(MP.st==='lobby'&&MP.view&&MP.view!=='err')mpView('lobby');return true}
 function mpFail(why){mpReset();mpView('err',why)}
 
@@ -14364,6 +14371,9 @@ function mpFail(why){mpReset();mpView('err',why)}
 #mpTeam .mpt.dn{opacity:.75}#mpTeam .mpt.dn u{background:#ff4d6d}#mpTeam .mpt em{grid-column:1/-1;font:800 10px Orbitron,sans-serif;font-style:normal;color:#ff4d6d;letter-spacing:.08em}
 #mpMsg{display:none;margin:4px auto 0;font:800 12px Orbitron,sans-serif;letter-spacing:.06em;color:#ffd166;background:rgba(5,8,16,.7);border:1px solid #ffd166;padding:3px 10px;width:max-content;max-width:min(92vw,360px);text-align:center;pointer-events:none}#mpMsg.on{display:block}
 #mpPNote{max-width:260px;margin:0 auto;text-align:center;color:var(--mu);font-size:14px;display:none}
+#mpPRule{max-width:270px;margin:4px auto 0;text-align:center;color:#ffd166;font-size:13px;line-height:1.25;display:none}#mpPRule p{margin:0 0 3px}#gWave.mpI::after{content:' ∞'}
+#mpWhy{color:#ffd166;font-weight:700;font-size:17px;margin:6px 0 2px}#mpInfCard .sub{margin-top:5px}#mpInfB{width:100%;text-align:start;font-size:17px}#mpInfB b{color:var(--mu)}#mpInfB.on b{color:var(--ok)}
+@media(max-width:720px){#mpMsg{max-width:52vw}}
 [dir=rtl] #mpTeam{direction:ltr}`;document.head.appendChild(st)}
 const MPERR={browser:'This browser cannot open multiplayer rooms. Update it, or open the game in a current version of Chrome, Safari, Firefox or Edge.',
  noservice:'The room service could not be reached. Check your internet connection and try again.',
@@ -14382,11 +14392,13 @@ function mpView(v,arg){const host=MP.role==='host';let h='',b=[{t:'Close',cls:'p
  else if(v==='err'){h=`<h2 class="h2">Could not connect</h2><p id="mpErrT">${MPERR[arg]||MPERR.lost}</p>${['noservice','nolink','noroom'].includes(arg)?`<p class="sub" id="mpErrX">You can also use a long code instead of the room code.</p>`:''}`;
   b=[{t:'Close',f:mpClose},{t:'Try again',cls:'pri',keep:1,f:()=>mpView('home')}]}
  else if(v==='off'){h=`<h2 class="h2">Multiplayer is turned off</h2><p>A parent has turned off online multiplayer on this device.</p>`;b=[{t:'OK',cls:'pri',f:mpClose},{t:'Parental Controls',keep:1,f:()=>{MP.view='';ACT.pcOpen()}}]}
- else if(v==='lobby'){const n=MP.ro.length;h=`<h2 class="h2">Multiplayer Sector</h2>
+ else if(v==='lobby'){const n=MP.ro.length,inf=MP.inf?1:0;h=`<h2 class="h2">Multiplayer Sector</h2>
   ${MP.code?`<div class="card" style="--c:#5dff9b"><div class="sub">Room code</div><div class="mpcode" translate="no" id="mpCodeV">${MP.code}</div>${host?`<div class="fx">Tell your friends to open BATTLE GO, choose Multiplayer Sector and type this code.</div><div class="act"><button class="btn sm pri" data-act="mpCopy">Copy code</button></div>`:''}</div>`:''}
   ${host&&MP.bus&&!MP.bus.up()?`<div class="card" style="--c:#ffd166" id="mpNoSvc"><div class="fx">The room service cannot be reached right now, so the room code may not work. You can still invite friends with a long code.</div><div class="act"><button class="btn sm" data-act="mpRetry">Try again</button></div></div>`:''}
   <div class="sect">Team</div><div class="sub" id="mpCnt">Players ${n} / ${MPMAX}</div>
   <div class="mlist" id="mpRo">${MP.ro.map(p=>`<div class="irow mprow" style="--c:${MPCOL[p.slot]}"><i class="mpdot"></i><div><b translate="no" data-nm="${p.slot}"></b><div class="sub">Lv ${fmt(p.lvl)}${p.slot===0?' · Host':''}${p.slot===MP.slot?' · You':''}</div></div>${host&&p.slot?`<button class="btn sm" data-act="mpKick" data-arg="${p.slot}">Remove</button>`:'<span class="pill" style="color:var(--ok)">Ready</span>'}</div>`).join('')}</div>
+  <div class="card" style="--c:#b48cff" id="mpInfCard">${host?`<div class="boosts"><button class="tog ${inf?'on':''}" data-act="mpInf" id="mpInfB" aria-pressed="${inf?'true':'false'}">Infinite mode: <b>${inf?'On':'Off'}</b></button></div>`:`<div class="fx" id="mpInfS">Infinite mode: <b>${inf?'On':'Off'}</b></div>`}
+   ${inf?`<div class="sub">Waves never stop and get harder. A boss comes every 5 waves.</div><div class="sub" id="mpInfR">${n>2?MPR4:MPR2}</div><div class="sub">A player who goes down has 15 seconds. A teammate must stand next to them to bring them back, or the run ends.</div><div class="sub">If the host leaves, the run ends for everyone.</div>`:`<div class="sub" id="mpInfR">The mission has 10 waves.</div>`}${host?'':`<div class="sub">Only the host can change this.</div>`}</div>
   ${host?`<div class="act mpact"><button class="btn big pri" data-act="mpStart" id="mpBStart" ${n>=2?'':'disabled'}>Start mission</button></div><div class="sub" id="mpHint">${n>=2?'Everyone starts together. Nobody can join after the start.':'Waiting for at least one friend to join.'}</div><div class="act"><button class="btn sm" data-act="mpManHost">Invite with a long code</button></div>`:`<div class="card" id="mpWaitH"><div class="fx">Waiting for the host to start the mission.</div></div>`}
   <p class="sub">Enemies get tougher with more players. Everyone keeps their own XP, coins and drops.</p>`;b=[{t:'Leave room',f:()=>ACT.mpLeave()}]}
  else if(v==='manH'){h=`<h2 class="h2">Invite with a long code</h2><p class="sub">Use this when the room code does not connect. It links one friend at a time.</p>
@@ -14410,12 +14422,15 @@ Object.assign(ACT,{
  mpCopy(){mpClip(MP.code)},mpCopyOut(){const o=$('#mpOut');if(o){o.focus();o.select();mpClip(o.value)}},
  mpRetry(){if(MP.bus){MP.bus.kick();setTimeout(()=>{if(MP.view==='lobby')mpView('lobby')},2500)}},
  mpLeave(){const g=cur==='s-game';mpReset();MP.view='';closeModal();if(g)showHub('deploy')},
+ mpInf(){if(MP.role!=='host'||!MP.on||MP.st==='play')return;MP.inf=MP.inf?0:1;sfx('install');mpRoster()},
  mpKick(s){if(MP.role!=='host')return;for(const k in MP.links){const L=MP.links[k];if(L.slot===+s&&L.slot>0)mpDeny(L,'kick')}},
  mpStart(){if(MP.role!=='host'||!MP.on||MP.st==='play'||MP.ro.length<2)return;for(const k in MP.links){const L=MP.links[k];if(L.slot<0)mpLinkDown(L)}MP.seed=1+Math.floor(Math.random()*2147483000);mpRoster('go');mpBegin()},
  mpManHost(){mpManHost()},mpManAccept(){mpManAccept()},mpManGuest(){if(!mpAllowed()){mpView('off');return}mpView('manG')},mpManReply(){mpManReply()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='mpIn'){e.preventDefault();ACT.mpJoin()}});
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='mpIn'){const v=t.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(v!==t.value)t.value=v}});
-{const _m=modal;modal=function(h,b){if(MP.view&&!MP.draw){MP.view='';if(MP.on&&!mpLive()&&MP.st!=='done')mpReset()}return _m(h,b)}}
+{const _m=modal;modal=function(h,b){if(MP.view&&!MP.draw){MP.view='';if(MP.on&&!mpLive()&&MP.st!=='done')mpReset()}
+ const why=G&&G.mpInf&&G.over&&G.mpWhy&&typeof h==='string'&&h.includes('<div class="res lose">')?G.mpWhy:'';if(why)h=h.replace('>System failure</h2>','>Run over</h2><p id="mpWhy"></p>');
+ const r=_m(h,b);if(why){const e=$('#mpWhy');if(e)e.textContent=why}return r}}
 {const _t=tDeploy;tDeploy=function(){let h=_t();const a=`data-act="deploy" data-arg="${MPSI}">Deploy</button>`;if(h.includes(a))h=h.replace(a,mpAllowed()?'data-act="mpOpen" id="mpCardB">Play together</button><span class="pill" style="color:#5dff9b">2 to 4 players</span>':'data-act="mpOpen" id="mpCardB">Turned off</button><span class="pill" style="color:var(--mu)">Parental Controls</span>');return h}}
 {const _s=startMission;startMission=function(si){if(+si===MPSI&&!MP.starting){mpOpen();return}if(MP.on&&!MP.starting)mpReset();return _s(si)}}
 {const _h=showHub;showHub=function(t){if(MP.on)mpReset();MP.view='';return _h(t)}}
@@ -14428,21 +14443,28 @@ function mpBegin(){MP.st='play';MP.down=0;MP.downT=0;MP.menu=0;MP.solo=0;MP.sq=0
  MP.starting=1;try{startMission(MPSI)}finally{MP.starting=0}
  if(!G||G.si!==MPSI){mpReset();return}
  G.df=null;dfTag();G.evT=1e9;G.ivT=1e9;G.hidden=null;
+ MP.n0=MP.ro.length;MP.gone=0;MP.dead=0;MP.resc=0;MP.xT=0;if(MP.inf){G.mpInf=1;G.sec=Object.assign({},G.sec,{endless:1,waves:0});hud()}
  {let s=MP.seed|0||1;const r=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};G.decor=Array.from({length:80},()=>({x:r()*WORLD,y:r()*WORLD,r:16+r()*54,a:r()*TAU}))}
  const o=[[-70,-40],[70,-40],[-70,50],[70,50]][MP.slot]||[0,0];G.p.x+=o[0];G.p.y+=o[1];G.cam.x=G.p.x;G.cam.y=G.p.y;for(const k in MP.rem){const r=MP.rem[k],q=[[-70,-40],[70,-40],[-70,50],[70,50]][r.slot];r.x=r.tx=WORLD/2+q[0];r.y=r.ty=WORLD/2+q[1]}
  mpStat().n++;save();mpHudBuild();setTimeout(()=>{if(mpLive())banner('TEAM OF '+MP.ro.length,'#5dff9b')},1300)}
 const mpCount=()=>Math.max(1,MP.ro.length);
 function mpAlive(){const a=[],now=performance.now();if(!MP.down)a.push(G.p);for(const k in MP.rem){const r=MP.rem[k];if(!r.down&&now-r.last<4000)a.push(r)}return a}
 function mpOthersAlive(){const now=performance.now();for(const k in MP.rem){const r=MP.rem[k];if(!r.down&&now-r.last<4000)return true}return false}
-function mpGoDown(){const p=G.p;MP.down=1;MP.downT=10;p.hp=0;p.inv=1;p.shield=0;aim.on=0;joy.id=null;HD.joy.style.display='none';banner('YOU ARE DOWN','#ff4d6d');sfx('lose');hud();mpHudTick(1)}
-function mpRevive(){if(!MP.down||!mpLive()||G.over)return;const p=G.p;MP.down=0;p.hp=G.st.hp*.5;p.inv=2.5;banner('BACK IN THE FIGHT','#5dff9b');sfx('heal');ring(p.x,p.y,10,160,'#5dff9b',.6,7);emit(p.x,p.y,'#5dff9b',24,200,.7,3);hud();mpHudTick(1)}
+function mpGoDown(){const p=G.p;MP.down=1;MP.downT=G.mpInf?MPDT:10;MP.resc=0;MP.dnW=performance.now();p.hp=0;p.inv=1;p.shield=0;aim.on=0;joy.id=null;HD.joy.style.display='none';banner('YOU ARE DOWN','#ff4d6d');sfx('lose');hud();mpHudTick(1)}
+function mpRevive(){if(!MP.down||MP.dead||!mpLive()||G.over)return;const p=G.p;MP.down=0;p.hp=G.st.hp*.5;p.inv=2.5;banner('BACK IN THE FIGHT','#5dff9b');sfx('heal');ring(p.x,p.y,10,160,'#5dff9b',.6,7);emit(p.x,p.y,'#5dff9b',24,200,.7,3);hud();mpHudTick(1)}
+/* Infinite mode: why the run ended (1 a player died, 2 players left, 3 everyone down, 4 host left, 5 host connection lost). The first reason wins. */
+function mpWhy(y,s){if(!G||!G.mpInf||G.mpWhy)return;const p=MP.ro.find(q=>q.slot===s);
+ G.mpWhy=y===1&&s===MP.slot?'You were not rescued in time.':y===1&&p?p.name+' was not rescued in time.':y===2?(MP.n0>2?'Two players left the mission.':'Your teammate left the mission.'):y===4?'The host left the mission.':y===5?'The connection to the host was lost.':'The whole team went down.'}
+function mpEndRun(y,s){if(!mpLive()||G.over)return;if(G.mpInf){mpWhy(y,s);mpCast({t:'end',w:0,y,s})}else mpCast({t:'end',w:0});mpFinish(false)}
+/* Infinite mode: a player left (or lost the connection). The host ends the run at the limit. */
+function mpLeft(){if(!mpLive()||!G.mpInf||G.over)return;MP.gone++;const lim=MP.n0>2?2:1;if(MP.gone<lim)toast('The run ends if one more player leaves.','#ffd166');else if(MP.role==='host')mpEndRun(2,-1)}
 function mpFinish(win){if(!mpLive()||G.over)return;MP.st='done';MP.down=0;MP.menu=0;if(win)mpStat().w++;mpHudClear();HD.pause.classList.remove('on');if(MP.solo)mpReset();endMission(!!win)}
-/* a guest whose host is gone keeps playing alone: its puppets become normal enemies */
-function mpSolo(){if(!mpLive()||MP.role!=='guest')return;mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
+/* a guest whose host is gone keeps playing alone: its puppets become normal enemies. In Infinite mode the run ends instead. */
+function mpSolo(bye){if(!mpLive()||MP.role!=='guest')return;if(G.mpInf){mpWhy(bye?4:5);MP.solo=1;mpFinish(false);return}mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
  for(const e of G.en.slice()){if(e.mid>mx)mx=e.mid;if(!e.pup)continue;e.pup=0;e.mpPend=0;e.tg=undefined;e.mpSpd=null;if(!e.boss){e.spd=e.mpSpd0||e.spd;e.noShoot=0}if(e.hp<=0)kill(e)}
  MP.eid=mx;MP.pm=new Map();G.spawnLeft=0;G.spawnT=.5;G.inter=0;G.vac=0;MP.inter=0;toast('The host left. You can finish the mission on your own.','#ffd166');mpHudBuild()}
-function mpMyState(){const p=G.p,em=G.emote?EMOTES.findIndex(e=>e.id===G.emote.id)+1:0;return [Math.round(p.x),Math.round(p.y),(p.moving?1:0)|(MP.down?2:0)|(p.dash>0?4:0)|(p.face>0?8:0),MP.down?0:Math.max(1,Math.min(255,Math.ceil(p.hp/G.st.hp*255))),MP.sn,Math.round(MP.sa*100)/100,em,MP.pn]}
-function mpSetRem(r,s){if(!Array.isArray(s))return;const f=s[2]|0;r.tx=mpN(s[0],24,WORLD-24,r.tx);r.ty=mpN(s[1],24,WORLD-24,r.ty);r.mv=f&1;r.down=f&2?1:0;r.dash=f&4?1:0;r.face=f&8?1:-1;r.hp=mpN(s[3],0,255,255)/255;r.sa=mpN(s[5],-7,7,0);r.last=performance.now();
+function mpMyState(){const p=G.p,em=G.emote?EMOTES.findIndex(e=>e.id===G.emote.id)+1:0;return [Math.round(p.x),Math.round(p.y),(p.moving?1:0)|(MP.down?2:0)|(p.dash>0?4:0)|(p.face>0?8:0),MP.down?(G.mpInf&&!MP.dead?Math.max(0,Math.min(MPDT,Math.ceil(MP.downT))):0):Math.max(1,Math.min(255,Math.ceil(p.hp/G.st.hp*255))),MP.sn,Math.round(MP.sa*100)/100,em,MP.pn]}
+function mpSetRem(r,s){if(!Array.isArray(s))return;const f=s[2]|0;r.tx=mpN(s[0],24,WORLD-24,r.tx);r.ty=mpN(s[1],24,WORLD-24,r.ty);r.mv=f&1;r.down=f&2?1:0;r.dash=f&4?1:0;r.face=f&8?1:-1;r.hp=mpN(s[3],0,255,255)/255;r.sa=mpN(s[5],-7,7,0);r.last=performance.now();r.dt=r.down?Math.round(mpN(s[3],0,MPDT,0)):0;if(!r.down)r.dnT=0;else if(!r.dnT)r.dnT=r.last;
  const sn=s[4]&255,pn=s[7]&255,em=Math.round(mpN(s[6],0,EMOTES.length,0)),col=(POWERS[r.p.look.power]||POWERS.fire).col;
  if(r.sn>=0&&sn!==r.sn&&!r.down&&G.fx.length<420){const a=mpN(s[5],-7,7,0);line(r.x+Math.cos(a)*18,r.y-6+Math.sin(a)*18,r.x+Math.cos(a)*230,r.y-6+Math.sin(a)*230,col,.14,3)}r.sn=sn;
  if(r.pn>=0&&pn!==r.pn&&!r.down){ring(r.x,r.y,20,250,col,.6,10);ring(r.x,r.y,10,170,'#ffffff',.4,4)}r.pn=pn;
@@ -14467,16 +14489,18 @@ function mpSnap(now){const e=[],b=[],pl=[[MP.slot].concat(mpMyState())];MP.ids=n
  for(const q of G.en){if(q.dead)continue;if(!q.mid)q.mid=++MP.eid;MP.ids.set(q.mid,q);const ti=q.boss?-1:MPT.indexOf(q.type);if(ti<0&&!q.boss)continue;e.push([q.mid,ti,Math.round(q.x),Math.round(q.y),Math.max(0,Math.min(255,Math.ceil(q.hp/q.max*255))),(q.frz>0?1:0)|(q.stun>0?2:0)])}
  MP.gh=MP.gh.filter(g=>now-g[6]<700);for(const g of MP.gh){if(e.length>=128)break;e.push(g.slice(0,6))}e.sort((a,b)=>a[0]-b[0]);
  for(const q of G.eb){if(!q.mid){q.mid=++MP.bid;q.mt=now}if(now-q.mt<450&&b.length<90)b.push([q.mid,Math.round(q.x),Math.round(q.y),Math.round(q.vx),Math.round(q.vy),q.r,Math.round(q.dmg*10)/10,q.col])}
- for(const k in MP.rem){const r=MP.rem[k];pl.push([r.slot,Math.round(r.tx),Math.round(r.ty),(r.mv?1:0)|(r.down||now-r.last>=4000?2:0)|(r.dash?4:0)|(r.face>0?8:0),Math.round(r.hp*255),r.sn<0?0:r.sn,r.sa||0,r.em,r.pn<0?0:r.pn])}
+ for(const k in MP.rem){const r=MP.rem[k];pl.push([r.slot,Math.round(r.tx),Math.round(r.ty),(r.mv?1:0)|(r.down||now-r.last>=4000?2:0)|(r.dash?4:0)|(r.face>0?8:0),!r.down&&now-r.last>=4000?0:Math.round(r.hp*255),r.sn<0?0:r.sn,r.sa||0,r.em,r.pn<0?0:r.pn])}
  return {t:'s',q:++MP.sq,w:G.wave,f:G.inter>0?1:0,e,b,p:pl}}
 function mpPupMake(id,ti,x,y){let e=null;
- if(ti===-1){if(G.bossRef||MP.bossW[G.wave]||(G.wave!==5&&G.wave!==10))return null;MP.bossW[G.wave]=1;spawnBoss();e=G.bossRef;if(!e)return null;e.x=x;e.y=y;G.bossOn=1;banner('WARNING · BOSS','#ff4d6d');sfx('boss')}
+ if(ti===-1){if(G.bossRef||MP.bossW[G.wave]||(G.mpInf?G.wave%5!==0:G.wave!==5&&G.wave!==10))return null;MP.bossW[G.wave]=1;spawnBoss();e=G.bossRef;if(!e)return null;e.x=x;e.y=y;G.bossOn=1;banner('WARNING · BOSS','#ff4d6d');sfx('boss')}
  else{const type=MPT[ti];if(!type||MP.pm.size>=110)return null;const n=G.en.length;spawnEnemy(type,x,y);e=G.en[n];if(!e)return null;e.mpSpd0=e.spd;e.spd=0;e.noShoot=1}
  e.mid=id;e.pup=1;e.mpD=0;e.mpS=0;e.mpDt=-9;e.mpSt=-9;e.tx=x;e.ty=y;MP.pm.set(id,e);return e}
-function mpPupGone(e){MP.pm.delete(e.mid);e.pup=0;e.mpGone=1;if(e.dead)return;const now=performance.now();MP.kb=Math.min(80,MP.kb+(now-MP.kbT)/1000*25);MP.kbT=now;
- if(MP.kb<1||MP.kills>=2500){e.dead=1;if(e.boss){G.bossRef=null;HD.boss.classList.remove('on')}return}MP.kb--;MP.kills++;e.hp=0;kill(e)}
+function mpPupGone(e){MP.pm.delete(e.mid);e.pup=0;e.mpGone=1;if(e.dead)return;const now=performance.now();MP.kb=Math.min(80,MP.kb+(now-MP.kbT)/1000*(G.mpInf?6:25));MP.kbT=now;
+ if(MP.kb<1||MP.kills>=(G.mpInf?400+4*G.wave*(2*G.wave+10):2500)){e.dead=1;if(e.boss){G.bossRef=null;HD.boss.classList.remove('on')}return}MP.kb--;MP.kills++;e.hp=0;kill(e)}
+/* the soonest a wave can start, in seconds: 8 s a wave, and longer for the big waves of Infinite mode */
+const mpWaveT=w=>w<=12?8*(w-1):88+3*(w-12)+.225*(w*(w-1)-132);
 function mpOnSnap(m){const q=mpN(m.q,0,1e9,0);if(q<=MP.sq||G.over)return;MP.sq=q;const now=performance.now();MP.hostT=now;MP.lag=0;
- const w=Math.round(mpN(m.w,1,G.sec.waves,1));if(w>G.wave&&w<=1+Math.floor((now-MP.t0)/8000)){G.wave=w;G.bossOn=0;banner('WAVE '+w,G.sec.col);sfx('wave');S.c.maxWave=Math.max(S.c.maxWave,w);hud()}
+ const w=Math.round(mpN(m.w,1,G.mpInf?99999:G.sec.waves,1));if(w>G.wave&&now-MP.t0>=mpWaveT(w)*1000){G.wave=w;G.bossOn=0;banner('WAVE '+w,G.sec.col);sfx('wave');S.c.maxWave=Math.max(S.c.maxWave,w);hud()}
  const it=m.f&1;if(it&&!MP.inter){banner('WAVE CLEAR','#5dff9b');sfx('wave');G.vac=1;if(MP.down)mpRevive();save()}else if(!it&&MP.inter)G.vac=0;MP.inter=it;
  const seen=new Set();
  if(Array.isArray(m.e))for(const a of m.e.slice(0,130)){if(!Array.isArray(a))continue;const id=a[0];if(!Number.isInteger(id)||id<1||id>1e9)continue;const x=mpN(a[2],0,WORLD,null),y=mpN(a[3],0,WORLD,null);if(x===null||y===null)continue;
@@ -14493,7 +14517,13 @@ function mpPre(dt){const p=G.p;
  if(MP.role==='guest'){G.spawnLeft=1;G.spawnT=9;G.inter=0;for(const e of MP.pm.values()){if(!e.boss)e.spd=0;e.noShoot=1;e.vx=e.vy=0}}}
 function mpPost(dt){const p=G.p,now=performance.now(),k=1-Math.exp(-dt*14);G.slowT=0;
  for(const i in MP.rem){const r=MP.rem[i];r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;if(r.emote&&(r.emote.k+=dt/1.6)>=1)r.emote=null}
- if(MP.down){p.hp=0;MP.downT-=dt;if(MP.downT<=0&&mpOthersAlive())mpRevive()}
+ if(MP.down){const rd=G.mpInf?Math.min(.25,(now-MP.dnW)/1000):dt;MP.dnW=now;p.hp=0;MP.downT-=rd;
+  if(!G.mpInf){if(MP.downT<=0&&mpOthersAlive())mpRevive()}
+  else{if(!MP.dead){let near=0;for(const i in MP.rem){const r=MP.rem[i];if(!r.down&&now-r.last<4000&&Math.hypot(r.x-p.x,r.y-p.y)<MPRR){near=1;break}}
+    MP.resc=near?MP.resc+rd:Math.max(0,MP.resc-rd*.5);
+    if(MP.resc>=1.5)mpRevive();
+    else if(MP.downT<=0){MP.dead=1;MP.xT=0;if(MP.role==='host'){mpEndRun(1,MP.slot);return}mpWhy(1,MP.slot)}}
+   if(MP.dead&&MP.role==='guest'&&now-MP.xT>=500){MP.xT=now;mpSend(MP.links.h,{t:'x'})}}}
  if(MP.role==='guest'){
   for(const e of MP.pm.values()){if(e.dead){e.dead=0;if(G.en.indexOf(e)<0)G.en.push(e);e.mpD+=e.max*3;e.mpDt=G.t}e.x+=(e.tx-e.x)*k;e.y+=(e.ty-e.y)*k}
   const L=MP.links.h,gap=L&&L.mode===2?140:66;
@@ -14502,7 +14532,8 @@ function mpPost(dt){const p=G.p,now=performance.now(),k=1-Math.exp(-dt*14);G.slo
  else{mpHostAI(dt);
   if(G.inter>0){if(!MP.inter){MP.inter=1;if(MP.down)mpRevive()}}else MP.inter=0;
   const fast=now-MP.tS>=66,slow=now-(MP.tR||0)>=150;if(fast||slow){const s=mpSnap(now);for(const i in MP.links){const L=MP.links[i];if(L.slot<0)continue;if(L.mode===1&&fast)mpSend(L,s,1);else if(L.mode===2&&slow)mpSend(L,s,1)}if(fast)MP.tS=now;if(slow)MP.tR=now}
-  if(MP.down&&!mpOthersAlive()){mpCast({t:'end',w:0});mpFinish(false);return}}
+  if(MP.down&&!mpOthersAlive()){mpEndRun(3,-1);return}
+  if(G.mpInf)for(const i in MP.rem){const r=MP.rem[i];if(r.down&&r.dnT&&now-r.last<4000&&now-r.dnT>(MPDT+6)*1000){mpEndRun(1,r.slot);return}}}
  mpHudTick()}
 function mpDraw(c){for(const i in MP.rem){const r=MP.rem[i],pl=r.p,col=MPCOL[r.slot];if(!pl)continue;
   c.save();c.globalAlpha=r.down?.35:1;let ok=0;if(pl.lookOk){try{drawHero(c,r.x,r.y,1,mpHeroOpt(pl.look,r));ok=1}catch(e){pl.lookOk=0}}
@@ -14510,21 +14541,29 @@ function mpDraw(c){for(const i in MP.rem){const r=MP.rem[i],pl=r.p,col=MPCOL[r.s
   c.save();c.strokeStyle=col;c.lineWidth=2;c.globalAlpha=.85;c.beginPath();c.ellipse(r.x,r.y+29,21,7,0,0,TAU);c.stroke();c.globalAlpha=1;
   c.font='700 12px Rajdhani, sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.8)';c.strokeText(pl.name,r.x,r.y-50);c.fillStyle=col;c.fillText(pl.name,r.x,r.y-50);
   c.fillStyle='rgba(0,0,0,.65)';c.fillRect(r.x-18,r.y-45,36,4);c.fillStyle=r.down?'#ff4d6d':col;c.fillRect(r.x-18,r.y-45,36*(r.down?1:r.hp),4);
-  if(r.down){c.strokeStyle='#ff4d6d';c.lineWidth=4;c.beginPath();c.moveTo(r.x-11,r.y-15);c.lineTo(r.x+11,r.y+7);c.moveTo(r.x+11,r.y-15);c.lineTo(r.x-11,r.y+7);c.stroke()}c.restore()}}
+  if(r.down){c.strokeStyle='#ff4d6d';c.lineWidth=4;c.beginPath();c.moveTo(r.x-11,r.y-15);c.lineTo(r.x+11,r.y+7);c.moveTo(r.x+11,r.y-15);c.lineTo(r.x-11,r.y+7);c.stroke()}c.restore();
+  if(r.down&&G.mpInf){const nr=!MP.down&&Math.hypot(G.p.x-r.x,G.p.y-r.y)<MPRR;c.save();c.setLineDash([9,8]);c.lineWidth=3;c.strokeStyle=nr?'#5dff9b':'#ffd166';c.globalAlpha=.6+.3*Math.sin(G.t*7);c.beginPath();c.arc(r.x,r.y,MPRR,0,TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1;
+   if(r.dt>0){c.font='900 22px Orbitron, sans-serif';c.textAlign='center';c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(r.dt,r.x,r.y-64);c.fillStyle=r.dt<=5?'#ff4d6d':'#ffd166';c.fillText(r.dt,r.x,r.y-64)}c.restore()}}
+ if(MP.down&&G.mpInf&&!MP.dead){const p=G.p;c.save();c.setLineDash([9,8]);c.lineWidth=3;c.strokeStyle=MP.resc>0?'#5dff9b':'#ffd166';c.globalAlpha=.6+.3*Math.sin(G.t*7);c.beginPath();c.arc(p.x,p.y,MPRR,0,TAU);c.stroke();c.setLineDash([]);
+  if(MP.resc>0){c.globalAlpha=1;c.lineWidth=5;c.strokeStyle='#5dff9b';c.beginPath();c.arc(p.x,p.y,MPRR,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,MP.resc/1.5));c.stroke()}c.restore()}}
 function mpArrows(){const c=cx;c.setTransform(DPR,0,0,DPR,0,0);for(const i in MP.rem){const r=MP.rem[i],bx=(r.x-G.cam.x)*ZOOM+W/2,by=(r.y-G.cam.y)*ZOOM+H/2;if(bx>=0&&bx<=W&&by>=0&&by<=H)continue;
-  const a=Math.atan2(by-H/2,bx-W/2),ex=clamp(W/2+Math.cos(a)*W,26,W-26),ey=clamp(H/2+Math.sin(a)*H,96,H-26);c.save();c.translate(ex,ey);c.rotate(a);c.globalAlpha=r.down?.5:.95;c.fillStyle=MPCOL[r.slot];c.beginPath();c.moveTo(13,0);c.lineTo(-7,-8);c.lineTo(-3,0);c.lineTo(-7,8);c.closePath();c.fill();c.restore()}}
+  const a=Math.atan2(by-H/2,bx-W/2),ex=clamp(W/2+Math.cos(a)*W,26,W-26),ey=clamp(H/2+Math.sin(a)*H,96,H-26);c.save();c.translate(ex,ey);c.rotate(a);const sos=r.down&&G.mpInf;c.globalAlpha=sos?.65+.35*Math.sin(G.t*8):r.down?.5:.95;c.fillStyle=sos?'#ff4d6d':MPCOL[r.slot];c.beginPath();c.moveTo(13,0);c.lineTo(-7,-8);c.lineTo(-3,0);c.lineTo(-7,8);c.closePath();c.fill();c.restore()}}
 /* team panel: names go in with textContent only */
 function mpHudBuild(){mpHudClear();if(!mpLive())return;const t=document.createElement('div');t.id='mpTeam';for(const i in MP.rem){const r=MP.rem[i],row=document.createElement('div');row.className='mpt';row.style.setProperty('--c',MPCOL[r.slot]);
   const b=document.createElement('b');b.setAttribute('translate','no');b.textContent=r.p?r.p.name:'';const bar=document.createElement('i'),f=document.createElement('u'),em=document.createElement('em');bar.appendChild(f);row.append(b,bar,em);r.el=row;r.elF=f;r.elS=em;r.shown=null;t.appendChild(row)}
  const hl=document.querySelector('#s-game .hud .hl');if(hl)hl.appendChild(t);const m=document.createElement('div');m.id='mpMsg';const hc=document.querySelector('#s-game .hud .hc');if(hc)hc.appendChild(m);MP.hudT=0;MP.msgTx=null;mpHudTick(1)}
 function mpHudClear(){for(const id of['mpTeam','mpMsg']){const e=document.getElementById(id);if(e)e.remove()}}
 function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0)<200)return;MP.hudT=now;
- for(const i in MP.rem){const r=MP.rem[i];if(!r.el)continue;const dn=r.down||now-r.last>=4000,key=(dn?'d':'u')+Math.round(r.hp*20);if(key===r.shown)continue;r.shown=key;r.el.classList.toggle('dn',!!dn);r.elF.style.width=(dn?100:Math.round(r.hp*100))+'%';const tx=dn?'DOWN':'';if(r.elS.textContent!==tx)r.elS.textContent=tx}
- const m=document.getElementById('mpMsg');if(!m)return;let tx='';if(MP.down)tx='YOU ARE DOWN'+(mpOthersAlive()?' · '+Math.max(1,Math.ceil(MP.downT)):'');else if(MP.lag&&MP.role==='guest')tx='Waiting for the host';
+ for(const i in MP.rem){const r=MP.rem[i];if(!r.el)continue;const dn=r.down||now-r.last>=4000,cd=G.mpInf&&r.down&&r.dt>0?r.dt:0,key=(dn?'d'+cd:'u')+Math.round(r.hp*20);if(key===r.shown)continue;r.shown=key;r.el.classList.toggle('dn',!!dn);r.elF.style.width=(dn?100:Math.round(r.hp*100))+'%';const tx=dn?'DOWN'+(cd?' · '+cd:''):'';if(r.elS.textContent!==tx)r.elS.textContent=tx}
+ const m=document.getElementById('mpMsg');if(!m)return;let tx='';if(MP.down)tx='YOU ARE DOWN'+(mpOthersAlive()?' · '+Math.max(1,Math.ceil(MP.downT)):'');else if(MP.lag&&MP.role==='guest')tx='Waiting for the host';else if(G.mpInf){for(const i in MP.rem){const r=MP.rem[i];if(r.down&&now-r.last<4000){tx='A teammate is down. Stand next to them.';break}}}
  if(MP.msgTx!==tx){MP.msgTx=tx;m.textContent=tx}m.classList.toggle('on',!!tx)}
 
 /* ---------- engine hooks: they only act inside a live team mission ---------- */
-{const _e=eLevel;eLevel=function(){return G&&G.sec.mp?Math.max(1,(MP.on&&MP.baseL||S.level)*.8)+(G.wave-1)*1.2:_e()}}
+{const _e=eLevel;eLevel=function(){return G&&G.sec.mp?Math.max(1,(MP.on&&MP.baseL||S.level)*.8)+(G.wave-1)*1.2+(G.mpInf&&G.wave>10?(G.wave-10)*.8:0):_e()}}
+/* the wave line shows an infinity mark in Infinite mode (drawn by CSS, so it adds no text to translate) */
+{const _h=hud;hud=function(){_h();const on=!!(G&&G.mpInf);if(HD.wave.classList.contains('mpI')!==on)HD.wave.classList.toggle('mpI',on)}}
+/* Infinite mode keeps the normal mission's order of new enemy types in the first waves */
+{const _p=pool;pool=function(){if(!G||!G.mpInf)return _p();const s=G.sec;s.endless=0;try{return _p()}finally{s.endless=1}}}
 {const _n=nextWave;nextWave=function(){if(!mpLive())return _n();
  if(MP.role==='guest'){if(!G.wave){G.wave=1;G.bossOn=0;banner('WAVE 1',G.sec.col);sfx('wave');S.c.maxWave=Math.max(S.c.maxWave,1);hud()}G.spawnLeft=1;G.spawnT=9;return}
  _n();if(!G||G.over||!mpLive())return;G.spawnLeft=Math.max(1,Math.round(G.spawnLeft*(1+.6*(mpCount()-1))))}}
@@ -14547,13 +14586,14 @@ function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0
  if(abort){MP.st='done';mpHudClear();mpReset();return _e(win,abort)}
  if(win){if(MP.role==='guest')return;mpCast(mpSnap(performance.now()));mpCast({t:'end',w:1});mpFinish(true);return}
  if(MP.down)return;if(mpOthersAlive()){mpGoDown();return}
- if(MP.role==='host'){mpCast({t:'end',w:0});mpFinish(false);return}
+ if(MP.role==='host'){mpEndRun(3,-1);return}
  mpGoDown()}}
 /* the pause button opens the menu, but a shared fight cannot stop */
 {const _p=pause;pause=function(){const h=HD.pause.querySelector('h2');let n=$('#mpPNote');
- if(!mpLive()||G.over){if(h&&MP.pTxt){h.textContent='Paused';MP.pTxt=0}if(n)n.style.display='none';return _p()}
+ let r=$('#mpPRule');if(!mpLive()||G.over){if(h&&MP.pTxt){h.textContent='Paused';MP.pTxt=0}if(n)n.style.display='none';if(r)r.style.display='none';return _p()}
  if(HD.pause.classList.contains('on')){resume();return}
  if(!n){n=document.createElement('p');n.id='mpPNote';n.textContent='The fight goes on while this menu is open.';if(h)h.after(n)}n.style.display='block';if(h){h.textContent='Team menu';MP.pTxt=1}
+ if(!r){r=document.createElement('div');r.id='mpPRule';n.after(r)}r.textContent='';if(G.mpInf)for(const t of[MP.n0>2?MPR4:MPR2].concat(MP.role==='host'?['If the host leaves, the run ends for everyone.']:[])){const d=document.createElement('p');d.textContent=t;r.appendChild(d)}r.style.display=G.mpInf?'block':'none';
  MP.menu=1;HD.pause.classList.add('on');pauseBtns();aim.on=0;joy.id=null;HD.joy.style.display='none';for(const k in keys)keys[k]=0}}
 {const _r=resume;resume=function(){MP.menu=0;return _r()}}
 /* Multiplayer strings: MPK is the English source, one line per key. Each MPI18 block has one line per MPK line, in the same order (same rule as I18K/I18T). */
@@ -14622,10 +14662,29 @@ The host left. You can finish the mission on your own.
 TEAM OF {0}
 YOU ARE DOWN
 BACK IN THE FIGHT
+Infinite mode
+The mission has 10 waves.
+Waves never stop and get harder. A boss comes every 5 waves.
+The run ends when a player dies or leaves the mission.
+The run ends when a player dies or when 2 players have left the mission.
+A player who goes down has 15 seconds. A teammate must stand next to them to bring them back, or the run ends.
+If the host leaves, the run ends for everyone.
+Only the host can change this.
+Run over
+{0} was not rescued in time.
+You were not rescued in time.
+The whole team went down.
+Your teammate left the mission.
+Two players left the mission.
+The host left the mission.
+The connection to the host was lost.
+The run ends if one more player leaves.
+A teammate is down. Stand next to them.
 DOWN
 Waiting for the host
 The fight goes on while this menu is open.
 Team menu`.split('\n');
+I18P.unshift([/^(.{1,14}) was not rescued in time\.$/,MPK[74],1]);
 const MPI18={
 ar:`العب مهمة واحدة كفريق مع 2 إلى 4 أصدقاء عبر الإنترنت. كل لاعب يستخدم هاتفه أو حاسوبه.
 العبوا معًا
@@ -14692,6 +14751,24 @@ ar:`العب مهمة واحدة كفريق مع 2 إلى 4 أصدقاء عبر 
 فريق من {0}
 لقد سقطت
 عدت إلى القتال
+الوضع اللانهائي
+المهمة تتكون من 10 موجات.
+الموجات لا تتوقف وتزداد صعوبة. يظهر زعيم كل 5 موجات.
+تنتهي الجولة عندما يموت لاعب أو يغادر المهمة.
+تنتهي الجولة عندما يموت لاعب أو عندما يغادر لاعبان المهمة.
+اللاعب الذي يسقط لديه 15 ثانية. يجب أن يقف زميل بجانبه ليعيده، وإلا تنتهي الجولة.
+إذا غادر المضيف، تنتهي الجولة للجميع.
+المضيف فقط يستطيع تغيير هذا.
+انتهت الجولة
+لم يتم إنقاذ {0} في الوقت المناسب.
+لم يتم إنقاذك في الوقت المناسب.
+سقط الفريق كله.
+زميلك غادر المهمة.
+غادر لاعبان المهمة.
+المضيف غادر المهمة.
+انقطع الاتصال بالمضيف.
+تنتهي الجولة إذا غادر لاعب آخر.
+سقط أحد زملائك. قف بجانبه.
 سقط
 بانتظار المضيف
 القتال مستمر وهذه القائمة مفتوحة.
@@ -14761,6 +14838,24 @@ he:`שחקו משימה אחת כצוות עם 2 עד 4 חברים ברשת. כ�
 צוות של {0}
 נפלתם
 חזרתם לקרב
+מצב אינסופי
+במשימה יש 10 גלים.
+הגלים לא נגמרים ונעשים קשים יותר. בוס מגיע כל 5 גלים.
+הריצה נגמרת כששחקן מת או עוזב את המשימה.
+הריצה נגמרת כששחקן מת או כש-2 שחקנים עזבו את המשימה.
+לשחקן שנפל יש 15 שניות. חבר לצוות צריך לעמוד לידו כדי להחזיר אותו, אחרת הריצה נגמרת.
+אם המארח עוזב, הריצה נגמרת לכולם.
+רק המארח יכול לשנות את זה.
+הריצה הסתיימה
+{0} לא חולץ בזמן.
+לא חולצתם בזמן.
+כל הצוות נפל.
+החבר שלכם לצוות עזב את המשימה.
+שני שחקנים עזבו את המשימה.
+המארח עזב את המשימה.
+החיבור למארח אבד.
+הריצה תיגמר אם שחקן נוסף יעזוב.
+חבר לצוות נפל. עמדו לידו.
 נפל
 ממתין למארח
 הקרב נמשך בזמן שהתפריט הזה פתוח.
@@ -14830,6 +14925,24 @@ fa:`یک مأموریت را به‌صورت تیمی با ۲ تا ۴ دوست �
 تیم {0} نفره
 از پا افتادید
 برگشتید به نبرد
+حالت بی‌پایان
+مأموریت ۱۰ موج دارد.
+موج‌ها تمام نمی‌شوند و سخت‌تر می‌شوند. هر ۵ موج یک غول می‌آید.
+بازی وقتی تمام می‌شود که یک بازیکن بمیرد یا مأموریت را ترک کند.
+بازی وقتی تمام می‌شود که یک بازیکن بمیرد یا ۲ بازیکن مأموریت را ترک کنند.
+بازیکنی که از پا می‌افتد ۱۵ ثانیه وقت دارد. یک هم‌تیمی باید کنارش بایستد تا او را برگرداند، وگرنه بازی تمام می‌شود.
+اگر میزبان برود، بازی برای همه تمام می‌شود.
+فقط میزبان می‌تواند این را تغییر دهد.
+بازی تمام شد
+{0} به‌موقع نجات داده نشد.
+به‌موقع نجات داده نشدید.
+همهٔ تیم از پا افتادند.
+هم‌تیمی شما مأموریت را ترک کرد.
+دو بازیکن مأموریت را ترک کردند.
+میزبان مأموریت را ترک کرد.
+اتصال به میزبان قطع شد.
+اگر یک بازیکن دیگر برود، بازی تمام می‌شود.
+یک هم‌تیمی از پا افتاده است. کنارش بایستید.
 از پا افتاده
 در انتظار میزبان
 تا وقتی این منو باز است، نبرد ادامه دارد.
@@ -14899,6 +15012,24 @@ El anfitrión se fue. Puedes terminar la misión por tu cuenta.
 EQUIPO DE {0}
 HAS CAÍDO
 DE VUELTA AL COMBATE
+Modo infinito
+La misión tiene 10 oleadas.
+Las oleadas no paran y son cada vez más difíciles. Llega un jefe cada 5 oleadas.
+La partida termina cuando un jugador muere o abandona la misión.
+La partida termina cuando un jugador muere o cuando 2 jugadores han abandonado la misión.
+Un jugador caído tiene 15 segundos. Un compañero debe ponerse a su lado para levantarlo, o la partida termina.
+Si el anfitrión se va, la partida termina para todos.
+Solo el anfitrión puede cambiar esto.
+Partida terminada
+{0} no fue rescatado a tiempo.
+No te rescataron a tiempo.
+Todo el equipo ha caído.
+Tu compañero abandonó la misión.
+Dos jugadores abandonaron la misión.
+El anfitrión abandonó la misión.
+Se perdió la conexión con el anfitrión.
+La partida termina si se va un jugador más.
+Un compañero ha caído. Ponte a su lado.
 CAÍDO
 Esperando al anfitrión
 El combate sigue mientras este menú está abierto.
@@ -14968,6 +15099,24 @@ L'hôte est parti. Vous pouvez terminer la mission seul.
 ÉQUIPE DE {0}
 VOUS ÊTES À TERRE
 DE RETOUR AU COMBAT
+Mode infini
+La mission compte 10 vagues.
+Les vagues ne s'arrêtent jamais et deviennent plus difficiles. Un boss arrive toutes les 5 vagues.
+La partie se termine quand un joueur meurt ou quitte la mission.
+La partie se termine quand un joueur meurt ou quand 2 joueurs ont quitté la mission.
+Un joueur à terre a 15 secondes. Un coéquipier doit se placer à côté de lui pour le relever, sinon la partie se termine.
+Si l'hôte part, la partie se termine pour tout le monde.
+Seul l'hôte peut changer ce réglage.
+Partie terminée
+{0} n'a pas été secouru à temps.
+Vous n'avez pas été secouru à temps.
+Toute l'équipe est à terre.
+Votre coéquipier a quitté la mission.
+Deux joueurs ont quitté la mission.
+L'hôte a quitté la mission.
+La connexion avec l'hôte a été perdue.
+La partie se termine si un joueur de plus s'en va.
+Un coéquipier est à terre. Placez-vous à côté de lui.
 À TERRE
 En attente de l'hôte
 Le combat continue pendant que ce menu est ouvert.
@@ -15037,6 +15186,24 @@ Der Gastgeber ist gegangen. Du kannst die Mission allein beenden.
 TEAM AUS {0}
 DU BIST AM BODEN
 ZURÜCK IM KAMPF
+Endlosmodus
+Die Mission hat 10 Wellen.
+Die Wellen hören nie auf und werden schwerer. Alle 5 Wellen kommt ein Boss.
+Der Lauf endet, wenn ein Spieler stirbt oder die Mission verlässt.
+Der Lauf endet, wenn ein Spieler stirbt oder wenn 2 Spieler die Mission verlassen haben.
+Ein Spieler am Boden hat 15 Sekunden. Ein Mitspieler muss sich neben ihn stellen, um ihn zurückzuholen, sonst endet der Lauf.
+Wenn der Gastgeber geht, endet der Lauf für alle.
+Nur der Gastgeber kann das ändern.
+Lauf beendet
+{0} wurde nicht rechtzeitig gerettet.
+Du wurdest nicht rechtzeitig gerettet.
+Das ganze Team ist am Boden.
+Dein Mitspieler hat die Mission verlassen.
+Zwei Spieler haben die Mission verlassen.
+Der Gastgeber hat die Mission verlassen.
+Die Verbindung zum Gastgeber wurde getrennt.
+Der Lauf endet, wenn noch ein Spieler geht.
+Ein Mitspieler ist am Boden. Stell dich neben ihn.
 AM BODEN
 Warte auf den Gastgeber
 Der Kampf geht weiter, solange dieses Menü offen ist.
@@ -15106,6 +15273,24 @@ O anfitrião saiu. Você pode terminar a missão por conta própria.
 EQUIPE DE {0}
 VOCÊ CAIU
 DE VOLTA À LUTA
+Modo infinito
+A missão tem 10 ondas.
+As ondas não param e ficam mais difíceis. Um chefe aparece a cada 5 ondas.
+A partida termina quando um jogador morre ou sai da missão.
+A partida termina quando um jogador morre ou quando 2 jogadores saíram da missão.
+Um jogador caído tem 15 segundos. Um colega precisa ficar ao lado dele para trazê-lo de volta, ou a partida termina.
+Se o anfitrião sair, a partida termina para todos.
+Só o anfitrião pode mudar isto.
+Partida encerrada
+{0} não foi resgatado a tempo.
+Você não foi resgatado a tempo.
+A equipe inteira caiu.
+Seu colega saiu da missão.
+Dois jogadores saíram da missão.
+O anfitrião saiu da missão.
+A conexão com o anfitrião foi perdida.
+A partida termina se mais um jogador sair.
+Um colega caiu. Fique ao lado dele.
 CAÍDO
 Aguardando o anfitrião
 A luta continua enquanto este menu está aberto.
@@ -15175,6 +15360,24 @@ L'host se n'è andato. Puoi finire la missione da solo.
 SQUADRA DI {0}
 SEI A TERRA
 DI NUOVO IN BATTAGLIA
+Modalità infinita
+La missione ha 10 ondate.
+Le ondate non finiscono mai e diventano più difficili. Ogni 5 ondate arriva un boss.
+La partita finisce quando un giocatore muore o lascia la missione.
+La partita finisce quando un giocatore muore o quando 2 giocatori hanno lasciato la missione.
+Un giocatore a terra ha 15 secondi. Un compagno deve mettersi accanto a lui per rialzarlo, altrimenti la partita finisce.
+Se l'host se ne va, la partita finisce per tutti.
+Solo l'host può cambiare questa impostazione.
+Partita finita
+{0} non è stato soccorso in tempo.
+Non sei stato soccorso in tempo.
+Tutta la squadra è a terra.
+Il tuo compagno ha lasciato la missione.
+Due giocatori hanno lasciato la missione.
+L'host ha lasciato la missione.
+La connessione con l'host è stata persa.
+La partita finisce se se ne va un altro giocatore.
+Un compagno è a terra. Mettiti accanto a lui.
 A TERRA
 In attesa dell'host
 Il combattimento continua mentre questo menu è aperto.
@@ -15244,6 +15447,24 @@ De host is weg. Je kunt de missie alleen afmaken.
 TEAM VAN {0}
 JE LIGT NEER
 TERUG IN HET GEVECHT
+Oneindige modus
+De missie heeft 10 golven.
+De golven stoppen nooit en worden moeilijker. Elke 5 golven komt er een baas.
+De ronde eindigt als een speler sterft of de missie verlaat.
+De ronde eindigt als een speler sterft of als 2 spelers de missie hebben verlaten.
+Een speler die neer ligt heeft 15 seconden. Een teamgenoot moet naast hem gaan staan om hem terug te halen, anders eindigt de ronde.
+Als de host weggaat, eindigt de ronde voor iedereen.
+Alleen de host kan dit veranderen.
+Ronde voorbij
+{0} is niet op tijd gered.
+Je bent niet op tijd gered.
+Het hele team ligt neer.
+Je teamgenoot heeft de missie verlaten.
+Twee spelers hebben de missie verlaten.
+De host heeft de missie verlaten.
+De verbinding met de host is verbroken.
+De ronde eindigt als er nog een speler weggaat.
+Een teamgenoot ligt neer. Ga naast hem staan.
 NEER
 Wachten op de host
 Het gevecht gaat door terwijl dit menu open is.
@@ -15313,6 +15534,24 @@ Gospodarz wyszedł. Możesz dokończyć misję samodzielnie.
 DRUŻYNA: {0}
 LEŻYSZ
 WRACASZ DO WALKI
+Tryb nieskończony
+Misja ma 10 fal.
+Fale nigdy się nie kończą i są coraz trudniejsze. Co 5 fal pojawia się boss.
+Rozgrywka kończy się, gdy gracz zginie lub opuści misję.
+Rozgrywka kończy się, gdy gracz zginie lub gdy 2 graczy opuści misję.
+Gracz, który leży, ma 15 sekund. Ktoś z drużyny musi stanąć obok niego, żeby go podnieść, inaczej rozgrywka się kończy.
+Jeśli gospodarz wyjdzie, rozgrywka kończy się dla wszystkich.
+Tylko gospodarz może to zmienić.
+Koniec rozgrywki
+{0} nie doczekał się ratunku na czas.
+Nikt nie zdążył cię uratować.
+Cała drużyna leży.
+Twój towarzysz opuścił misję.
+Dwóch graczy opuściło misję.
+Gospodarz opuścił misję.
+Utracono połączenie z gospodarzem.
+Rozgrywka skończy się, jeśli wyjdzie jeszcze jeden gracz.
+Ktoś z drużyny leży. Stań obok niego.
 LEŻY
 Czekanie na gospodarza
 Walka trwa, gdy to menu jest otwarte.
@@ -15382,6 +15621,24 @@ ru:`Пройдите одну миссию командой с 2–4 друзь�
 КОМАНДА: {0}
 ВЫ ВЫБЫЛИ
 СНОВА В БОЮ
+Бесконечный режим
+В миссии 10 волн.
+Волны не заканчиваются и становятся сложнее. Каждые 5 волн приходит босс.
+Забег заканчивается, когда игрок погибает или покидает миссию.
+Забег заканчивается, когда игрок погибает или когда 2 игрока покинули миссию.
+У выбывшего игрока есть 15 секунд. Товарищ должен встать рядом, чтобы вернуть его, иначе забег заканчивается.
+Если хозяин уйдёт, забег закончится для всех.
+Это может изменить только хозяин.
+Забег окончен
+{0}: помощь не успела вовремя.
+Вас не успели спасти.
+Вся команда выбыла.
+Ваш товарищ покинул миссию.
+Два игрока покинули миссию.
+Хозяин покинул миссию.
+Связь с хозяином потеряна.
+Забег закончится, если уйдёт ещё один игрок.
+Товарищ выбыл. Встаньте рядом с ним.
 ВЫБЫЛ
 Ждём хозяина
 Бой продолжается, пока это меню открыто.
@@ -15451,6 +15708,24 @@ uk:`Пройдіть одну місію командою з 2–4 друзям�
 КОМАНДА: {0}
 ВИ ВИБУЛИ
 ЗНОВУ В БОЮ
+Нескінченний режим
+У місії 10 хвиль.
+Хвилі не закінчуються і стають складнішими. Кожні 5 хвиль приходить бос.
+Забіг закінчується, коли гравець гине або покидає місію.
+Забіг закінчується, коли гравець гине або коли 2 гравці покинули місію.
+Гравець, який вибув, має 15 секунд. Товариш має стати поруч, щоб повернути його, інакше забіг закінчується.
+Якщо господар піде, забіг закінчиться для всіх.
+Це може змінити лише господар.
+Забіг закінчено
+{0}: допомога не встигла вчасно.
+Вас не встигли врятувати.
+Уся команда вибула.
+Ваш товариш покинув місію.
+Два гравці покинули місію.
+Господар покинув місію.
+Зв'язок із господарем втрачено.
+Забіг закінчиться, якщо піде ще один гравець.
+Товариш вибув. Станьте поруч із ним.
 ВИБУВ
 Чекаємо на господаря
 Бій триває, поки це меню відкрите.
@@ -15520,6 +15795,24 @@ Oda sahibi ayrıldı. Görevi tek başına bitirebilirsin.
 {0} KİŞİLİK TAKIM
 YERE DÜŞTÜN
 SAVAŞA DÖNDÜN
+Sonsuz mod
+Görevde 10 dalga var.
+Dalgalar hiç bitmez ve giderek zorlaşır. Her 5 dalgada bir boss gelir.
+Bir oyuncu ölünce veya görevi bırakınca oyun biter.
+Bir oyuncu ölünce veya 2 oyuncu görevi bırakınca oyun biter.
+Yere düşen oyuncunun 15 saniyesi var. Bir takım arkadaşı onu kaldırmak için yanında durmalı, yoksa oyun biter.
+Oda sahibi ayrılırsa oyun herkes için biter.
+Bunu yalnızca oda sahibi değiştirebilir.
+Oyun bitti
+{0} zamanında kurtarılamadı.
+Zamanında kurtarılamadın.
+Bütün takım yere düştü.
+Takım arkadaşın görevi bıraktı.
+İki oyuncu görevi bıraktı.
+Oda sahibi görevi bıraktı.
+Oda sahibiyle bağlantı koptu.
+Bir oyuncu daha ayrılırsa oyun biter.
+Bir takım arkadaşın yerde. Yanında dur.
 YERDE
 Oda sahibi bekleniyor
 Bu menü açıkken savaş devam eder.
@@ -15589,6 +15882,24 @@ Online παιχνίδι με φίλους
 ΟΜΑΔΑ ΤΩΝ {0}
 ΕΙΣΤΕ ΕΚΤΟΣ ΜΑΧΗΣ
 ΠΙΣΩ ΣΤΗ ΜΑΧΗ
+Ατελείωτη λειτουργία
+Η αποστολή έχει 10 κύματα.
+Τα κύματα δεν σταματούν και γίνονται πιο δύσκολα. Κάθε 5 κύματα έρχεται ένα αφεντικό.
+Το παιχνίδι τελειώνει όταν ένας παίκτης πεθάνει ή φύγει από την αποστολή.
+Το παιχνίδι τελειώνει όταν ένας παίκτης πεθάνει ή όταν 2 παίκτες φύγουν από την αποστολή.
+Ένας παίκτης εκτός μάχης έχει 15 δευτερόλεπτα. Ένας συμπαίκτης πρέπει να σταθεί δίπλα του για να τον επαναφέρει, αλλιώς το παιχνίδι τελειώνει.
+Αν φύγει ο οικοδεσπότης, το παιχνίδι τελειώνει για όλους.
+Μόνο ο οικοδεσπότης μπορεί να το αλλάξει.
+Τέλος παιχνιδιού
+{0}: η βοήθεια δεν έφτασε εγκαίρως.
+Δεν σας έσωσαν εγκαίρως.
+Όλη η ομάδα είναι εκτός μάχης.
+Ο συμπαίκτης σας έφυγε από την αποστολή.
+Δύο παίκτες έφυγαν από την αποστολή.
+Ο οικοδεσπότης έφυγε από την αποστολή.
+Η σύνδεση με τον οικοδεσπότη χάθηκε.
+Το παιχνίδι τελειώνει αν φύγει ακόμη ένας παίκτης.
+Ένας συμπαίκτης είναι εκτός μάχης. Σταθείτε δίπλα του.
 ΕΚΤΟΣ ΜΑΧΗΣ
 Αναμονή για τον οικοδεσπότη
 Η μάχη συνεχίζεται όσο αυτό το μενού είναι ανοιχτό.
@@ -15658,6 +15969,24 @@ Hostitel odešel. Misi můžete dokončit sami.
 TÝM: {0}
 JSTE MIMO BOJ
 ZPĚT V BOJI
+Nekonečný režim
+Mise má 10 vln.
+Vlny nikdy nekončí a jsou čím dál těžší. Každých 5 vln přijde boss.
+Hra končí, když hráč zemře nebo opustí misi.
+Hra končí, když hráč zemře nebo když misi opustí 2 hráči.
+Hráč mimo boj má 15 sekund. Spoluhráč se musí postavit vedle něj, aby ho vrátil do hry, jinak hra končí.
+Když hostitel odejde, hra končí pro všechny.
+Tohle může změnit jen hostitel.
+Konec hry
+{0}: pomoc nepřišla včas.
+Nikdo vás nestihl zachránit.
+Celý tým je mimo boj.
+Váš spoluhráč opustil misi.
+Dva hráči opustili misi.
+Hostitel opustil misi.
+Spojení s hostitelem bylo ztraceno.
+Hra skončí, když odejde ještě jeden hráč.
+Spoluhráč je mimo boj. Postavte se vedle něj.
 MIMO BOJ
 Čeká se na hostitele
 Boj pokračuje, i když je tato nabídka otevřená.
@@ -15727,6 +16056,24 @@ Gazda a plecat. Poți termina misiunea pe cont propriu.
 ECHIPĂ DE {0}
 EȘTI LA PĂMÂNT
 ÎNAPOI ÎN LUPTĂ
+Mod infinit
+Misiunea are 10 valuri.
+Valurile nu se opresc și devin tot mai grele. La fiecare 5 valuri vine un boss.
+Runda se termină când un jucător moare sau părăsește misiunea.
+Runda se termină când un jucător moare sau când 2 jucători au părăsit misiunea.
+Un jucător la pământ are 15 secunde. Un coechipier trebuie să stea lângă el ca să-l readucă, altfel runda se termină.
+Dacă gazda pleacă, runda se termină pentru toți.
+Doar gazda poate schimba asta.
+Runda s-a terminat
+{0} nu a fost salvat la timp.
+Nu ai fost salvat la timp.
+Toată echipa este la pământ.
+Coechipierul tău a părăsit misiunea.
+Doi jucători au părăsit misiunea.
+Gazda a părăsit misiunea.
+Conexiunea cu gazda s-a pierdut.
+Runda se termină dacă mai pleacă un jucător.
+Un coechipier este la pământ. Stai lângă el.
 LA PĂMÂNT
 Se așteaptă gazda
 Lupta continuă cât timp acest meniu este deschis.
@@ -15796,6 +16143,24 @@ Värden lämnade. Du kan avsluta uppdraget på egen hand.
 LAG OM {0}
 DU ÄR NERE
 TILLBAKA I STRIDEN
+Oändligt läge
+Uppdraget har 10 vågor.
+Vågorna tar aldrig slut och blir svårare. En boss kommer var 5:e våg.
+Rundan slutar när en spelare dör eller lämnar uppdraget.
+Rundan slutar när en spelare dör eller när 2 spelare har lämnat uppdraget.
+En spelare som är nere har 15 sekunder. En lagkamrat måste ställa sig bredvid för att få tillbaka spelaren, annars slutar rundan.
+Om värden lämnar slutar rundan för alla.
+Bara värden kan ändra detta.
+Rundan är slut
+{0} räddades inte i tid.
+Du räddades inte i tid.
+Hela laget är nere.
+Din lagkamrat lämnade uppdraget.
+Två spelare lämnade uppdraget.
+Värden lämnade uppdraget.
+Anslutningen till värden bröts.
+Rundan slutar om en spelare till lämnar.
+En lagkamrat är nere. Ställ dig bredvid.
 NERE
 Väntar på värden
 Striden fortsätter medan den här menyn är öppen.
@@ -15865,6 +16230,24 @@ zh:`与 2 到 4 位好友在线组队完成一场任务。每位玩家使用自�
 {0} 人小队
 你已倒下
 重返战斗
+无尽模式
+任务共有 10 波。
+敌人一波接一波，越来越难。每 5 波出现一个首领。
+有玩家死亡或离开任务时，本局结束。
+有玩家死亡或有 2 名玩家离开任务时，本局结束。
+倒下的玩家有 15 秒时间。队友必须站到他身边把他救起，否则本局结束。
+如果房主离开，所有人的本局都会结束。
+只有房主可以更改。
+本局结束
+{0} 没有被及时救起。
+你没有被及时救起。
+全队都倒下了。
+你的队友离开了任务。
+两名玩家离开了任务。
+房主离开了任务。
+与房主的连接已断开。
+再有一名玩家离开，本局就会结束。
+有队友倒下了。站到他身边。
 倒下
 正在等待房主
 此菜单打开时战斗仍在继续。
@@ -15934,6 +16317,24 @@ zh:`与 2 到 4 位好友在线组队完成一场任务。每位玩家使用自�
 {0} 人小隊
 你已倒下
 重返戰鬥
+無盡模式
+任務共有 10 波。
+敵人一波接一波，越來越難。每 5 波出現一個首領。
+有玩家死亡或離開任務時，本局結束。
+有玩家死亡或有 2 名玩家離開任務時，本局結束。
+倒下的玩家有 15 秒時間。隊友必須站到他身邊把他救起，否則本局結束。
+如果房主離開，所有人的本局都會結束。
+只有房主可以更改。
+本局結束
+{0} 沒有被及時救起。
+你沒有被及時救起。
+全隊都倒下了。
+你的隊友離開了任務。
+兩名玩家離開了任務。
+房主離開了任務。
+與房主的連線已中斷。
+再有一名玩家離開，本局就會結束。
+有隊友倒下了。站到他身邊。
 倒下
 正在等待房主
 此選單開啟時戰鬥仍在繼續。
@@ -16003,6 +16404,24 @@ ja:`2〜4人の友だちとオンラインでチームを組み、1つのミッ�
 {0}人チーム
 ダウンしました
 戦線復帰
+無限モード
+ミッションは10ウェーブです。
+ウェーブは終わらず、どんどん難しくなります。5ウェーブごとにボスが出ます。
+プレイヤーが死ぬか、ミッションを抜けると終了します。
+プレイヤーが死ぬか、2人がミッションを抜けると終了します。
+ダウンしたプレイヤーの猶予は15秒です。仲間がそばに立って助け起こさないと終了します。
+ホストが抜けると、全員のプレイが終了します。
+変更できるのはホストだけです。
+プレイ終了
+{0} の救助が間に合いませんでした。
+救助が間に合いませんでした。
+チーム全員がダウンしました。
+仲間がミッションを抜けました。
+2人のプレイヤーがミッションを抜けました。
+ホストがミッションを抜けました。
+ホストとの接続が切れました。
+あと1人抜けると終了します。
+仲間がダウンしました。そばに立ってください。
 ダウン
 ホストを待っています
 このメニューを開いている間も戦闘は続きます。
@@ -16072,6 +16491,24 @@ ko:`친구 2~4명과 온라인으로 팀을 이뤄 하나의 임무를 플레이
 {0}인 팀
 쓰러졌습니다
 전투 복귀
+무한 모드
+임무는 10 웨이브입니다.
+웨이브가 끝없이 이어지며 점점 어려워집니다. 5 웨이브마다 보스가 나옵니다.
+플레이어가 죽거나 임무를 떠나면 게임이 끝납니다.
+플레이어가 죽거나 2명이 임무를 떠나면 게임이 끝납니다.
+쓰러진 플레이어에게는 15초가 있습니다. 팀원이 옆에 서서 일으켜야 하며, 그러지 못하면 게임이 끝납니다.
+방장이 나가면 모두의 게임이 끝납니다.
+방장만 바꿀 수 있습니다.
+게임 종료
+{0} 님을 제때 구하지 못했습니다.
+제때 구조되지 못했습니다.
+팀 전원이 쓰러졌습니다.
+팀원이 임무를 떠났습니다.
+플레이어 2명이 임무를 떠났습니다.
+방장이 임무를 떠났습니다.
+방장과의 연결이 끊어졌습니다.
+한 명이 더 나가면 게임이 끝납니다.
+팀원이 쓰러졌습니다. 옆에 서 주세요.
 쓰러짐
 방장을 기다리는 중
 이 메뉴가 열려 있는 동안에도 전투는 계속됩니다.
@@ -16141,6 +16578,24 @@ hi:`2 से 4 दोस्तों के साथ ऑनलाइन एक 
 {0} की टीम
 आप गिर गए
 लड़ाई में वापसी
+अनंत मोड
+मिशन में 10 वेव हैं।
+वेव कभी नहीं रुकतीं और कठिन होती जाती हैं। हर 5 वेव पर एक बॉस आता है।
+जब कोई खिलाड़ी मर जाता है या मिशन छोड़ देता है, तब खेल खत्म हो जाता है।
+जब कोई खिलाड़ी मर जाता है या 2 खिलाड़ी मिशन छोड़ देते हैं, तब खेल खत्म हो जाता है।
+गिरे हुए खिलाड़ी के पास 15 सेकंड होते हैं। उसे वापस लाने के लिए किसी साथी को उसके पास खड़ा होना होगा, नहीं तो खेल खत्म हो जाएगा।
+अगर होस्ट चला जाता है, तो सबके लिए खेल खत्म हो जाता है।
+इसे केवल होस्ट बदल सकता है।
+खेल खत्म
+{0} को समय पर नहीं बचाया गया।
+आपको समय पर नहीं बचाया गया।
+पूरी टीम गिर गई।
+आपके साथी ने मिशन छोड़ दिया।
+दो खिलाड़ियों ने मिशन छोड़ दिया।
+होस्ट ने मिशन छोड़ दिया।
+होस्ट से कनेक्शन टूट गया।
+एक और खिलाड़ी गया तो खेल खत्म हो जाएगा।
+एक साथी गिर गया है। उसके पास खड़े हों।
 गिरा
 होस्ट का इंतज़ार है
 यह मेनू खुला रहने पर भी लड़ाई चलती रहती है।
@@ -16210,6 +16665,24 @@ Tuan rumah pergi. Kamu bisa menyelesaikan misi sendirian.
 TIM BERISI {0}
 KAMU TUMBANG
 KEMBALI BERTARUNG
+Mode tanpa batas
+Misi ini punya 10 gelombang.
+Gelombang tidak pernah berhenti dan makin sulit. Bos datang setiap 5 gelombang.
+Permainan berakhir saat seorang pemain mati atau meninggalkan misi.
+Permainan berakhir saat seorang pemain mati atau saat 2 pemain sudah meninggalkan misi.
+Pemain yang tumbang punya waktu 15 detik. Seorang teman tim harus berdiri di sebelahnya untuk membangunkannya, atau permainan berakhir.
+Jika tuan rumah keluar, permainan berakhir untuk semua.
+Hanya tuan rumah yang bisa mengubah ini.
+Permainan selesai
+{0} tidak tertolong tepat waktu.
+Kamu tidak tertolong tepat waktu.
+Seluruh tim tumbang.
+Teman timmu meninggalkan misi.
+Dua pemain meninggalkan misi.
+Tuan rumah meninggalkan misi.
+Koneksi ke tuan rumah terputus.
+Permainan berakhir jika satu pemain lagi keluar.
+Seorang teman tim tumbang. Berdirilah di sebelahnya.
 TUMBANG
 Menunggu tuan rumah
 Pertarungan terus berjalan selama menu ini terbuka.
@@ -16279,6 +16752,24 @@ Hos telah keluar. Anda boleh menamatkan misi sendirian.
 PASUKAN {0} ORANG
 ANDA TUMBANG
 KEMBALI BERTEMPUR
+Mod tanpa had
+Misi ini ada 10 gelombang.
+Gelombang tidak pernah berhenti dan semakin sukar. Bos datang setiap 5 gelombang.
+Permainan tamat apabila seorang pemain mati atau meninggalkan misi.
+Permainan tamat apabila seorang pemain mati atau apabila 2 pemain telah meninggalkan misi.
+Pemain yang tumbang ada 15 saat. Seorang rakan pasukan mesti berdiri di sebelahnya untuk membangunkannya, jika tidak permainan tamat.
+Jika hos keluar, permainan tamat untuk semua.
+Hanya hos boleh menukar ini.
+Permainan tamat
+{0} tidak sempat diselamatkan.
+Anda tidak sempat diselamatkan.
+Seluruh pasukan tumbang.
+Rakan pasukan anda meninggalkan misi.
+Dua pemain meninggalkan misi.
+Hos meninggalkan misi.
+Sambungan ke hos terputus.
+Permainan tamat jika seorang lagi pemain keluar.
+Seorang rakan pasukan tumbang. Berdiri di sebelahnya.
 TUMBANG
 Menunggu hos
 Pertempuran diteruskan semasa menu ini terbuka.
@@ -16348,6 +16839,24 @@ Chủ phòng đã rời đi. Bạn có thể tự hoàn thành nhiệm vụ.
 ĐỘI {0} NGƯỜI
 BẠN ĐÃ GỤC
 TRỞ LẠI TRẬN ĐẤU
+Chế độ vô tận
+Nhiệm vụ có 10 đợt.
+Các đợt không bao giờ dừng và khó dần. Cứ 5 đợt lại có một trùm.
+Lượt chơi kết thúc khi một người chơi chết hoặc rời nhiệm vụ.
+Lượt chơi kết thúc khi một người chơi chết hoặc khi 2 người chơi đã rời nhiệm vụ.
+Người chơi bị gục có 15 giây. Một đồng đội phải đứng cạnh để cứu dậy, nếu không lượt chơi kết thúc.
+Nếu chủ phòng rời đi, lượt chơi kết thúc với mọi người.
+Chỉ chủ phòng mới đổi được mục này.
+Lượt chơi kết thúc
+{0} không được cứu kịp lúc.
+Bạn không được cứu kịp lúc.
+Cả đội đã gục.
+Đồng đội của bạn đã rời nhiệm vụ.
+Hai người chơi đã rời nhiệm vụ.
+Chủ phòng đã rời nhiệm vụ.
+Mất kết nối với chủ phòng.
+Lượt chơi sẽ kết thúc nếu thêm một người chơi rời đi.
+Một đồng đội đã gục. Hãy đứng cạnh họ.
 ĐÃ GỤC
 Đang chờ chủ phòng
 Trận đấu vẫn tiếp diễn khi menu này đang mở.
@@ -16417,6 +16926,24 @@ th:`เล่นหนึ่งภารกิจเป็นทีมกับ�
 ทีม {0} คน
 คุณล้มลง
 กลับสู่การต่อสู้
+โหมดไม่สิ้นสุด
+ภารกิจนี้มี 10 เวฟ
+เวฟจะมาเรื่อย ๆ และยากขึ้น บอสจะมาทุก 5 เวฟ
+เกมจะจบเมื่อมีผู้เล่นตายหรือออกจากภารกิจ
+เกมจะจบเมื่อมีผู้เล่นตายหรือเมื่อผู้เล่น 2 คนออกจากภารกิจ
+ผู้เล่นที่ล้มมีเวลา 15 วินาที เพื่อนร่วมทีมต้องไปยืนข้าง ๆ เพื่อช่วยให้ลุกขึ้น ไม่เช่นนั้นเกมจะจบ
+ถ้าเจ้าของห้องออก เกมจะจบสำหรับทุกคน
+มีเพียงเจ้าของห้องที่เปลี่ยนได้
+จบเกม
+ช่วย {0} ไม่ทันเวลา
+ไม่มีใครช่วยคุณทันเวลา
+ทั้งทีมล้มลง
+เพื่อนร่วมทีมของคุณออกจากภารกิจ
+ผู้เล่นสองคนออกจากภารกิจ
+เจ้าของห้องออกจากภารกิจ
+การเชื่อมต่อกับเจ้าของห้องขาดหาย
+เกมจะจบถ้ามีผู้เล่นออกอีกหนึ่งคน
+เพื่อนร่วมทีมล้มลง ไปยืนข้าง ๆ
 ล้ม
 กำลังรอเจ้าของห้อง
 การต่อสู้ยังดำเนินต่อขณะเมนูนี้เปิดอยู่
