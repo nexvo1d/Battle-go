@@ -16425,6 +16425,287 @@ I18P.unshift([/^Players (\d+) \/ (\d+)$/,MPK[39]],[/^TEAM OF (\d+)$/,MPK[62]],[/
 {const add=(c,m)=>{const t=MPI18[c];if(t){const L=t.split('\n');MPK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
+/* ================= SISTER SECTORS: a new 10-wave sector beside each endless sector =================
+ Infinity Rift (Lv 15), AFK Zone (Lv 500), Golden Vault (Lv 1200) and AFK Overdrive (Lv 1500) stay as they are. Each gets a sister
+ sector with the same required level, pushed after every older sector so the sector numbers in saves stay valid. Rewards follow the
+ normal 10-wave rules (`tr` sits between the sectors around that level). Each sister has one twist, in `tw`:
+ rift = telegraphed rift cracks under the player, rush = player +20% and enemies +25% speed, laser = security lasers that sweep the
+ map and hurt enemies too, dark = the player only sees around them. Strings: SISK (English, one per line) and SISI18 (same rule as I18K/I18T). */
+Object.assign(ET,{
+riftmite:{hp:.5,spd:170,dmg:.6,r:9,xp:.6,col:'#3effc8',sh:'swarm'},riftling:{hp:1,spd:115,dmg:1,r:13,xp:1.1,col:'#5dff9b',sh:'dia'},riftcaster:{hp:1.2,spd:85,dmg:1,r:15,xp:1.6,col:'#9fffe0',sh:'eye',ranged:1},riftbrute:{hp:4,spd:55,dmg:2,r:25,xp:3.2,col:'#2a9d7a',sh:'rock'},
+alarmbot:{hp:1.2,spd:150,dmg:1.1,r:12,xp:1.3,col:'#ffb347',sh:'sq'},punchbot:{hp:1.6,spd:95,dmg:1.5,r:16,xp:2.2,col:'#ffe14d',sh:'shooter',ranged:1},foreman:{hp:6,spd:55,dmg:2.8,r:28,xp:4.4,col:'#ff7a3d',sh:'brute',bomb:1},
+gemling:{hp:1.2,spd:150,dmg:1.3,r:12,xp:1.3,col:'#b9f2ff',sh:'dia',split:1},laserbot:{hp:1.7,spd:90,dmg:1.6,r:16,xp:2.3,col:'#ff4d6d',sh:'eye',ranged:1},safeguard:{hp:7.5,spd:48,dmg:3.3,r:30,xp:5,col:'#8fa8c0',sh:'hex'},
+emberling:{hp:1.1,spd:175,dmg:1.3,r:11,xp:1.2,col:'#ff9e3d',sh:'swarm'},coronawisp:{hp:1.8,spd:100,dmg:1.7,r:16,xp:2.4,col:'#ffd166',sh:'star',ranged:1,blink:1},umbralith:{hp:8,spd:50,dmg:3.6,r:31,xp:5.4,col:'#5a2a10',sh:'rock'}});
+Object.assign(DEC2,{
+ sisrift:(c,d,t)=>{c.rotate(d.a);c.strokeStyle=hexA('#3effc8',.35+.25*Math.sin(t*2+d.a*3));c.lineWidth=2;c.beginPath();c.moveTo(-d.r,0);for(let i=1;i<=5;i++)c.lineTo(-d.r+i*d.r*.4,(sr(i+d.s*31)-.5)*d.r*.6);c.stroke();
+  if(d.s>.55){const y=-d.r*.5+Math.sin(t*1.5+d.a)*6;c.fillStyle='rgba(62,255,200,.15)';c.strokeStyle='rgba(159,255,224,.65)';c.lineWidth=1.2;c.beginPath();c.moveTo(0,y-12);c.lineTo(7,y);c.lineTo(0,y+12);c.lineTo(-7,y);c.closePath();c.fill();c.stroke()}},
+ sisclock:(c,d,t)=>{if(d.s>.5){const R=d.r*.42,ring=Math.sin(t*.8+d.a*5)>.6;c.rotate(ring?Math.sin(t*40+d.a)*.12:0);c.fillStyle='#2a1a08';c.strokeStyle=hexA('#ffb347',.75);c.lineWidth=2;
+   for(const sx of[-1,1]){c.beginPath();c.arc(sx*R*.7,-R*.95,R*.32,0,TAU);c.fill();c.stroke()}c.beginPath();c.arc(0,0,R,0,TAU);c.fill();c.stroke();
+   c.strokeStyle=hexA('#ffe14d',.9);c.lineWidth=2;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(t*(ring?6:.5)+d.a)*R*.75,Math.sin(t*(ring?6:.5)+d.a)*R*.75);c.moveTo(0,0);c.lineTo(Math.cos(t*.05+d.a*2)*R*.5,Math.sin(t*.05+d.a*2)*R*.5);c.stroke();if(ring)glowDot(c,0,-R*1.35,2.5,'#ffe14d')}
+  else{c.rotate(Math.round(d.a/1.5708)*1.5708);const w=d.r*1.6,h=d.r*.36;c.fillStyle='#1c140a';c.fillRect(-w/2,-h/2,w,h);c.strokeStyle=hexA('#ffb347',.45);c.lineWidth=1.5;c.strokeRect(-w/2,-h/2,w,h);c.save();c.beginPath();c.rect(-w/2,-h/2,w,h);c.clip();c.strokeStyle='rgba(255,179,71,.25)';c.lineWidth=3;for(let x=-w/2-20+fr(t*.6+d.s)*20;x<w/2+20;x+=20){c.beginPath();c.moveTo(x,-h/2);c.lineTo(x+10,h/2);c.stroke()}c.restore()}},
+ sisgem:(c,d,t)=>{if(d.s>.45){const R=d.r*.38;c.fillStyle='#141c24';c.strokeStyle='rgba(143,168,192,.6)';c.lineWidth=1.4;c.fillRect(-R*.8,R*.3,R*1.6,R*.7);c.strokeRect(-R*.8,R*.3,R*1.6,R*.7);
+   c.save();c.translate(0,-R*.25+Math.sin(t*1.4+d.a)*3);c.fillStyle='rgba(185,242,255,.22)';c.strokeStyle='rgba(220,250,255,.85)';c.beginPath();c.moveTo(-R*.6,-R*.25);c.lineTo(-R*.3,-R*.6);c.lineTo(R*.3,-R*.6);c.lineTo(R*.6,-R*.25);c.lineTo(0,R*.45);c.closePath();c.fill();c.stroke();c.beginPath();c.moveTo(-R*.6,-R*.25);c.lineTo(R*.6,-R*.25);c.stroke();
+   const g=Math.max(0,Math.sin(t*2.2+d.a*4));if(g>.6){c.globalCompositeOperation='lighter';glowDot(c,R*.2,-R*.45,1.5+g*2,'#ffffff')}c.restore()}
+  else{c.rotate(d.a*.3);c.strokeStyle='rgba(185,242,255,.22)';c.lineWidth=1;const R=d.r*.8;c.strokeRect(-R/2,-R/2,R,R);c.beginPath();c.moveTo(-R/2,0);c.lineTo(R/2,0);c.moveTo(0,-R/2);c.lineTo(0,R/2);c.stroke()}},
+ sisobel:(c,d,t)=>{if(d.s>.5){const h=d.r*1.2;c.fillStyle='#0a0503';c.strokeStyle=hexA('#ff9e3d',.55+.2*Math.sin(t*1.5+d.a));c.lineWidth=1.6;c.beginPath();c.moveTo(-9,h*.35);c.lineTo(-6,-h*.6);c.lineTo(0,-h*.75);c.lineTo(6,-h*.6);c.lineTo(9,h*.35);c.closePath();c.fill();c.stroke();glowDot(c,0,-h*.3,1.8,'#ff9e3d')}
+  else{c.strokeStyle='rgba(255,158,61,.18)';c.lineWidth=2;c.beginPath();c.arc(0,0,d.r*.55,0,TAU);c.stroke();c.fillStyle='rgba(0,0,0,.6)';c.beginPath();c.arc(0,0,d.r*.4,0,TAU);c.fill()}}});
+Object.assign(ENV2,{
+ sisrift:(c,t)=>{c.globalCompositeOperation='lighter';for(let i=0;i<36;i++){const x=fr(sr(i)+Math.sin(t*.3+i)*.02)*W,y=H-fr(sr(i+60)+t*.07)*H;c.fillStyle=i%3?'rgba(62,255,200,.35)':'rgba(159,255,224,.4)';c.fillRect(x,y,2,2)}c.globalCompositeOperation='source-over'},
+ sissun:(c,t)=>{const g=c.createLinearGradient(0,0,0,H*.45);g.addColorStop(0,'rgba(255,170,70,.16)');g.addColorStop(1,'rgba(255,170,70,0)');c.fillStyle=g;c.fillRect(0,0,W,H*.45);c.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const x=fr(sr(i)+t*.01)*W;c.fillStyle='rgba(255,210,120,.035)';c.beginPath();c.moveTo(x,0);c.lineTo(x+90,0);c.lineTo(x-140,H);c.lineTo(x-230,H);c.closePath();c.fill()}c.globalCompositeOperation='source-over'},
+ sisglint:(c,t)=>{c.globalCompositeOperation='lighter';for(let i=0;i<22;i++){const a=Math.max(0,Math.sin(t*1.7+i*2.3));if(a<.5)continue;const x=fr(sr(i+5))*W,y=fr(sr(i+45))*H,z=(a-.5)*8;c.fillStyle=`rgba(220,250,255,${a*.6})`;c.fillRect(x-z,y-.6,z*2,1.2);c.fillRect(x-.6,y-z,1.2,z*2)}c.globalCompositeOperation='source-over'},
+ sisdark:(c,t)=>{const p=G.p,Z=ZOOM*(G.zoomK||1),x=(p.x-G.cam.x)*Z+W/2,y=(p.y-G.cam.y)*Z+H/2,R=(250+12*Math.sin(t*1.5))*Z;
+  const g=c.createRadialGradient(x,y,R*.45,x,y,R);g.addColorStop(0,'rgba(4,2,0,0)');g.addColorStop(1,'rgba(4,2,0,.9)');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.globalCompositeOperation='lighter';const on=(wx,wy)=>{const sx=(wx-G.cam.x)*Z+W/2,sy=(wy-G.cam.y)*Z+H/2;return sx>-20&&sx<W+20&&sy>-20&&sy<H+20&&Math.hypot(sx-x,sy-y)>R*.55?[sx,sy]:null};
+  for(const e of G.en){if(e.dead)continue;const q=on(e.x,e.y);if(!q)continue;const k=e.boss?3.2:1.8,o=e.boss?7:Math.max(3,e.r*Z*.35);c.fillStyle=e.boss?'#ff4d6d':'#ffb347';c.fillRect(q[0]-o-k,q[1]-k/2,k*2,k);c.fillRect(q[0]+o-k,q[1]-k/2,k*2,k)}
+  c.fillStyle='rgba(255,120,60,.8)';for(const b of G.eb){const q=on(b.x,b.y);if(q)c.fillRect(q[0]-1.5,q[1]-1.5,3,3)}c.globalCompositeOperation='source-over'}});
+const SISI=[];
+for(const s of[
+{name:'Rift Breach',lvl:15,tr:1.5,col:'#3effc8',boss:'BREACH WARDEN',dec:'sisrift',fl:'#03100c',env:'sisrift',en:['riftmite','riftmite','riftling','riftcaster','riftbrute'],bsp:'blink',hz:'portal',tw:'rift',mus:{r:[98,110,87.3,116.5],w:'triangle',arp:[1,1.5,2,1.5,1,1.33,2,3]},desc:'A cracked outpost at the edge of the rift. Twist: rift cracks burst out of the ground, so step out of the glowing circles. Portals warp you across the map.'},
+{name:'Sunrise Shift',lvl:500,tr:9.6,col:'#ffb347',boss:'THE FOREMAN',dec:'sisclock',fl:'#140c04',env:'sissun',en:['alarmbot','alarmbot','punchbot','foreman'],bsp:'hammer',tw:'rush',mus:{r:[110,123.5,130.8,146.8],w:'square',arp:[1,2,1.5,2,1,3,2,1.5]},desc:'The morning shift in a giant clock factory. Twist: rush hour. You move 20% faster, but every enemy moves 25% faster.'},
+{name:'Diamond Reserve',lvl:1200,tr:14.5,col:'#b9f2ff',boss:'THE CURATOR',dec:'sisgem',fl:'#050a10',env:'sisglint',en:['gemling','gemling','laserbot','safeguard'],bsp:'lmini',tw:'laser',mus:{r:[123.5,138.6,146.8,164.8],w:'triangle',arp:[1,1.5,2,3,2,1.5,1,2]},desc:'A diamond bank protected by security lasers. Twist: laser beams cross the map. Dodge them and lead enemies into them, because the lasers hurt them too.'},
+{name:'Eclipse Sanctum',lvl:1500,tr:17.5,col:'#ff9e3d',boss:'THE BLACK SUN',dec:'sisobel',fl:'#0a0502',env:'sisdark',en:['emberling','emberling','coronawisp','umbralith'],bsp:'inferno',tw:'dark',mus:{r:[61.7,65.4,55,73.4],w:'sawtooth',arp:[1,1.5,1.2,2,1.5,1.2,1,.75]},desc:'A temple under a black sun. Twist: total eclipse. You only see the area around you, and enemies in the dark show as glowing eyes.'}
+]){SISI.push(SECTORS.length);SECTORS.push(Object.assign({waves:10},s))}
+const sisTw=()=>G&&G.sec&&G.sec.tw;
+let sisStart=null;
+{const _f=startMission;startMission=function(si){sisStart=SECTORS[si]&&SECTORS[si].tw||'';try{return _f(si)}finally{sisStart=null}}}
+{const _st=stats;stats=function(){const r=_st();if(sisStart!==null?sisStart==='rush':sisTw()==='rush'&&!G.over)r.spd*=1.2;return r}}
+{const _s=spawnEnemy;spawnEnemy=function(...a){const n=G.en.length,r=_s.apply(this,a);if(sisTw()==='rush')for(let i=n;i<G.en.length;i++)G.en[i].spd*=1.25;return r}}
+{const _s=spawnBoss;spawnBoss=function(...a){const n=G.en.length,r=_s.apply(this,a);if(sisTw()==='rush')for(let i=n;i<G.en.length;i++)G.en[i].spd*=1.25;return r}}
+const SISB={rift:['RIFT CRACKS','#3effc8'],rush:['RUSH HOUR','#ffb347'],laser:['SECURITY LASERS','#ff4d6d'],dark:['TOTAL ECLIPSE','#ff9e3d']};
+{const _b=buildWorld;buildWorld=function(){_b();const tw=sisTw();G.sisL=[];if(!tw)return;G.sisT=tw==='rift'?6:9;const B=SISB[tw];if(B)G.tm.push({t:1.8,f:()=>{if(G&&!G.over)banner(B[0],B[1])}})}}
+function sisLaser(h){const p=G.p;G.sisL.push({h,at:clamp(h?p.y:p.x,40,WORLD-40),w:46,t:1.4,max:1.4,fired:0})}
+function sisTick(dt,tw){const p=G.p;
+ if(tw==='rift'){G.sisT-=dt;if(G.sisT<=0){G.sisT=rand(7,10);const n=G.wave>=6?4:3;for(let i=0;i<n;i++)hostile(p.x+(i?rand(-220,220):0),p.y+(i?rand(-220,220):0),70,1.4+i*.1,G.st.hp*.07,'#3effc8','rift');sfx('zap')}}
+ else if(tw==='laser'){G.sisT-=dt;if(G.sisT<=0){G.sisT=rand(8,11);const h=Math.random()<.5;sisLaser(h);if(G.wave>=6)sisLaser(!h);sfx('zap')}
+  for(const L of G.sisL){L.t-=dt;if(!L.fired&&L.t<=0){L.fired=1;L.t=.35;const near=(x,y,r)=>Math.abs((L.h?y:x)-L.at)<L.w/2+r;
+   if(near(p.x,p.y,16))damagePlayer(G.st.hp*.12);for(const e of G.en)if(!e.dead&&near(e.x,e.y,e.r))hurt(e,e.boss?e.max*.03:e.max*.35,'boom',true);G.shake=Math.max(G.shake,6);sfx('boom')}}
+  G.sisL=G.sisL.filter(L=>!L.fired||L.t>0)}}
+{const _u=update;update=function(dt){_u(dt);if(G&&!G.over&&G.sisL){const tw=sisTw();if(tw)sisTick(dt,tw)}}}
+{const _r=resolveTele;resolveTele=function(q){if(q.kind!=='rift')return _r(q);const p=G.p;if(d2(q,p)<q.r*q.r)damagePlayer(q.dmg);ring(q.x,q.y,8,q.r*1.3,q.col,.45,6);emit(q.x,q.y,q.col,18,260,.6,3);for(let i=0;i<3;i++)line(q.x,q.y,q.x+rand(-1.4,1.4)*q.r,q.y+rand(-1.4,1.4)*q.r,q.col,.35,4,1);G.shake=Math.max(G.shake,4);sfx('boom')}}
+{const _r=expRenderUnder;expRenderUnder=function(c){_r(c);if(!G.sisL||!G.sisL.length)return;
+ for(const L of G.sisL){const w=L.w,band=(ww)=>L.h?c.fillRect(0,L.at-ww/2,WORLD,ww):c.fillRect(L.at-ww/2,0,ww,WORLD);c.save();
+  if(!L.fired){const k=1-L.t/L.max;c.globalAlpha=.35+.45*k*(.6+.4*Math.sin(G.t*30));c.fillStyle='rgba(255,77,109,.22)';band(w);c.globalAlpha=.9;c.strokeStyle='#ff4d6d';c.lineWidth=2;c.setLineDash([14,10]);c.lineDashOffset=-G.t*80;c.beginPath();if(L.h){c.moveTo(0,L.at);c.lineTo(WORLD,L.at)}else{c.moveTo(L.at,0);c.lineTo(L.at,WORLD)}c.stroke()}
+  else{c.globalCompositeOperation='lighter';c.globalAlpha=clamp(L.t/.35,0,1);c.fillStyle='#ff4d6d';band(w);c.fillStyle='#ffffff';band(w/3)}c.restore()}}}
+const SISK=`A cracked outpost at the edge of the rift. Twist: rift cracks burst out of the ground, so step out of the glowing circles. Portals warp you across the map.
+The morning shift in a giant clock factory. Twist: rush hour. You move 20% faster, but every enemy moves 25% faster.
+A diamond bank protected by security lasers. Twist: laser beams cross the map. Dodge them and lead enemies into them, because the lasers hurt them too.
+A temple under a black sun. Twist: total eclipse. You only see the area around you, and enemies in the dark show as glowing eyes.
+RIFT CRACKS
+RUSH HOUR
+SECURITY LASERS
+TOTAL ECLIPSE`.split('\n');
+const SISI18={
+ar:`موقع متصدع على حافة الصدع. التحدي: تنفجر شقوق الصدع من الأرض، فاخرج من الدوائر المتوهجة. البوابات تنقلك عبر الخريطة.
+الوردية الصباحية في مصنع ساعات عملاق. التحدي: ساعة الذروة. تتحرك أسرع بنسبة 20%، لكن كل عدو يتحرك أسرع بنسبة 25%.
+بنك ألماس تحميه ليزرات أمنية. التحدي: أشعة الليزر تعبر الخريطة. تفادَها واجذب الأعداء إليها، فالليزر يؤذيهم أيضًا.
+معبد تحت شمس سوداء. التحدي: كسوف كلي. لا ترى إلا المنطقة من حولك، ويظهر الأعداء في الظلام كعيون متوهجة.
+شقوق الصدع
+ساعة الذروة
+ليزرات أمنية
+كسوف كلي`,
+he:`מוצב סדוק בקצה הקרע. האתגר: סדקי קרע מתפרצים מהאדמה, אז צאו מהעיגולים הזוהרים. שערים מעבירים אתכם לצד אחר של המפה.
+משמרת הבוקר במפעל שעונים ענק. האתגר: שעת עומס. אתם זזים מהר יותר ב-20%, אבל כל אויב זז מהר יותר ב-25%.
+בנק יהלומים שמוגן בלייזרי אבטחה. האתגר: קרני לייזר חוצות את המפה. התחמקו מהן ומשכו אליהן אויבים, כי הלייזרים פוגעים גם בהם.
+מקדש תחת שמש שחורה. האתגר: ליקוי מלא. אתם רואים רק את האזור סביבכם, ואויבים בחושך נראים כעיניים זוהרות.
+סדקי קרע
+שעת עומס
+לייזרי אבטחה
+ליקוי מלא`,
+fa:`پاسگاهی ترک‌خورده در لبهٔ شکاف. چالش: ترک‌های شکاف از زمین بیرون می‌زنند، پس از دایره‌های درخشان بیرون بروید. دروازه‌ها شما را به جای دیگری از نقشه می‌برند.
+شیفت صبح در یک کارخانهٔ بزرگ ساعت‌سازی. چالش: ساعت شلوغی. شما 20% سریع‌تر حرکت می‌کنید، اما هر دشمن 25% سریع‌تر حرکت می‌کند.
+بانک الماسی که لیزرهای امنیتی از آن محافظت می‌کنند. چالش: پرتوهای لیزر از نقشه عبور می‌کنند. از آن‌ها جاخالی دهید و دشمنان را به سمتشان بکشانید، چون لیزرها به آن‌ها هم آسیب می‌زنند.
+معبدی زیر خورشیدی سیاه. چالش: خورشیدگرفتگی کامل. فقط اطراف خودتان را می‌بینید و دشمنان در تاریکی مثل چشم‌های درخشان دیده می‌شوند.
+ترک‌های شکاف
+ساعت شلوغی
+لیزرهای امنیتی
+خورشیدگرفتگی کامل`,
+es:`Un puesto agrietado al borde de la grieta. Desafío: las grietas estallan desde el suelo, así que sal de los círculos brillantes. Los portales te teletransportan por el mapa.
+El turno de mañana en una fábrica gigante de relojes. Desafío: hora punta. Te mueves un 20% más rápido, pero cada enemigo se mueve un 25% más rápido.
+Un banco de diamantes protegido por láseres de seguridad. Desafío: rayos láser cruzan el mapa. Esquívalos y atrae a los enemigos hacia ellos, porque los láseres también les hacen daño.
+Un templo bajo un sol negro. Desafío: eclipse total. Solo ves la zona a tu alrededor, y los enemigos en la oscuridad aparecen como ojos brillantes.
+GRIETAS
+HORA PUNTA
+LÁSERES DE SEGURIDAD
+ECLIPSE TOTAL`,
+fr:`Un avant-poste fissuré au bord de la faille. Défi : des fissures jaillissent du sol, alors sors des cercles lumineux. Les portails te téléportent à travers la carte.
+L'équipe du matin dans une immense usine d'horloges. Défi : heure de pointe. Tu te déplaces 20 % plus vite, mais chaque ennemi se déplace 25 % plus vite.
+Une banque de diamants protégée par des lasers de sécurité. Défi : des rayons laser traversent la carte. Esquive-les et attire les ennemis dedans, car les lasers les blessent aussi.
+Un temple sous un soleil noir. Défi : éclipse totale. Tu ne vois que la zone autour de toi, et les ennemis dans le noir apparaissent comme des yeux lumineux.
+FISSURES DE FAILLE
+HEURE DE POINTE
+LASERS DE SÉCURITÉ
+ÉCLIPSE TOTALE`,
+de:`Ein rissiger Außenposten am Rand des Risses. Besonderheit: Risse brechen aus dem Boden, also raus aus den leuchtenden Kreisen. Portale teleportieren dich über die Karte.
+Die Frühschicht in einer riesigen Uhrenfabrik. Besonderheit: Stoßzeit. Du bewegst dich 20 % schneller, aber jeder Gegner bewegt sich 25 % schneller.
+Eine Diamantenbank, geschützt von Sicherheitslasern. Besonderheit: Laserstrahlen ziehen über die Karte. Weiche ihnen aus und locke Gegner hinein, denn die Laser treffen auch sie.
+Ein Tempel unter einer schwarzen Sonne. Besonderheit: totale Finsternis. Du siehst nur die Umgebung um dich herum, und Gegner im Dunkeln erscheinen als leuchtende Augen.
+RISSE
+STOSSZEIT
+SICHERHEITSLASER
+TOTALE FINSTERNIS`,
+pt:`Um posto rachado na borda da fenda. Desafio: rachaduras explodem do chão, então saia dos círculos brilhantes. Portais teleportam você pelo mapa.
+O turno da manhã numa fábrica gigante de relógios. Desafio: hora do rush. Você se move 20% mais rápido, mas cada inimigo se move 25% mais rápido.
+Um banco de diamantes protegido por lasers de segurança. Desafio: raios laser cruzam o mapa. Desvie deles e atraia inimigos para eles, porque os lasers também os ferem.
+Um templo sob um sol negro. Desafio: eclipse total. Você só vê a área ao seu redor, e os inimigos no escuro aparecem como olhos brilhantes.
+RACHADURAS DA FENDA
+HORA DO RUSH
+LASERS DE SEGURANÇA
+ECLIPSE TOTAL`,
+it:`Un avamposto crepato ai margini della frattura. Sfida: crepe esplodono dal terreno, quindi esci dai cerchi luminosi. I portali ti teletrasportano per la mappa.
+Il turno del mattino in una gigantesca fabbrica di orologi. Sfida: ora di punta. Ti muovi il 20% più veloce, ma ogni nemico si muove il 25% più veloce.
+Una banca di diamanti protetta da laser di sicurezza. Sfida: raggi laser attraversano la mappa. Schivali e attira i nemici dentro, perché i laser feriscono anche loro.
+Un tempio sotto un sole nero. Sfida: eclissi totale. Vedi solo la zona intorno a te e i nemici nel buio appaiono come occhi luminosi.
+CREPE DELLA FRATTURA
+ORA DI PUNTA
+LASER DI SICUREZZA
+ECLISSI TOTALE`,
+nl:`Een gebarsten buitenpost aan de rand van de scheur. Uitdaging: scheuren barsten uit de grond, dus stap uit de gloeiende cirkels. Portalen teleporteren je over de kaart.
+De ochtenddienst in een enorme klokkenfabriek. Uitdaging: spitsuur. Jij beweegt 20% sneller, maar elke vijand beweegt 25% sneller.
+Een diamantbank beveiligd met lasers. Uitdaging: laserstralen gaan over de kaart. Ontwijk ze en lok vijanden erin, want de lasers raken hen ook.
+Een tempel onder een zwarte zon. Uitdaging: totale verduistering. Je ziet alleen het gebied om je heen, en vijanden in het donker zijn gloeiende ogen.
+SCHEUREN
+SPITSUUR
+BEVEILIGINGSLASERS
+TOTALE VERDUISTERING`,
+pl:`Popękany posterunek na skraju szczeliny. Wyzwanie: pęknięcia wybuchają z ziemi, więc wyjdź ze świecących kręgów. Portale przenoszą cię po mapie.
+Poranna zmiana w ogromnej fabryce zegarów. Wyzwanie: godzina szczytu. Poruszasz się o 20% szybciej, ale każdy wróg porusza się o 25% szybciej.
+Bank diamentów chroniony laserami. Wyzwanie: promienie laserów przecinają mapę. Unikaj ich i zwabiaj w nie wrogów, bo lasery ranią także ich.
+Świątynia pod czarnym słońcem. Wyzwanie: całkowite zaćmienie. Widzisz tylko obszar wokół siebie, a wrogowie w ciemności są świecącymi oczami.
+PĘKNIĘCIA SZCZELINY
+GODZINA SZCZYTU
+LASERY OCHRONY
+CAŁKOWITE ZAĆMIENIE`,
+ru:`Треснувший аванпост на краю разлома. Особенность: из земли вырываются трещины разлома, так что уходите из светящихся кругов. Порталы переносят вас по карте.
+Утренняя смена на огромной часовой фабрике. Особенность: час пик. Вы двигаетесь на 20% быстрее, но каждый враг движется на 25% быстрее.
+Алмазный банк под защитой охранных лазеров. Особенность: лазерные лучи пересекают карту. Уклоняйтесь от них и заманивайте туда врагов, ведь лазеры ранят и их.
+Храм под чёрным солнцем. Особенность: полное затмение. Вы видите только область вокруг себя, а враги в темноте видны как светящиеся глаза.
+ТРЕЩИНЫ РАЗЛОМА
+ЧАС ПИК
+ОХРАННЫЕ ЛАЗЕРЫ
+ПОЛНОЕ ЗАТМЕНИЕ`,
+uk:`Потрісканий аванпост на краю розлому. Особливість: із землі вириваються тріщини розлому, тож виходьте зі світних кіл. Портали переносять вас мапою.
+Ранкова зміна на величезній годинниковій фабриці. Особливість: година пік. Ви рухаєтеся на 20% швидше, але кожен ворог рухається на 25% швидше.
+Діамантовий банк під захистом охоронних лазерів. Особливість: лазерні промені перетинають мапу. Ухиляйтеся від них і заманюйте туди ворогів, бо лазери ранять і їх.
+Храм під чорним сонцем. Особливість: повне затемнення. Ви бачите лише область навколо себе, а вороги в темряві видно як світні очі.
+ТРІЩИНИ РОЗЛОМУ
+ГОДИНА ПІК
+ОХОРОННІ ЛАЗЕРИ
+ПОВНЕ ЗАТЕМНЕННЯ`,
+tr:`Yarığın kenarında çatlamış bir karakol. Özellik: yarık çatlakları yerden fışkırır, parlayan dairelerden çık. Portallar seni haritada başka bir yere ışınlar.
+Dev bir saat fabrikasında sabah vardiyası. Özellik: yoğun saat. %20 daha hızlı hareket edersin ama her düşman %25 daha hızlı hareket eder.
+Güvenlik lazerleriyle korunan bir elmas bankası. Özellik: lazer ışınları haritayı keser. Onlardan kaç ve düşmanları içlerine çek, çünkü lazerler onlara da zarar verir.
+Kara bir güneşin altındaki tapınak. Özellik: tam tutulma. Yalnızca çevrendeki alanı görürsün ve karanlıktaki düşmanlar parlayan gözler olarak görünür.
+YARIK ÇATLAKLARI
+YOĞUN SAAT
+GÜVENLİK LAZERLERİ
+TAM TUTULMA`,
+el:`Ένα ραγισμένο φυλάκιο στην άκρη του ρήγματος. Ιδιαιτερότητα: ρωγμές ξεσπούν από το έδαφος, οπότε βγες από τους φωτεινούς κύκλους. Οι πύλες σε μεταφέρουν σε άλλο σημείο του χάρτη.
+Η πρωινή βάρδια σε ένα τεράστιο εργοστάσιο ρολογιών. Ιδιαιτερότητα: ώρα αιχμής. Κινείσαι 20% πιο γρήγορα, αλλά κάθε εχθρός κινείται 25% πιο γρήγορα.
+Μια τράπεζα διαμαντιών που προστατεύεται από λέιζερ ασφαλείας. Ιδιαιτερότητα: ακτίνες λέιζερ διασχίζουν τον χάρτη. Απόφυγέ τες και τράβηξε τους εχθρούς μέσα, γιατί τα λέιζερ πληγώνουν κι αυτούς.
+Ένας ναός κάτω από έναν μαύρο ήλιο. Ιδιαιτερότητα: ολική έκλειψη. Βλέπεις μόνο την περιοχή γύρω σου και οι εχθροί στο σκοτάδι φαίνονται σαν λαμπερά μάτια.
+ΡΩΓΜΕΣ ΡΗΓΜΑΤΟΣ
+ΩΡΑ ΑΙΧΜΗΣ
+ΛΕΪΖΕΡ ΑΣΦΑΛΕΙΑΣ
+ΟΛΙΚΗ ΕΚΛΕΙΨΗ`,
+cs:`Popraskaná základna na okraji trhliny. Zvláštnost: ze země vybuchují praskliny, tak vystup ze zářících kruhů. Portály tě přenesou jinam na mapě.
+Ranní směna v obří továrně na hodiny. Zvláštnost: dopravní špička. Pohybuješ se o 20 % rychleji, ale každý nepřítel se pohybuje o 25 % rychleji.
+Diamantová banka chráněná bezpečnostními lasery. Zvláštnost: laserové paprsky protínají mapu. Uhýbej jim a lákej do nich nepřátele, protože lasery zraňují i je.
+Chrám pod černým sluncem. Zvláštnost: úplné zatmění. Vidíš jen okolí kolem sebe a nepřátelé ve tmě vypadají jako zářící oči.
+PRASKLINY TRHLINY
+DOPRAVNÍ ŠPIČKA
+BEZPEČNOSTNÍ LASERY
+ÚPLNÉ ZATMĚNÍ`,
+ro:`Un avanpost crăpat la marginea faliei. Provocare: crăpăturile erup din pământ, așa că ieși din cercurile strălucitoare. Portalurile te teleportează pe hartă.
+Tura de dimineață într-o fabrică uriașă de ceasuri. Provocare: ora de vârf. Te miști cu 20% mai repede, dar fiecare inamic se mișcă cu 25% mai repede.
+O bancă de diamante păzită de lasere de securitate. Provocare: razele laser traversează harta. Evită-le și atrage inamicii în ele, pentru că laserele îi rănesc și pe ei.
+Un templu sub un soare negru. Provocare: eclipsă totală. Vezi doar zona din jurul tău, iar inamicii din întuneric apar ca ochi strălucitori.
+CRĂPĂTURI DE FALIE
+ORA DE VÂRF
+LASERE DE SECURITATE
+ECLIPSĂ TOTALĂ`,
+sv:`En sprucken utpost vid kanten av revan. Utmaning: sprickor bryter fram ur marken, så kliv ut ur de glödande cirklarna. Portaler teleporterar dig över kartan.
+Morgonskiftet i en enorm klockfabrik. Utmaning: rusningstid. Du rör dig 20 % snabbare, men varje fiende rör sig 25 % snabbare.
+En diamantbank skyddad av säkerhetslasrar. Utmaning: laserstrålar korsar kartan. Undvik dem och lura in fiender i dem, för lasrarna skadar dem också.
+Ett tempel under en svart sol. Utmaning: total förmörkelse. Du ser bara området runt dig, och fiender i mörkret syns som glödande ögon.
+REVSPRICKOR
+RUSNINGSTID
+SÄKERHETSLASRAR
+TOTAL FÖRMÖRKELSE`,
+zh:`裂隙边缘一座布满裂痕的前哨。特色：裂隙裂缝会从地面爆发，快离开发光的圆圈。传送门会把你传送到地图另一处。
+巨型钟表工厂的早班。特色：高峰时段。你的移动速度提高 20%，但每个敌人的移动速度提高 25%。
+由安保激光守护的钻石银行。特色：激光束会横扫地图。躲开它们，并把敌人引进去，因为激光也会伤害敌人。
+黑色太阳下的神殿。特色：日全食。你只能看到身边的区域，黑暗中的敌人会显示为发光的眼睛。
+裂隙裂缝
+高峰时段
+安保激光
+日全食`,
+'zh-TW':`裂隙邊緣一座布滿裂痕的前哨。特色：裂隙裂縫會從地面爆發，快離開發光的圓圈。傳送門會把你傳送到地圖另一處。
+巨型鐘錶工廠的早班。特色：尖峰時段。你的移動速度提高 20%，但每個敵人的移動速度提高 25%。
+由保全雷射守護的鑽石銀行。特色：雷射光束會橫掃地圖。躲開它們，並把敵人引進去，因為雷射也會傷害敵人。
+黑色太陽下的神殿。特色：日全食。你只能看到身邊的區域，黑暗中的敵人會顯示為發光的眼睛。
+裂隙裂縫
+尖峰時段
+保全雷射
+日全食`,
+ja:`裂け目のふちにある、ひび割れた前哨基地。特徴：地面から裂け目のひびが噴き出すので、光る円から出よう。ポータルはマップの別の場所へワープさせる。
+巨大な時計工場の朝のシフト。特徴：ラッシュアワー。あなたは20%速く動けるが、すべての敵は25%速く動く。
+警備レーザーに守られたダイヤモンド銀行。特徴：レーザー光線がマップを横切る。よけながら敵を誘い込もう。レーザーは敵にもダメージを与える。
+黒い太陽の下の神殿。特徴：皆既日食。自分の周りしか見えず、暗闇の敵は光る目として見える。
+裂け目のひび
+ラッシュアワー
+警備レーザー
+皆既日食`,
+ko:`균열 가장자리에 있는 금 간 전초기지. 특징: 땅에서 균열이 터져 나오니 빛나는 원에서 벗어나세요. 포털은 맵의 다른 곳으로 순간이동시킵니다.
+거대한 시계 공장의 아침 근무. 특징: 러시아워. 당신은 20% 더 빨리 움직이지만 모든 적은 25% 더 빨리 움직입니다.
+보안 레이저가 지키는 다이아몬드 은행. 특징: 레이저 광선이 맵을 가로지릅니다. 피하면서 적을 끌어들이세요. 레이저는 적에게도 피해를 줍니다.
+검은 태양 아래의 신전. 특징: 개기일식. 주변만 보이고, 어둠 속의 적은 빛나는 눈으로 보입니다.
+균열 폭발
+러시아워
+보안 레이저
+개기일식`,
+hi:`दरार के किनारे एक टूटी-फूटी चौकी। खासियत: ज़मीन से दरारें फूटती हैं, इसलिए चमकते घेरों से बाहर निकलें। पोर्टल आपको नक्शे में दूसरी जगह पहुँचाते हैं।
+एक विशाल घड़ी कारखाने की सुबह की पाली। खासियत: भीड़ का समय। आप 20% तेज़ चलते हैं, लेकिन हर दुश्मन 25% तेज़ चलता है।
+सुरक्षा लेज़रों से सुरक्षित एक हीरा बैंक। खासियत: लेज़र किरणें नक्शे को पार करती हैं। उनसे बचें और दुश्मनों को उनमें फँसाएँ, क्योंकि लेज़र उन्हें भी चोट पहुँचाते हैं।
+काले सूरज के नीचे एक मंदिर। खासियत: पूर्ण ग्रहण। आपको केवल अपने आस-पास का इलाका दिखता है, और अँधेरे में दुश्मन चमकती आँखों की तरह दिखते हैं।
+फटती दरारें
+भीड़ का समय
+सुरक्षा लेज़र
+पूर्ण ग्रहण`,
+id:`Pos retak di tepi celah. Tantangan: retakan celah meledak dari tanah, jadi keluar dari lingkaran yang menyala. Portal memindahkanmu ke sisi lain peta.
+Sif pagi di pabrik jam raksasa. Tantangan: jam sibuk. Kamu bergerak 20% lebih cepat, tapi setiap musuh bergerak 25% lebih cepat.
+Bank berlian yang dijaga laser keamanan. Tantangan: sinar laser melintasi peta. Hindari dan pancing musuh ke dalamnya, karena laser juga melukai mereka.
+Kuil di bawah matahari hitam. Tantangan: gerhana total. Kamu hanya melihat area di sekitarmu, dan musuh dalam gelap tampak seperti mata yang menyala.
+RETAKAN CELAH
+JAM SIBUK
+LASER KEAMANAN
+GERHANA TOTAL`,
+ms:`Pos retak di pinggir rekahan. Cabaran: retakan rekahan meletus dari tanah, jadi keluar dari bulatan yang bercahaya. Portal memindahkan anda ke bahagian lain peta.
+Syif pagi di kilang jam gergasi. Cabaran: waktu puncak. Anda bergerak 20% lebih laju, tetapi setiap musuh bergerak 25% lebih laju.
+Bank berlian yang dikawal laser keselamatan. Cabaran: sinar laser merentasi peta. Elakkannya dan umpan musuh ke dalamnya, kerana laser juga mencederakan mereka.
+Kuil di bawah matahari hitam. Cabaran: gerhana penuh. Anda hanya nampak kawasan di sekeliling anda, dan musuh dalam gelap kelihatan seperti mata bercahaya.
+RETAKAN REKAHAN
+WAKTU PUNCAK
+LASER KESELAMATAN
+GERHANA PENUH`,
+vi:`Một tiền đồn nứt vỡ ở rìa khe nứt. Thử thách: vết nứt bùng lên từ mặt đất, hãy bước ra khỏi các vòng tròn phát sáng. Cổng dịch chuyển đưa bạn qua bản đồ.
+Ca sáng trong một nhà máy đồng hồ khổng lồ. Thử thách: giờ cao điểm. Bạn di chuyển nhanh hơn 20%, nhưng mọi kẻ địch di chuyển nhanh hơn 25%.
+Một ngân hàng kim cương được bảo vệ bởi laser an ninh. Thử thách: tia laser quét ngang bản đồ. Né chúng và dụ kẻ địch vào, vì laser cũng gây sát thương cho chúng.
+Một ngôi đền dưới mặt trời đen. Thử thách: nhật thực toàn phần. Bạn chỉ thấy khu vực quanh mình, và kẻ địch trong bóng tối hiện ra như những đôi mắt phát sáng.
+VẾT NỨT BÙNG NỔ
+GIỜ CAO ĐIỂM
+LASER AN NINH
+NHẬT THỰC TOÀN PHẦN`,
+th:`ด่านหน้าที่แตกร้าวริมรอยแยก จุดเด่น: รอยแยกจะระเบิดขึ้นจากพื้น ให้ออกจากวงกลมเรืองแสง ประตูมิติจะวาร์ปคุณข้ามแผนที่
+กะเช้าในโรงงานนาฬิกายักษ์ จุดเด่น: ชั่วโมงเร่งด่วน คุณเคลื่อนที่เร็วขึ้น 20% แต่ศัตรูทุกตัวเคลื่อนที่เร็วขึ้น 25%
+ธนาคารเพชรที่มีเลเซอร์รักษาความปลอดภัย จุดเด่น: ลำแสงเลเซอร์พาดผ่านแผนที่ หลบให้พ้นและล่อศัตรูเข้าไป เพราะเลเซอร์ทำร้ายศัตรูด้วย
+วิหารใต้ดวงอาทิตย์สีดำ จุดเด่น: สุริยุปราคาเต็มดวง คุณมองเห็นแค่บริเวณรอบตัว และศัตรูในความมืดจะเห็นเป็นดวงตาเรืองแสง
+รอยแยกปะทุ
+ชั่วโมงเร่งด่วน
+เลเซอร์รักษาความปลอดภัย
+สุริยุปราคาเต็มดวง`};
+{const add=(c,m)=>{const t=SISI18[c];if(t){const L=t.split('\n');SISK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }

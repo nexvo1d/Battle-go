@@ -44,9 +44,16 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - Lore, item, sector and enemy names, item descriptions and text drawn on the game canvas are not translated.
 - Arabic, Hebrew and Persian switch the page to right-to-left. The mission HUD and touch controls are kept left-to-right so the joystick and buttons stay where players expect them.
 
+## Sister sectors
+
+- Each endless sector has a 10-wave sister sector at the same required level, shown right after it on Deploy (SISTER SECTORS module, the last module before BOOT): Rift Breach (Lv 15, beside Infinity Rift), Sunrise Shift (Lv 500, beside AFK Zone), Diamond Reserve (Lv 1200, beside Golden Vault), Eclipse Sanctum (Lv 1500, beside AFK Overdrive). The endless sectors are unchanged.
+- They are pushed after every older sector (indices in `SISI`), so sector numbers in saves stay valid. New sectors must always be appended at the end of `SECTORS`, never inserted.
+- Each has one twist in `tw`: `rift` (telegraphed rift cracks under the player, plus warp portals), `rush` (player +20% speed, enemies +25%), `laser` (security lasers that sweep the map and also hurt enemies), `dark` (the player only sees around them; enemies in the dark show as glowing eyes). Rewards use the normal 10-wave rules. No new save key.
+- Strings: `SISK`/`SISI18`, same line-per-key rule as `I18K`/`I18T`.
+
 ## Multiplayer Sector
 
-- The MULTIPLAYER SECTOR module (last module before BOOT) lets 2 to 4 friends play one 10-wave mission as a team. Its Deploy card opens a room window: one player creates a room and gets a 6-character code, the others type it, the host starts. Required level is 1.
+- The MULTIPLAYER SECTOR module (just before the SISTER SECTORS module) lets 2 to 4 friends play one 10-wave mission as a team. Its Deploy card opens a room window: one player creates a room and gets a 6-character code, the others type it, the host starts. Required level is 1.
 - It is free and needs no account or key. Devices connect directly (WebRTC). The handshake goes through the free public services in `MPNET` (PeerJS cloud server, two public MQTT brokers, Google and Cloudflare STUN), encrypted with a key made from the room code. Fallbacks: game traffic through a broker at a lower rate, then "long code" copy-and-paste invites that need no service. Do not add a paid or sign-up service.
 - Child safety, must stay: private rooms by code only, no public list or matchmaking, no free-text chat (only the existing emotes). Parental Controls has an "Online multiplayer" switch behind the PIN (`PC.mp` in `battlego_parent_v1`); when off, no room can be created or joined.
 - The host runs enemies and waves. Guests show them as puppets made by their own `spawnEnemy`/`spawnBoss`. Each device pays its own XP, coins and drops through the normal `kill()` and `endMission()`. No message carries coins, items or purchases, and none may be added.
