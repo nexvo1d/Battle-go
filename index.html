@@ -14406,6 +14406,8 @@ function mpFail(why){mpReset();mpView('err',why)}
 @media(max-width:720px){#mpTeam.pv{min-width:0}#mpTeam.pv .mpt{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:1px 4px}}
 #mpFeed{display:none;margin:4px auto 0;font:700 12px Rajdhani,sans-serif;color:#fff;background:rgba(5,8,16,.7);padding:2px 8px;width:max-content;max-width:min(100%,340px);box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.2;pointer-events:none;direction:ltr}#mpFeed.on{display:block}#mpFeed i{font:900 10px Orbitron,sans-serif;font-style:normal;color:#ff4d6d;margin:0 5px}
 .mpvPl{flex:0 0 26px;font:900 18px Orbitron,sans-serif;color:var(--c);text-align:center}#mpvPay{color:#ffd166;font-weight:700}
+/* the HUD lets taps through to the arena, so without this the emote buttons only answered the number keys */
+.emobar{pointer-events:auto}
 [dir=rtl] #mpTeam{direction:ltr}`;document.head.appendChild(st)}
 const MPERR={browser:'This browser cannot open multiplayer rooms. Update it, or open the game in a current version of Chrome, Safari, Firefox or Edge.',
  noservice:'The room service could not be reached. Check your internet connection and try again.',
