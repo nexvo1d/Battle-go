@@ -62,6 +62,15 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - The picker is on the Deploy and Rewards raid cards, and on the Events tab for the Warlord. Strings: `RLKEYS`/`RLI18`, same line-per-key rule as `I18K`/`I18T`.
 - The pause button and the EMO button stay 46 px on every screen, including a 360-wide phone and phone landscape (RAID PAUSE AND FIRST-WAVE DIFFICULTY module, the last module before BOOT). Long boss names wrap; coins and other top-bar text shorten instead of shrinking those buttons. The same module stores the chosen difficulty before the first wave, so the first Boss Raid boss follows the mode like the later raid bosses. Team missions still have no difficulty.
 
+## Nemesis difficulty
+
+- Nemesis (`id:'nemesis'`) is the last entry of `DIFFS` (NEMESIS module, after SISTER SECTORS). It opens only after at least one win on every other difficulty, Tutorial and Easy included. Once open it stays in `S.dunl` and never locks again. A difficulty added later becomes part of the condition for players who have not opened it yet.
+- `nmWon()` decides what counts as won: the win counts (`S.dclr`), the best difficulty per sector (`S.dsec`), and, for Normal only, a cleared older sector with no `S.dsec` entry (won before difficulty modes existed). `S.tutDone` is not proof of a Tutorial win, because old saves got it from their level. Endless sectors and team missions never count as a win.
+- Twist: echoes repeat the player's own path 2.6 s behind (a second one at 5.2 s from wave 6, or from boss 3 in the Boss Raid) and hurt on contact. They are harmless between waves and for 4 seconds after the power special. Bosses at 75% health or less fire the Nemesis Pulse: everything outside one marked circle is hit after a 2.8 s warning.
+- It must stay beatable: `NMCAP` stops any single hit, raid levels included, from taking more than 45% of max HP.
+- Team missions and the AFK sectors have no difficulty (`G.df` is null), so nothing in the module runs there.
+- Save key: `nemSeen` (1 = the "New difficulty unlocked" hub notice was closed). Strings: `NMK`/`NMI18`, same line-per-key rule as `I18K`/`I18T`.
+
 ## Multiplayer Sector
 
 - The MULTIPLAYER SECTOR module (just before the SISTER SECTORS module) lets 2 to 4 friends play one 10-wave mission as a team. Its Deploy card opens a room window: one player creates a room and gets a 6-character code, the others type it, the host starts. Required level is 1.
