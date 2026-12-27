@@ -17247,6 +17247,676 @@ th:`ด่านหน้าที่แตกร้าวริมรอยแ�
 {const add=(c,m)=>{const t=SISI18[c];if(t){const L=t.split('\n');SISK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
+/* ================= NEMESIS: THE DIFFICULTY YOU UNLOCK BY WINNING ON EVERY OTHER ONE =================
+ Last entry of DIFFS. req:'all' matches no level and no tutorial flag, so only nmAll() can open it. nmWon() reads the win counts already in
+ the save (S.dclr) plus S.dsec (best difficulty won per sector). Wins from before difficulty modes existed have neither: a cleared older
+ 10-wave or raid sector with no S.dsec entry was won under rules equal to Normal, so it counts as the Normal win. S.tutDone is not proof of
+ a Tutorial win, because old saves got it from their level. Once open it is stored in S.dunl like the others and never locks again.
+ Twist: echoes that repeat the player's own path, and a boss pulse with one safe circle. Both hurt by a share of max HP, and nmCap keeps
+ any single hit under 45% of max HP. Team missions have no difficulty (G.df is null), so nothing here runs in them.
+ Save key: nemSeen (1 = the hub notice was closed). Strings: NMK and NMI18, same line-per-key rule as I18K/I18T. */
+const NM='nemesis',NMC='#e8ecff',NMCAP=.45,NMECHO=.12,NMPULSE=.3,NMR=105;
+const NMK=`Nemesis
+NEMESIS MODE
+Win a mission on every other difficulty
+{0} of {1} won
+Your echo hunts you: it repeats every step you took, seconds behind you. Do not stand still and do not cross your own path
+A second echo joins from wave 6
+Your power special makes the echoes harmless for 4 seconds
+Bosses fire the Nemesis Pulse: get into the safe circle before it goes off
+One hit never takes more than 45% of your max HP
+Elite enemies (54%), 7-way spreads and a LAST STAND phase
+First-win reward
+Weapon Echo Reaver · skin Echo Zero · title "Nemesis Breaker" · 35 million coins · 6 Heavenly chests
+New difficulty unlocked
+You won on every difficulty. Nemesis is open now. Choose it on the Deploy tab with Change difficulty.
+YOUR ECHO IS HUNTING YOU
+GET INTO THE CIRCLE
+Nemesis mode conquered
+First win on Nemesis. Exclusive rewards
+Win a mission on Nemesis
+Win on Nemesis
+First win on Nemesis mode
+Exclusive: first win on Nemesis mode`.split('\n');
+DIFFS.push({id:NM,n:NMK[0],col:NMC,req:'all',hp:40,dmg:15,spd:1.58,cnt:2.3,boss:64,coin:18,xp:10,elite:.54,eb:1.58,fire:.4,spread:3,shield:.4,expl:.35,regen:.3,champ:1,phase:4,meteor:1,tele:1,fx:NMK.slice(4,10),mats:{titan:16,plasma:12,sec:12},chest:['heavenly',.55],rw:NMK[11]});
+/* ---------- first-win rewards ---------- */
+WEP.push({id:'dfecho',name:'Echo Reaver',r:9,lvl:1500,b:4.3,cd:1.6,col:NMC,atk:'dfecho',ex:1,dx:NM,fx:'The reward for beating Nemesis: homing missiles and a cutting beam, and every volley fires again as an echo at 30% damage.',sp:'Every 4th volley calls an orbital strike.'});
+WIC.dfecho=WIC.odestroyer;WDR.dfecho=WDR.odestroyer;WHOW.dfecho=NMK[21];
+WX.dfecho=(w,p,dmg,col,o,sp,aim)=>{if(!WX.odestroyer(w,p,dmg,col,o,sp,aim))return false;
+ G.tm.push({t:.4,f:()=>{if(G.over)return;const q={x:p.x-p.face*18,y:p.y-30};WX.odestroyer(w,p,dmg*.3,'#8f9bd6',q,false,e=>{w.ang=Math.atan2(e.y-q.y,e.x-q.x)})}});return true};
+SKFX.nmecho={b:(c,t)=>{for(const k of[-1,1]){const d=k*(9+3*Math.sin(t*2.3));c.save();c.globalAlpha=.22+.1*Math.sin(t*3+k);c.fillStyle=k<0?'#8f7bff':NMC;rr(c,d-9,-15,18,38,5);c.fill();c.beginPath();c.arc(d,-24,9.5,0,TAU);c.fill();c.restore()}},f:(c,t)=>fxOrbit(c,t,3,22,6,NMC,1.4,2.2,-4),kill:'ghost',trail:'#b9c2ff'};
+SKINS.push({id:'echozero',name:'Echo Zero',cost:0,ra:9,dreq:NM,suit:'#0c0c15',suit2:'#040408',metal:['#f4f6ff','#5f6484'],trim:NMC,fx:'nmecho'});
+TITLES.push({id:'df_nemesis',n:'Nemesis Breaker',col:NMC,how:NMK[18],f:()=>!!(S.dclr||{})[NM]});
+DFREW[NM]={wep:'dfecho',skin:'echozero',title:'df_nemesis',chest:['heavenly',6],coins:35000000};
+/* ---------- unlock ---------- */
+const nmList=()=>DIFFS.filter(D=>D.id!==NM);
+function nmWon(d,id){const c=d.dclr||{},s=d.dsec||{};if(+c[id]>0||Object.values(s).includes(id))return true;
+ return id==='normal'&&(d.cleared||[]).some(i=>i<MPSI&&SECTORS[i]&&!SECTORS[i].endless&&!s[i])}
+const nmAll=d=>nmList().every(D=>nmWon(d,D.id));
+XKEYS.push('nemSeen');
+{const _m=merge;merge=function(o){const d=_m(o);if(d.nemSeen)d.nemSeen=1;else delete d.nemSeen;return d}}
+{const _x=dfFix;dfFix=function(d,fresh){_x(d,fresh);if(!d.dunl.includes(NM)&&nmAll(d))d.dunl.push(NM);return d}}
+{const _w=dfWin;dfWin=function(){const had=dfOpen(NM);_w();if(!had&&dfOpen(NM)){G.nmNew=1;toast(NMK[12]+' · '+NMK[0],NMC);sfx('secret')}}}
+{const _m=modal;modal=function(h,b){if(typeof h==='string'){
+  if(G&&G.nmNew&&h.includes('<div class="res win">')){G.nmNew=0;h=h.replace('<div class="card"',`<div class="card nmnew"><b>${NMK[12]}</b><h3>${NMK[0]}</h3><p>${NMK[13]}</p></div><div class="card"`)}
+  h=h.replace('You beat the hardest difficulty in BATTLE GO. ','')}
+ return _m(h,b)}}
+{const _h=hubNotes;hubNotes=function(){const L=_h();if(S.power&&dfOpen(NM)&&!S.nemSeen&&!TUT.on)L.push({id:NM,col:NMC,h:NMK[12],b:`<p>${NMK[13]}</p>`,btn:[['nmOk','','Got it',''],['nmGo','','Change difficulty','pri']]});return L}}
+Object.assign(ACT,{nmOk(){S.nemSeen=1;save();renderNote()},nmGo(){ACT.nmOk();ACT.dfOpenSel();const e=MOD.querySelector(`.dfc[data-arg=${NM}]`);if(e)e.scrollIntoView({block:'center'})}});
+{const _c=dfCard;dfCard=function(D,sel){let h=_c(D,sel);if(D.id!==NM)return h;
+ h=h.replace('First-win reward: '+D.rw,`<span>${NMK[10]}</span>: <span>${D.rw}</span>`);if(dfOpen(NM))return h;
+ const L=nmList().map(q=>[q,nmWon(S,q.id)]);
+ return h.replace('🔒 '+dfReqTxt(D),`🔒 <span>${NMK[2]}</span>`).replace('<div class="dfm">',`<div class="nmp">${L.filter(q=>q[1]).length} of ${L.length} won</div><ul class="nmck">${L.map(([q,ok])=>`<li class="${ok?'ok':''}"><i>${ok?'✓':'○'}</i><span>${q.n}</span></li>`).join('')}</ul><div class="dfm">`)}}
+{const _p=ACT.dfPick;ACT.dfPick=function(id){if(id===NM&&!(TUT.on&&tutId()==='diffEasy')){if(!dfOpen(NM)){toast(NMK[0]+' · '+NMK[2],'#ff4d6d');sfx('err');return}S.nemSeen=1}_p.call(ACT,id)}}
+/* ---------- the mission ---------- */
+const nmOn=()=>!!(G&&G.df&&G.df.id===NM);
+{const _d=damagePlayer;damagePlayer=function(d){if(nmOn()){const a=1-G.st.armor;if(a>0)d=Math.min(d,G.st.hp*NMCAP/a)}return _d(d)}}
+{const _p=usePower;usePower=function(){const b=G&&G.spT;_p();if(nmOn()&&G.nm&&!(b>0)&&G.spT>0)G.nm.off=4}}
+/* The circle is never further than a pilot slowed by chill and a blizzard can run in the 2.8 s warning, and never under the boss. */
+function nmSafe(b){const p=G.p;let best=null,bs=-1;for(let i=0;i<24;i++){const a=rand(0,TAU),r=rand(150,280),x=clamp(p.x+Math.cos(a)*r,NMR+30,WORLD-NMR-30),y=clamp(p.y+Math.sin(a)*r,NMR+30,WORLD-NMR-30),s=Math.min(260,Math.hypot(x-b.x,y-b.y));if(s>bs){bs=s;best={x,y}}}
+ return Object.assign(best,{t:2.8,max:2.8})}
+function nmTick(dt){const p=G.p,N=G.nm||(G.nm={t:0,off:0,tr:[],e:[{d:2.6,h:0},{d:5.2,h:0}],pt:1.5,safe:null,said:0});
+ N.t+=dt;N.off=Math.max(0,N.off-dt);N.tr.push({x:p.x,y:p.y,f:p.face,t:N.t});while(N.tr[0].t<N.t-5.4)N.tr.shift();
+ if(!N.said&&N.t>3.4){N.said=1;banner(NMK[14],NMC)}
+ N.calm=N.off>0||G.inter>0;
+ N.e.forEach((e,i)=>{e.h-=dt;const T=N.t-e.d;e.on=T>1&&(!i||G.wave>=(G.sec.raid?3:6));if(!e.on)return;const q=N.tr.find(q=>q.t>=T)||N.tr[0];e.mv=Math.hypot(q.x-e.x,q.y-e.y)>.4;e.x=q.x;e.y=q.y;e.f=q.f;
+  if(!N.calm&&e.h<=0&&p.inv<=0&&p.dash<=0&&!G.over&&d2(e,p)<26*26){e.h=1.1;ring(e.x,e.y,8,60,'#8f7bff',.4,5);damagePlayer(G.st.hp*NMECHO)}});
+ if(G.over)return;
+ const b=G.en.find(e=>e.boss&&!e.dead&&e.hp<=e.max*.75);if(!b){N.safe=null;return}
+ if(!N.safe){N.pt-=dt;if(N.pt<=0){N.pt=b.dph>=3?6:9;N.safe=nmSafe(b);banner(NMK[15],'#5dff9b');sfx('boss')}return}
+ const s=N.safe;s.t-=dt;if(s.t>0)return;N.safe=null;ring(s.x,s.y,NMR,NMR*7,NMC,.6,14);G.shake=Math.max(G.shake,14);sfx('boom');if(d2(s,p)>NMR*NMR)damagePlayer(G.st.hp*NMPULSE)}
+{const _u=update;update=function(dt){_u(dt);if(nmOn()&&!G.over)nmTick(dt)}}
+{const _r=expRenderUnder;expRenderUnder=function(c){_r(c);const s=nmOn()&&G.nm&&G.nm.safe;if(!s)return;const k=1-s.t/s.max,p=G.p;c.save();
+ c.fillStyle=`rgba(255,40,90,${.1+.22*k})`;c.beginPath();c.rect(0,0,WORLD,WORLD);c.arc(s.x,s.y,NMR,0,TAU,true);c.fill('evenodd');
+ c.strokeStyle='#5dff9b';c.lineWidth=5;c.beginPath();c.arc(s.x,s.y,NMR,0,TAU);c.stroke();c.fillStyle='rgba(93,255,155,.14)';c.fill();
+ c.globalAlpha=.8;c.lineWidth=3;c.beginPath();c.arc(s.x,s.y,NMR+230*(1-k),0,TAU);c.stroke();
+ if(d2(s,p)>NMR*NMR){c.setLineDash([12,10]);c.lineDashOffset=-G.t*90;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(s.x,s.y);c.stroke()}c.restore()}}
+{const _r=expRenderTop;expRenderTop=function(c){const N=nmOn()&&G.nm;if(N)for(const e of N.e){if(!e.on)continue;const off=N.calm;c.save();
+ c.strokeStyle=hexA('#8f7bff',off?.12:.4);c.lineWidth=3;c.setLineDash([4,9]);c.beginPath();c.moveTo(e.x,e.y);for(let i=0;i<N.tr.length;i+=5)if(N.tr[i].t>=N.t-e.d)c.lineTo(N.tr[i].x,N.tr[i].y);c.stroke();c.setLineDash([]);
+ c.globalAlpha=off?.22:.88;drawHero(c,e.x,e.y,1,{t:G.t,face:e.f,moving:e.mv,parts:{},mounts:{},hands:{},skin:'echozero',power:'void'});
+ if(!off){c.globalAlpha=.6+.3*Math.sin(G.t*9);c.strokeStyle='#ff3d6e';c.lineWidth=2.5;c.beginPath();c.arc(e.x,e.y-2,32,0,TAU);c.stroke()}c.restore()}_r(c)}}
+{const st=document.createElement('style');st.textContent=`.dfc[data-arg=nemesis]{grid-column:1/-1;border-width:2px;background:repeating-linear-gradient(115deg,rgba(143,123,255,.07) 0 2px,transparent 2px 22px),radial-gradient(120% 140% at 85% 0,rgba(143,123,255,.35),transparent 55%),#050509;box-shadow:0 0 22px rgba(143,123,255,.3)}
+.dfc[data-arg=nemesis] .dfn{font-size:19px;text-shadow:-3px 0 0 rgba(143,123,255,.75),3px 0 0 rgba(255,61,110,.55)}.dfc.lk[data-arg=nemesis]{opacity:1;filter:none}.dfc[data-arg=nemesis] .dflock{color:#ffb3c1}
+.nmp{margin-top:8px;font:800 13px Orbitron,sans-serif;color:var(--au)}.dfc ul.nmck{list-style:none;margin:6px 0 2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:5px}
+.nmck li{margin:0;display:flex;gap:7px;align-items:center;padding:4px 8px;border:1px solid rgba(255,255,255,.14);border-radius:6px;color:var(--mu)}.nmck i{font-style:normal;font-weight:800}.nmck li.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.nmnew{margin-top:12px;text-align:center;border-color:#e8ecff;background:radial-gradient(120% 140% at 50% 0,rgba(143,123,255,.4),transparent 60%),#050509}.nmnew>b{color:var(--au)}.nmnew h3{margin:4px 0;font:900 26px Orbitron,sans-serif;color:#e8ecff;text-shadow:-3px 0 0 rgba(143,123,255,.75),3px 0 0 rgba(255,61,110,.55)}.nmnew p{margin:0}`;document.head.appendChild(st)}
+const NMI18={
+ar:`نيميسيس
+وضع نيميسيس
+افز بمهمة في كل مستوى صعوبة آخر
+تم الفوز في {0} من {1}
+صداك يطاردك: يكرر كل خطوة خطوتها بعدك بثوانٍ. لا تقف مكانك ولا تعبر مسارك
+ينضم صدى ثانٍ ابتداءً من الموجة 6
+قدرتك الخاصة تجعل الأصداء غير مؤذية لمدة 4 ثوانٍ
+يطلق الزعماء نبضة نيميسيس: ادخل الدائرة الآمنة قبل أن تنفجر
+لا تأخذ أي ضربة واحدة أكثر من 45% من صحتك القصوى
+أعداء نخبة (54%) وطلقات من 7 اتجاهات ومرحلة الصمود الأخير
+مكافأة الفوز الأول
+سلاح Echo Reaver · مظهر Echo Zero · لقب "Nemesis Breaker" · 35 مليون عملة · 6 صناديق سماوية
+تم فتح صعوبة جديدة
+لقد فزت في كل مستويات الصعوبة. نيميسيس مفتوح الآن. اختره من تبويب انطلق عبر تغيير الصعوبة.
+صداك يطاردك
+ادخل الدائرة
+تم التغلب على وضع نيميسيس
+أول فوز في نيميسيس. مكافآت حصرية
+افز بمهمة في نيميسيس
+افز في نيميسيس
+أول فوز في وضع نيميسيس
+حصري: أول فوز في وضع نيميسيس`,
+he:`נמסיס
+מצב נמסיס
+נצחו במשימה בכל רמת קושי אחרת
+ניצחתם ב-{0} מתוך {1}
+ההד שלכם רודף אתכם: הוא חוזר על כל צעד שעשיתם, כמה שניות אחריכם. אל תעמדו במקום ואל תחצו את המסלול של עצמכם
+הד שני מצטרף מגל 6
+כוח העל שלכם הופך את ההדים ללא מזיקים למשך 4 שניות
+הבוסים יורים את פעימת נמסיס: היכנסו לעיגול הבטוח לפני שהיא מתפוצצת
+פגיעה אחת לעולם לא לוקחת יותר מ-45% מהחיים המרביים שלכם
+אויבי עילית (54%), יריות ל-7 כיוונים ושלב עמידה אחרונה
+פרס על הניצחון הראשון
+נשק Echo Reaver · סקין Echo Zero · תואר "Nemesis Breaker" · 35 מיליון מטבעות · 6 תיבות שמימיות
+נפתחה רמת קושי חדשה
+ניצחתם בכל רמות הקושי. נמסיס פתוחה עכשיו. בחרו בה בלשונית יציאה, דרך שינוי רמת קושי.
+ההד שלכם רודף אתכם
+היכנסו לעיגול
+מצב נמסיס נכבש
+ניצחון ראשון בנמסיס. פרסים בלעדיים
+נצחו במשימה בנמסיס
+נצחו בנמסיס
+ניצחון ראשון במצב נמסיס
+בלעדי: ניצחון ראשון במצב נמסיס`,
+fa:`نمسیس
+حالت نمسیس
+در هر سطح سختی دیگر یک مأموریت را ببرید
+{0} از {1} برده شده
+پژواک شما دنبالتان است: هر قدمی را که برداشته‌اید چند ثانیه بعد تکرار می‌کند. یک جا نایستید و از مسیر خودتان عبور نکنید
+از موج 6 پژواک دوم هم می‌آید
+قدرت ویژهٔ شما پژواک‌ها را 4 ثانیه بی‌خطر می‌کند
+رئیس‌ها پالس نمسیس شلیک می‌کنند: پیش از انفجار وارد دایرهٔ امن شوید
+هیچ ضربه‌ای بیش از 45% از حداکثر جان شما را نمی‌گیرد
+دشمنان نخبه (54%)، شلیک 7 جهته و مرحلهٔ آخرین ایستادگی
+جایزهٔ اولین برد
+سلاح Echo Reaver · پوستهٔ Echo Zero · عنوان "Nemesis Breaker" · 35 میلیون سکه · 6 صندوق آسمانی
+سطح سختی جدید باز شد
+شما در همهٔ سطح‌های سختی برده‌اید. نمسیس اکنون باز است. آن را در زبانه اعزام با تغییر سختی انتخاب کنید.
+پژواک شما دنبالتان است
+وارد دایره شوید
+حالت نمسیس فتح شد
+اولین برد در نمسیس. جایزه‌های ویژه
+یک مأموریت را در نمسیس ببرید
+در نمسیس ببرید
+اولین برد در حالت نمسیس
+ویژه: اولین برد در حالت نمسیس`,
+es:`Némesis
+MODO NÉMESIS
+Gana una misión en todas las demás dificultades
+{0} de {1} ganadas
+Tu eco te persigue: repite cada paso que diste, unos segundos por detrás. No te quedes quieto ni cruces tu propio camino
+Un segundo eco se une desde la oleada 6
+Tu poder especial vuelve inofensivos los ecos durante 4 segundos
+Los jefes lanzan el Pulso Némesis: entra en el círculo seguro antes de que estalle
+Un solo golpe nunca quita más del 45% de tu vida máxima
+Enemigos de élite (54%), ráfagas de 7 disparos y una fase de última resistencia
+Recompensa por la primera victoria
+Arma Echo Reaver · aspecto Echo Zero · título "Nemesis Breaker" · 35 millones de monedas · 6 cofres celestiales
+Nueva dificultad desbloqueada
+Has ganado en todas las dificultades. Némesis ya está abierta. Elígela en la pestaña Desplegar con Cambiar dificultad.
+TU ECO TE PERSIGUE
+ENTRA EN EL CÍRCULO
+Modo Némesis conquistado
+Primera victoria en Némesis. Recompensas exclusivas
+Gana una misión en Némesis
+Gana en Némesis
+Primera victoria en modo Némesis
+Exclusivo: primera victoria en modo Némesis`,
+fr:`Némésis
+MODE NÉMÉSIS
+Gagne une mission dans toutes les autres difficultés
+{0} sur {1} gagnées
+Ton écho te traque : il répète chacun de tes pas, quelques secondes derrière toi. Ne reste pas immobile et ne croise pas ton propre chemin
+Un deuxième écho arrive à partir de la vague 6
+Ton pouvoir spécial rend les échos inoffensifs pendant 4 secondes
+Les boss lancent l'Impulsion Némésis : entre dans le cercle sûr avant qu'elle n'éclate
+Un seul coup ne retire jamais plus de 45 % de tes PV max
+Ennemis d'élite (54 %), tirs en éventail de 7 et une phase de dernier combat
+Récompense de première victoire
+Arme Echo Reaver · apparence Echo Zero · titre "Nemesis Breaker" · 35 millions de pièces · 6 coffres célestes
+Nouvelle difficulté débloquée
+Tu as gagné dans toutes les difficultés. Némésis est maintenant ouverte. Choisis-la dans l'onglet Déployer avec Changer la difficulté.
+TON ÉCHO TE TRAQUE
+ENTRE DANS LE CERCLE
+Mode Némésis vaincu
+Première victoire en Némésis. Récompenses exclusives
+Gagne une mission en Némésis
+Gagne en Némésis
+Première victoire en mode Némésis
+Exclusif : première victoire en mode Némésis`,
+de:`Nemesis
+NEMESIS-MODUS
+Gewinne eine Mission auf jeder anderen Schwierigkeit
+{0} von {1} gewonnen
+Dein Echo jagt dich: Es wiederholt jeden deiner Schritte, ein paar Sekunden hinter dir. Bleib nicht stehen und kreuze nicht deinen eigenen Weg
+Ab Welle 6 kommt ein zweites Echo dazu
+Deine Spezialkraft macht die Echos 4 Sekunden lang harmlos
+Bosse feuern den Nemesis-Puls: Geh in den sicheren Kreis, bevor er zündet
+Ein einzelner Treffer nimmt nie mehr als 45 % deiner maximalen LP
+Elite-Gegner (54 %), 7-fach-Schüsse und eine Phase des letzten Gefechts
+Belohnung für den ersten Sieg
+Waffe Echo Reaver · Skin Echo Zero · Titel "Nemesis Breaker" · 35 Millionen Münzen · 6 himmlische Truhen
+Neue Schwierigkeit freigeschaltet
+Du hast auf jeder Schwierigkeit gewonnen. Nemesis ist jetzt offen. Wähle es im Tab Einsatz über Schwierigkeit ändern.
+DEIN ECHO JAGT DICH
+GEH IN DEN KREIS
+Nemesis-Modus bezwungen
+Erster Sieg auf Nemesis. Exklusive Belohnungen
+Gewinne eine Mission auf Nemesis
+Gewinne auf Nemesis
+Erster Sieg im Nemesis-Modus
+Exklusiv: erster Sieg im Nemesis-Modus`,
+pt:`Nêmesis
+MODO NÊMESIS
+Vença uma missão em todas as outras dificuldades
+{0} de {1} vencidas
+Seu eco caça você: ele repete cada passo que você deu, segundos atrás de você. Não fique parado e não cruze o próprio caminho
+Um segundo eco entra a partir da onda 6
+Seu poder especial deixa os ecos inofensivos por 4 segundos
+Os chefes disparam o Pulso Nêmesis: entre no círculo seguro antes que ele exploda
+Um único golpe nunca tira mais de 45% da sua vida máxima
+Inimigos de elite (54%), rajadas de 7 tiros e uma fase de última resistência
+Recompensa da primeira vitória
+Arma Echo Reaver · visual Echo Zero · título "Nemesis Breaker" · 35 milhões de moedas · 6 baús celestiais
+Nova dificuldade desbloqueada
+Você venceu em todas as dificuldades. Nêmesis já está aberta. Escolha-a na aba Partir em Mudar dificuldade.
+SEU ECO ESTÁ CAÇANDO VOCÊ
+ENTRE NO CÍRCULO
+Modo Nêmesis conquistado
+Primeira vitória no Nêmesis. Recompensas exclusivas
+Vença uma missão no Nêmesis
+Vença no Nêmesis
+Primeira vitória no modo Nêmesis
+Exclusivo: primeira vitória no modo Nêmesis`,
+it:`Nemesi
+MODALITÀ NEMESI
+Vinci una missione in ogni altra difficoltà
+{0} vinte su {1}
+La tua eco ti dà la caccia: ripete ogni tuo passo, qualche secondo dietro di te. Non stare fermo e non incrociare il tuo stesso percorso
+Una seconda eco arriva dall'ondata 6
+Il tuo potere speciale rende innocue le eco per 4 secondi
+I boss lanciano l'Impulso Nemesi: entra nel cerchio sicuro prima che esploda
+Un singolo colpo non toglie mai più del 45% della tua vita massima
+Nemici d'élite (54%), raffiche da 7 colpi e una fase di ultima resistenza
+Ricompensa per la prima vittoria
+Arma Echo Reaver · skin Echo Zero · titolo "Nemesis Breaker" · 35 milioni di monete · 6 forzieri celesti
+Nuova difficoltà sbloccata
+Hai vinto in ogni difficoltà. Nemesi ora è aperta. Sceglila nella scheda Parti con Cambia difficoltà.
+LA TUA ECO TI DÀ LA CACCIA
+ENTRA NEL CERCHIO
+Modalità Nemesi conquistata
+Prima vittoria in Nemesi. Ricompense esclusive
+Vinci una missione in Nemesi
+Vinci in Nemesi
+Prima vittoria in modalità Nemesi
+Esclusiva: prima vittoria in modalità Nemesi`,
+nl:`Nemesis
+NEMESIS-MODUS
+Win een missie op elke andere moeilijkheid
+{0} van {1} gewonnen
+Je echo jaagt op je: hij herhaalt elke stap die je zette, een paar seconden achter je. Blijf niet stilstaan en kruis je eigen pad niet
+Vanaf golf 6 komt er een tweede echo bij
+Je speciale kracht maakt de echo's 4 seconden onschadelijk
+Bazen vuren de Nemesis-puls af: ga in de veilige cirkel staan voordat hij afgaat
+Eén treffer kost nooit meer dan 45% van je maximale HP
+Elitevijanden (54%), salvo's van 7 schoten en een fase van het laatste verzet
+Beloning voor de eerste overwinning
+Wapen Echo Reaver · skin Echo Zero · titel "Nemesis Breaker" · 35 miljoen munten · 6 hemelse kisten
+Nieuwe moeilijkheid ontgrendeld
+Je hebt op elke moeilijkheid gewonnen. Nemesis is nu open. Kies het op het tabblad Inzetten via Moeilijkheid wijzigen.
+JE ECHO JAAGT OP JE
+GA IN DE CIRKEL STAAN
+Nemesis-modus verslagen
+Eerste overwinning op Nemesis. Exclusieve beloningen
+Win een missie op Nemesis
+Win op Nemesis
+Eerste overwinning in Nemesis-modus
+Exclusief: eerste overwinning in Nemesis-modus`,
+pl:`Nemezis
+TRYB NEMEZIS
+Wygraj misję na każdym innym poziomie trudności
+Wygrane: {0} z {1}
+Twoje echo cię ściga: powtarza każdy twój krok, kilka sekund za tobą. Nie stój w miejscu i nie przecinaj własnej ścieżki
+Od fali 6 dołącza drugie echo
+Twoja moc specjalna unieszkodliwia echa na 4 sekundy
+Bossowie wystrzeliwują Impuls Nemezis: wejdź do bezpiecznego kręgu, zanim wybuchnie
+Jedno trafienie nigdy nie zabiera więcej niż 45% maksymalnego zdrowia
+Elitarni wrogowie (54%), salwy z 7 pocisków i faza ostatniej obrony
+Nagroda za pierwszą wygraną
+Broń Echo Reaver · skórka Echo Zero · tytuł "Nemesis Breaker" · 35 milionów monet · 6 niebiańskich skrzyń
+Odblokowano nowy poziom trudności
+Wygrałeś na każdym poziomie trudności. Nemezis jest już otwarta. Wybierz ją na karcie Wyrusz przez Zmień poziom trudności.
+TWOJE ECHO CIĘ ŚCIGA
+WEJDŹ DO KRĘGU
+Tryb Nemezis pokonany
+Pierwsza wygrana na Nemezis. Wyjątkowe nagrody
+Wygraj misję na Nemezis
+Wygraj na Nemezis
+Pierwsza wygrana w trybie Nemezis
+Tylko tutaj: pierwsza wygrana w trybie Nemezis`,
+ru:`Немезида
+РЕЖИМ НЕМЕЗИДА
+Выиграй миссию на каждой другой сложности
+Побед: {0} из {1}
+Твоё эхо охотится за тобой: оно повторяет каждый твой шаг с отставанием в несколько секунд. Не стой на месте и не пересекай свой собственный путь
+С волны 6 появляется второе эхо
+Твоя особая сила делает эхо безвредным на 4 секунды
+Боссы запускают Импульс Немезиды: войди в безопасный круг до взрыва
+Один удар никогда не отнимает больше 45% максимального здоровья
+Элитные враги (54%), залпы из 7 пуль и фаза последнего рубежа
+Награда за первую победу
+Оружие Echo Reaver · облик Echo Zero · титул "Nemesis Breaker" · 35 миллионов монет · 6 небесных сундуков
+Открыта новая сложность
+Ты победил на всех сложностях. Немезида теперь открыта. Выбери её на вкладке Вылет через Сменить сложность.
+ТВОЁ ЭХО ОХОТИТСЯ ЗА ТОБОЙ
+ВОЙДИ В КРУГ
+Режим Немезида покорён
+Первая победа на Немезиде. Особые награды
+Выиграй миссию на Немезиде
+Победи на Немезиде
+Первая победа в режиме Немезида
+Только здесь: первая победа в режиме Немезида`,
+uk:`Немезида
+РЕЖИМ НЕМЕЗИДА
+Виграй місію на кожній іншій складності
+Перемог: {0} з {1}
+Твоє відлуння полює на тебе: воно повторює кожен твій крок із запізненням у кілька секунд. Не стій на місці й не перетинай власний шлях
+З хвилі 6 з'являється друге відлуння
+Твоя особлива сила робить відлуння нешкідливими на 4 секунди
+Боси випускають Імпульс Немезиди: зайди в безпечне коло до вибуху
+Один удар ніколи не забирає більше 45% максимального здоров'я
+Елітні вороги (54%), залпи з 7 куль і фаза останнього рубежу
+Нагорода за першу перемогу
+Зброя Echo Reaver · вигляд Echo Zero · титул "Nemesis Breaker" · 35 мільйонів монет · 6 небесних скринь
+Відкрито нову складність
+Ти переміг на всіх складностях. Немезида тепер відкрита. Обери її на вкладці Виліт через Змінити складність.
+ТВОЄ ВІДЛУННЯ ПОЛЮЄ НА ТЕБЕ
+ЗАЙДИ В КОЛО
+Режим Немезида підкорено
+Перша перемога на Немезиді. Особливі нагороди
+Виграй місію на Немезиді
+Переможи на Немезиді
+Перша перемога в режимі Немезида
+Лише тут: перша перемога в режимі Немезида`,
+tr:`Nemesis
+NEMESIS MODU
+Diğer tüm zorluklarda bir görev kazan
+{1} zorluktan {0} tanesi kazanıldı
+Yankın seni avlıyor: attığın her adımı birkaç saniye arkandan tekrarlar. Yerinde durma ve kendi yolunun üzerinden geçme
+6. dalgadan itibaren ikinci bir yankı katılır
+Özel gücün yankıları 4 saniye zararsız yapar
+Patronlar Nemesis Darbesi yollar: patlamadan önce güvenli daireye gir
+Tek bir vuruş azami canının %45'inden fazlasını asla almaz
+Seçkin düşmanlar (%54), 7'li atışlar ve son direniş aşaması
+İlk galibiyet ödülü
+Silah Echo Reaver · görünüm Echo Zero · unvan "Nemesis Breaker" · 35 milyon jeton · 6 göksel sandık
+Yeni zorluk açıldı
+Bütün zorluklarda kazandın. Nemesis artık açık. Göreve çık sekmesinde Zorluğu değiştir ile seç.
+YANKIN SENİ AVLIYOR
+DAİREYE GİR
+Nemesis modu fethedildi
+Nemesis'te ilk galibiyet. Özel ödüller
+Nemesis'te bir görev kazan
+Nemesis'te kazan
+Nemesis modunda ilk galibiyet
+Özel: Nemesis modunda ilk galibiyet`,
+el:`Νέμεσις
+ΛΕΙΤΟΥΡΓΙΑ ΝΕΜΕΣΙΣ
+Κέρδισε μια αποστολή σε κάθε άλλη δυσκολία
+Κερδισμένες: {0} από {1}
+Η ηχώ σου σε κυνηγά: επαναλαμβάνει κάθε σου βήμα, λίγα δευτερόλεπτα πίσω σου. Μη στέκεσαι ακίνητος και μη διασχίζεις τη δική σου διαδρομή
+Από το κύμα 6 έρχεται και δεύτερη ηχώ
+Η ειδική σου δύναμη κάνει τις ηχούς ακίνδυνες για 4 δευτερόλεπτα
+Τα αφεντικά εκτοξεύουν τον Παλμό Νέμεσις: μπες στον ασφαλή κύκλο πριν εκραγεί
+Ένα χτύπημα δεν αφαιρεί ποτέ πάνω από το 45% της μέγιστης ζωής σου
+Επίλεκτοι εχθροί (54%), ριπές 7 βολών και φάση τελευταίας αντίστασης
+Ανταμοιβή πρώτης νίκης
+Όπλο Echo Reaver · εμφάνιση Echo Zero · τίτλος "Nemesis Breaker" · 35 εκατομμύρια νομίσματα · 6 ουράνια σεντούκια
+Ξεκλείδωσε νέα δυσκολία
+Κέρδισες σε όλες τις δυσκολίες. Η Νέμεσις είναι τώρα ανοιχτή. Διάλεξέ την στην καρτέλα Εξόρμηση με την Αλλαγή δυσκολίας.
+Η ΗΧΩ ΣΟΥ ΣΕ ΚΥΝΗΓΑ
+ΜΠΕΣ ΣΤΟΝ ΚΥΚΛΟ
+Η λειτουργία Νέμεσις κατακτήθηκε
+Πρώτη νίκη στη Νέμεσις. Αποκλειστικές ανταμοιβές
+Κέρδισε μια αποστολή στη Νέμεσις
+Κέρδισε στη Νέμεσις
+Πρώτη νίκη στη λειτουργία Νέμεσις
+Αποκλειστικό: πρώτη νίκη στη λειτουργία Νέμεσις`,
+cs:`Nemesis
+REŽIM NEMESIS
+Vyhraj misi na každé jiné obtížnosti
+Vyhráno {0} z {1}
+Tvoje ozvěna tě loví: opakuje každý tvůj krok, pár sekund za tebou. Nestůj na místě a nekřiž vlastní cestu
+Od vlny 6 se přidá druhá ozvěna
+Tvoje speciální síla zneškodní ozvěny na 4 sekundy
+Bossové vypouštějí Puls Nemesis: vstup do bezpečného kruhu, než vybuchne
+Jeden zásah nikdy nevezme víc než 45 % tvého maximálního zdraví
+Elitní nepřátelé (54 %), salvy 7 střel a fáze posledního odporu
+Odměna za první výhru
+Zbraň Echo Reaver · vzhled Echo Zero · titul "Nemesis Breaker" · 35 milionů mincí · 6 nebeských truhel
+Odemčena nová obtížnost
+Vyhrál jsi na všech obtížnostech. Nemesis je teď otevřená. Vyber ji na kartě Vyrazit přes Změnit obtížnost.
+TVOJE OZVĚNA TĚ LOVÍ
+VSTUP DO KRUHU
+Režim Nemesis pokořen
+První výhra na Nemesis. Exkluzivní odměny
+Vyhraj misi na Nemesis
+Vyhraj na Nemesis
+První výhra v režimu Nemesis
+Exkluzivně: první výhra v režimu Nemesis`,
+ro:`Nemesis
+MOD NEMESIS
+Câștigă o misiune pe fiecare altă dificultate
+{0} din {1} câștigate
+Ecoul tău te vânează: repetă fiecare pas pe care l-ai făcut, la câteva secunde în urma ta. Nu sta pe loc și nu-ți traversa propriul drum
+Un al doilea ecou apare din valul 6
+Puterea ta specială face ecourile inofensive timp de 4 secunde
+Șefii lansează Pulsul Nemesis: intră în cercul sigur înainte să explodeze
+O singură lovitură nu ia niciodată mai mult de 45% din viața ta maximă
+Inamici de elită (54%), rafale de 7 focuri și o fază de ultimă rezistență
+Recompensă pentru prima victorie
+Armă Echo Reaver · aspect Echo Zero · titlu "Nemesis Breaker" · 35 de milioane de monede · 6 cufere cerești
+Dificultate nouă deblocată
+Ai câștigat pe toate dificultățile. Nemesis este deschis acum. Alege-l în fila Pornește, cu Schimbă dificultatea.
+ECOUL TĂU TE VÂNEAZĂ
+INTRĂ ÎN CERC
+Modul Nemesis cucerit
+Prima victorie pe Nemesis. Recompense exclusive
+Câștigă o misiune pe Nemesis
+Câștigă pe Nemesis
+Prima victorie în modul Nemesis
+Exclusiv: prima victorie în modul Nemesis`,
+sv:`Nemesis
+NEMESIS-LÄGE
+Vinn ett uppdrag på alla andra svårighetsgrader
+{0} av {1} vunna
+Ditt eko jagar dig: det upprepar varje steg du tog, några sekunder bakom dig. Stå inte still och korsa inte din egen väg
+Ett andra eko kommer från våg 6
+Din specialkraft gör ekona ofarliga i 4 sekunder
+Bossar avfyrar Nemesis-pulsen: ta dig in i den säkra cirkeln innan den smäller
+En enda träff tar aldrig mer än 45 % av din maximala HP
+Elitfiender (54 %), salvor med 7 skott och en fas med sista striden
+Belöning för första vinsten
+Vapen Echo Reaver · utseende Echo Zero · titel "Nemesis Breaker" · 35 miljoner mynt · 6 himmelska kistor
+Ny svårighetsgrad upplåst
+Du har vunnit på alla svårighetsgrader. Nemesis är öppen nu. Välj den på fliken Skicka ut med Byt svårighetsgrad.
+DITT EKO JAGAR DIG
+TA DIG IN I CIRKELN
+Nemesis-läget besegrat
+Första vinsten på Nemesis. Exklusiva belöningar
+Vinn ett uppdrag på Nemesis
+Vinn på Nemesis
+Första vinsten i Nemesis-läget
+Exklusivt: första vinsten i Nemesis-läget`,
+zh:`宿敌
+宿敌模式
+在其他每个难度各赢得一次任务
+已赢得 {0} / {1}
+你的回声在追猎你：它会在几秒后重复你走过的每一步。不要站着不动，也不要穿过自己走过的路
+从第 6 波起会出现第二个回声
+你的特殊能力会让回声在 4 秒内无害
+首领会释放宿敌脉冲：在爆发前进入安全圈
+单次攻击最多只会扣除你最大生命值的 45%
+精英敌人（54%）、7 向散射和背水一战阶段
+首胜奖励
+武器 Echo Reaver · 皮肤 Echo Zero · 称号 "Nemesis Breaker" · 3500 万金币 · 6 个天界宝箱
+新难度已解锁
+你已在所有难度中获胜。宿敌现已开放。在“出击”标签页点击“更改难度”即可选择。
+你的回声正在追猎你
+进入圆圈
+已征服宿敌模式
+宿敌首胜。专属奖励
+在宿敌难度赢得一次任务
+在宿敌难度获胜
+宿敌模式首胜
+专属：宿敌模式首胜`,
+'zh-TW':`宿敵
+宿敵模式
+在其他每個難度各贏得一次任務
+已贏得 {0} / {1}
+你的回聲在追獵你：它會在幾秒後重複你走過的每一步。不要站著不動，也不要穿過自己走過的路
+從第 6 波起會出現第二個回聲
+你的特殊能力會讓回聲在 4 秒內無害
+首領會釋放宿敵脈衝：在爆發前進入安全圈
+單次攻擊最多只會扣除你最大生命值的 45%
+菁英敵人（54%）、7 向散射和背水一戰階段
+首勝獎勵
+武器 Echo Reaver · 造型 Echo Zero · 稱號 "Nemesis Breaker" · 3500 萬金幣 · 6 個天界寶箱
+新難度已解鎖
+你已在所有難度中獲勝。宿敵現已開放。在「出擊」分頁點擊「變更難度」即可選擇。
+你的回聲正在追獵你
+進入圓圈
+已征服宿敵模式
+宿敵首勝。專屬獎勵
+在宿敵難度贏得一次任務
+在宿敵難度獲勝
+宿敵模式首勝
+專屬：宿敵模式首勝`,
+ja:`ネメシス
+ネメシスモード
+ほかのすべての難易度でミッションに勝利
+{1} 個中 {0} 個で勝利
+自分のエコーが追ってくる：数秒遅れであなたの動きをすべてなぞる。立ち止まらず、自分の通った道を横切らないこと
+ウェーブ 6 から 2 体目のエコーが加わる
+必殺パワーを使うとエコーは 4 秒間無害になる
+ボスがネメシスパルスを放つ：爆発する前に安全な円に入ろう
+1 回の攻撃で最大HPの 45% を超えて減ることはない
+エリート敵（54%）、7方向弾、ラストスタンド段階
+初勝利の報酬
+武器 Echo Reaver · スキン Echo Zero · 称号 "Nemesis Breaker" · 3500万コイン · 天界の宝箱 6 個
+新しい難易度を解放
+すべての難易度で勝利しました。ネメシスが解放されました。「出撃」タブの「難易度を変更」から選べます。
+自分のエコーが追ってくる
+円の中に入れ
+ネメシスモード制覇
+ネメシスで初勝利。限定報酬
+ネメシスでミッションに勝利
+ネメシスで勝利
+ネメシスモードで初勝利
+限定：ネメシスモードで初勝利`,
+ko:`네메시스
+네메시스 모드
+다른 모든 난이도에서 임무 승리
+{1}개 중 {0}개 승리
+내 메아리가 나를 쫓습니다: 몇 초 뒤에서 내가 움직인 길을 그대로 따라옵니다. 가만히 서 있지 말고 내가 지나온 길을 가로지르지 마세요
+웨이브 6부터 두 번째 메아리가 나타납니다
+특수 능력을 쓰면 메아리가 4초 동안 해를 끼치지 못합니다
+보스가 네메시스 파동을 쏩니다: 터지기 전에 안전한 원 안으로 들어가세요
+한 번의 공격은 최대 HP의 45%를 넘게 깎지 않습니다
+정예 적(54%), 7방향 탄막, 최후의 저항 단계
+첫 승리 보상
+무기 Echo Reaver · 스킨 Echo Zero · 칭호 "Nemesis Breaker" · 3500만 코인 · 천상의 상자 6개
+새 난이도 해제
+모든 난이도에서 승리했습니다. 이제 네메시스가 열렸습니다. 출격 탭의 난이도 변경에서 고르세요.
+내 메아리가 나를 쫓는다
+원 안으로 들어가세요
+네메시스 모드 정복
+네메시스 첫 승리. 전용 보상
+네메시스에서 임무 승리
+네메시스에서 승리
+네메시스 모드 첫 승리
+전용: 네메시스 모드 첫 승리`,
+hi:`नेमेसिस
+नेमेसिस मोड
+बाकी हर कठिनाई पर एक मिशन जीतें
+{1} में से {0} जीते
+आपकी गूँज आपका पीछा करती है: वह कुछ सेकंड पीछे आपका हर कदम दोहराती है। एक जगह खड़े न रहें और अपने ही रास्ते को पार न करें
+लहर 6 से दूसरी गूँज भी आती है
+आपकी खास शक्ति गूँजों को 4 सेकंड के लिए बेअसर कर देती है
+बॉस नेमेसिस पल्स छोड़ते हैं: फटने से पहले सुरक्षित घेरे में जाएँ
+एक वार कभी आपकी अधिकतम HP का 45% से ज़्यादा नहीं लेता
+एलीट दुश्मन (54%), 7 दिशाओं की गोलियाँ और आखिरी मोर्चे का चरण
+पहली जीत का इनाम
+हथियार Echo Reaver · स्किन Echo Zero · खिताब "Nemesis Breaker" · 3.5 करोड़ सिक्के · 6 दिव्य संदूक
+नई कठिनाई अनलॉक हुई
+आपने हर कठिनाई पर जीत हासिल की। नेमेसिस अब खुला है। इसे रवाना हों टैब में कठिनाई बदलें से चुनें।
+आपकी गूँज आपका पीछा कर रही है
+घेरे में जाएँ
+नेमेसिस मोड पर विजय
+नेमेसिस पर पहली जीत। खास इनाम
+नेमेसिस पर एक मिशन जीतें
+नेमेसिस पर जीतें
+नेमेसिस मोड पर पहली जीत
+खास: नेमेसिस मोड पर पहली जीत`,
+id:`Nemesis
+MODE NEMESIS
+Menangkan misi di setiap kesulitan lain
+{0} dari {1} dimenangkan
+Gema dirimu memburumu: ia mengulang setiap langkahmu, beberapa detik di belakangmu. Jangan diam dan jangan melintasi jalurmu sendiri
+Gema kedua muncul mulai gelombang 6
+Kekuatan spesialmu membuat gema tidak berbahaya selama 4 detik
+Bos menembakkan Denyut Nemesis: masuk ke lingkaran aman sebelum meledak
+Satu serangan tidak pernah mengambil lebih dari 45% HP maksimummu
+Musuh elite (54%), tembakan 7 arah, dan fase pertahanan terakhir
+Hadiah kemenangan pertama
+Senjata Echo Reaver · skin Echo Zero · gelar "Nemesis Breaker" · 35 juta koin · 6 peti surgawi
+Kesulitan baru terbuka
+Kamu menang di semua kesulitan. Nemesis sekarang terbuka. Pilih di tab Berangkat lewat Ubah kesulitan.
+GEMA DIRIMU MEMBURUMU
+MASUK KE LINGKARAN
+Mode Nemesis ditaklukkan
+Kemenangan pertama di Nemesis. Hadiah eksklusif
+Menangkan misi di Nemesis
+Menang di Nemesis
+Kemenangan pertama di mode Nemesis
+Eksklusif: kemenangan pertama di mode Nemesis`,
+ms:`Nemesis
+MOD NEMESIS
+Menangi misi pada setiap kesukaran lain
+{0} daripada {1} dimenangi
+Gema anda memburu anda: ia mengulangi setiap langkah anda, beberapa saat di belakang. Jangan berdiri diam dan jangan melintasi laluan anda sendiri
+Gema kedua muncul mulai gelombang 6
+Kuasa khas anda menjadikan gema tidak berbahaya selama 4 saat
+Bos melepaskan Denyut Nemesis: masuk ke bulatan selamat sebelum ia meletup
+Satu serangan tidak akan mengambil lebih daripada 45% HP maksimum anda
+Musuh elit (54%), tembakan 7 arah dan fasa pertahanan terakhir
+Ganjaran kemenangan pertama
+Senjata Echo Reaver · skin Echo Zero · gelaran "Nemesis Breaker" · 35 juta syiling · 6 peti syurgawi
+Kesukaran baharu dibuka
+Anda menang pada semua kesukaran. Nemesis kini dibuka. Pilihnya di tab Berangkat melalui Tukar kesukaran.
+GEMA ANDA MEMBURU ANDA
+MASUK KE BULATAN
+Mod Nemesis ditakluki
+Kemenangan pertama di Nemesis. Ganjaran eksklusif
+Menangi misi di Nemesis
+Menang di Nemesis
+Kemenangan pertama dalam mod Nemesis
+Eksklusif: kemenangan pertama dalam mod Nemesis`,
+vi:`Nemesis
+CHẾ ĐỘ NEMESIS
+Thắng một nhiệm vụ ở mọi độ khó khác
+Đã thắng {0} / {1}
+Tiếng vọng săn đuổi bạn: nó lặp lại từng bước bạn đã đi, chậm hơn vài giây. Đừng đứng yên và đừng cắt ngang đường mình đã đi
+Tiếng vọng thứ hai xuất hiện từ đợt 6
+Sức mạnh đặc biệt của bạn làm tiếng vọng vô hại trong 4 giây
+Trùm phóng Xung Nemesis: vào vòng tròn an toàn trước khi nó nổ
+Một đòn không bao giờ lấy quá 45% HP tối đa của bạn
+Kẻ địch tinh nhuệ (54%), đạn tỏa 7 hướng và giai đoạn tử thủ
+Phần thưởng thắng lần đầu
+Vũ khí Echo Reaver · trang phục Echo Zero · danh hiệu "Nemesis Breaker" · 35 triệu xu · 6 rương thiên giới
+Đã mở độ khó mới
+Bạn đã thắng ở mọi độ khó. Nemesis hiện đã mở. Chọn nó ở thẻ Xuất kích bằng Đổi độ khó.
+TIẾNG VỌNG ĐANG SĂN ĐUỔI BẠN
+VÀO VÒNG TRÒN
+Đã chinh phục chế độ Nemesis
+Thắng lần đầu ở Nemesis. Phần thưởng độc quyền
+Thắng một nhiệm vụ ở Nemesis
+Thắng ở Nemesis
+Thắng lần đầu ở chế độ Nemesis
+Độc quyền: thắng lần đầu ở chế độ Nemesis`,
+th:`เนเมซิส
+โหมดเนเมซิส
+ชนะภารกิจในทุกระดับความยากอื่น
+ชนะแล้ว {0} จาก {1}
+เสียงสะท้อนของคุณตามล่าคุณ: มันเดินซ้ำทุกก้าวของคุณโดยตามหลังไม่กี่วินาที อย่ายืนนิ่งและอย่าเดินตัดเส้นทางของตัวเอง
+เสียงสะท้อนตัวที่สองจะมาตั้งแต่เวฟ 6
+พลังพิเศษของคุณทำให้เสียงสะท้อนไม่เป็นอันตราย 4 วินาที
+บอสปล่อยคลื่นเนเมซิส: เข้าไปในวงกลมปลอดภัยก่อนที่มันจะระเบิด
+การโจมตีหนึ่งครั้งไม่มีทางลด HP เกิน 45% ของ HP สูงสุด
+ศัตรูระดับหัวกะทิ (54%) กระสุน 7 ทิศทาง และช่วงสู้ครั้งสุดท้าย
+รางวัลชนะครั้งแรก
+อาวุธ Echo Reaver · สกิน Echo Zero · ฉายา "Nemesis Breaker" · 35 ล้านเหรียญ · หีบสวรรค์ 6 ใบ
+ปลดล็อกระดับความยากใหม่
+คุณชนะครบทุกระดับความยากแล้ว ตอนนี้เนเมซิสเปิดแล้ว เลือกได้ที่แท็บ ออกรบ โดยกด เปลี่ยนระดับความยาก
+เสียงสะท้อนกำลังตามล่าคุณ
+เข้าไปในวงกลม
+พิชิตโหมดเนเมซิสแล้ว
+ชนะเนเมซิสครั้งแรก รางวัลพิเศษเฉพาะ
+ชนะภารกิจในเนเมซิส
+ชนะในเนเมซิส
+ชนะโหมดเนเมซิสครั้งแรก
+เฉพาะ: ชนะโหมดเนเมซิสครั้งแรก`};
+{const add=(c,m)=>{const t=NMI18[c];if(t){const L=t.split('\n');NMK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+I18P.unshift([/^(\d+) of (\d+) won$/,NMK[3]]);
+
 /* ================= PHONE PILOT VISIBILITY ================= */
 // A short side and a touch-first pointer cover both phone orientations, not narrow PC windows.
 const phonePilot=matchMedia('(pointer:coarse) and (hover:none) and (max-width:560px), (pointer:coarse) and (hover:none) and (max-height:560px)');
