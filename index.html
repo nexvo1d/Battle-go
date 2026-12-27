@@ -17248,7 +17248,7 @@ th:`ด่านหน้าที่แตกร้าวริมรอยแ�
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
 /* ================= NEMESIS: THREE TIERS, EACH OPENED BY A WIN ON THE ONE BEFORE =================
- Nemesis I (id 'nemesis', the id of the first Nemesis release) is the last entry of DIFFS after Impossible III; II and III follow it.
+ Three tiers sit at the end of DIFFS after Impossible III: Nemesis I (id 'nemesis', the id of the first Nemesis release), then Nemesis II and Nemesis III.
  I opens only after a win on every one of the ten older difficulties. nmWon() reads the win counts already in the save (S.dclr) plus
  S.dsec (best difficulty won per sector). Wins from before difficulty modes existed have neither: a cleared older 10-wave or raid sector
  with no S.dsec entry was won under rules equal to Normal, so it counts as the Normal win. S.tutDone is not proof of a Tutorial win,
@@ -17313,7 +17313,7 @@ ECHO JUMP
 ECHO REVERSED`.split('\n');
 DIFFS.push({id:NM,n:NMK[0],col:NMC,req:'all',hp:40,dmg:15,spd:1.58,cnt:2.3,boss:64,coin:18,xp:10,elite:.54,eb:1.58,fire:.4,spread:3,shield:.4,expl:.35,regen:.3,champ:1,phase:4,meteor:1,tele:1,fx:NMK.slice(5,11),mats:{titan:16,plasma:12,sec:12},chest:['heavenly',.55],rw:NMK[12]},
  {id:NM2,n:NMK[1],col:NMC2,req:'nm1',hp:58,dmg:20,spd:1.64,cnt:2.45,boss:92,coin:25,xp:13.5,elite:.6,eb:1.64,fire:.37,spread:3,shield:.44,expl:.38,regen:.33,champ:1,phase:4,meteor:1,tele:1,fx:[NMK[5],NMK[6],NMK[24],NMK[7],NMK[8],NMK[25],NMK[9],NMK[26]],mats:{titan:20,plasma:15,sec:15},chest:['heavenly',.62],rw:NMK[27]},
- {id:NM3,n:NMK[2],col:NMC3,req:'nm2',hp:82,dmg:26,spd:1.7,cnt:2.6,boss:128,coin:34,xp:18,elite:.66,eb:1.7,fire:.34,spread:3,shield:.48,expl:.42,regen:.36,champ:1,phase:4,meteor:1,tele:1,fx:[NMK[5],NMK[6],NMK[24],NMK[34],NMK[7],NMK[8],NMK[25],NMK[35],NMK[9],NMK[36]],mats:{titan:24,plasma:18,sec:18},chest:['heavenly',.7],rw:NMK[37]});
+ {id:NM3,n:NMK[2],col:NMC3,req:'nm2',hp:82,dmg:26,spd:1.7,cnt:2.6,boss:128,coin:34,xp:18,elite:.66,eb:1.7,fire:.34,spread:3,shield:.48,expl:.42,regen:.36,champ:1,phase:4,meteor:1,tele:1,fx:[NMK[5],NMK[6],NMK[24],NMK[7],NMK[8],NMK[25],NMK[35],NMK[9],NMK[36],NMK[37]],mats:{titan:24,plasma:18,sec:18},chest:['heavenly',.7],rw:NMK[38]});
 /* ---------- first-win rewards ---------- */
 const nmEcho=(w,p,dmg,col,o,sp,aim,k,kc)=>{if(!WX.odestroyer(w,p,dmg,col,o,sp,aim))return false;
  G.tm.push({t:.4,f:()=>{if(G.over)return;const q={x:p.x-p.face*18,y:p.y-30};WX.odestroyer(w,p,dmg*k,kc,q,false,e=>{w.ang=Math.atan2(e.y-q.y,e.x-q.x)})}});return true};
@@ -17340,25 +17340,25 @@ const nmList=()=>DIFFS.filter(D=>!nmIs(D.id));
 function nmWon(d,id){const c=d.dclr||{},s=d.dsec||{};if(+c[id]>0||Object.values(s).includes(id))return true;
  return id==='normal'&&(d.cleared||[]).some(i=>i<MPSI&&SECTORS[i]&&!SECTORS[i].endless&&!s[i])}
 const nmAll=d=>nmList().every(D=>nmWon(d,D.id));
-/* the highest tier this save has earned: a win on a tier proves the tiers below it */
-const nmEarn=d=>nmWon(d,NM3)?3:nmWon(d,NM2)?2:nmAll(d)||nmWon(d,NM)?1:0;
+/* how many tiers are open: I once every older difficulty is won, II after a win on I, III after a win on II */
+const nmEarn=d=>nmWon(d,NM3)||nmWon(d,NM2)?3:nmWon(d,NM)?2:nmAll(d)?1:0;
 XKEYS.push('nemSeen');
 {const _m=merge;merge=function(o){const d=_m(o),n=Math.floor(+d.nemSeen||0);if(n>0)d.nemSeen=clamp(n,1,3);else delete d.nemSeen;return d}}
-{const _x=dfFix;dfFix=function(d,fresh){_x(d,fresh);const n=nmEarn(d);for(let i=0;i<n;i++)if(!d.dunl.includes(NMT3[i]))d.dunl.push(NMT3[i]);return d}}
+{const _x=dfFix;dfFix=function(d,fresh){const want=d&&d.diff;_x(d,fresh);const n=nmEarn(d);for(let i=0;i<n;i++)if(!d.dunl.includes(NMT3[i]))d.dunl.push(NMT3[i]);if(nmIs(want)&&d.dunl.includes(want))d.diff=want;return d}}
 const nmTop=()=>NMT3.filter(id=>dfOpen(id)).length;
 {const _w=dfWin;dfWin=function(){const had=nmTop();_w();const n=nmTop();if(n>had){const id=NMT3[n-1];G.nmNew=id;toast(NMK[13]+' · '+dfName(id),NMT[id].col);sfx('secret')}}}
 {const _m=modal;modal=function(h,b){if(typeof h==='string'){
-  if(G&&G.nmNew&&h.includes('<div class="res win">')){const id=G.nmNew,t=nmTier(id);G.nmNew=0;h=h.replace('<div class="card"',`<div class="card nmnew" style="--c:${NMT[id].col}"><b>${NMK[13]}</b><h3>${dfName(id)}</h3><p>${NMK[t===1?14:t===2?28:38]}</p></div><div class="card"`)}
+  if(G&&G.nmNew&&h.includes('<div class="res win">')){const id=G.nmNew,t=nmTier(id);G.nmNew=0;h=h.replace('<div class="card"',`<div class="card nmnew" style="--c:${NMT[id].col}"><b>${NMK[13]}</b><h3>${dfName(id)}</h3><p>${NMK[t===1?14:t===2?28:39]}</p></div><div class="card"`)}
   h=h.replace('You beat the hardest difficulty in BATTLE GO. ','')}
  return _m(h,b)}}
-{const _h=hubNotes;hubNotes=function(){const L=_h(),n=nmTop();if(S.power&&n>(S.nemSeen||0)&&!TUT.on){const id=NMT3[n-1];L.push({id:NM,col:NMT[id].col,h:NMK[13],b:`<p>${NMK[n===1?14:n===2?28:38]}</p>`,btn:[['nmOk','','Got it',''],['nmGo','','Change difficulty','pri']]})}return L}}
+{const _h=hubNotes;hubNotes=function(){const L=_h(),n=nmTop();if(S.power&&n>(S.nemSeen||0)&&!TUT.on){const id=NMT3[n-1];L.push({id:NM,col:NMT[id].col,h:NMK[13],b:`<p>${NMK[n===1?14:n===2?28:39]}</p>`,btn:[['nmOk','','Got it',''],['nmGo','','Change difficulty','pri']]})}return L}}
 Object.assign(ACT,{nmOk(){S.nemSeen=Math.max(S.nemSeen||0,nmTop())||1;save();renderNote()},nmGo(){const n=nmTop();ACT.nmOk();ACT.dfOpenSel();const e=MOD.querySelector(`.dfc[data-arg=${NMT3[Math.max(0,n-1)]}]`);if(e)e.scrollIntoView({block:'center'})}});
 {const _c=dfCard;dfCard=function(D,sel){let h=_c(D,sel);if(!nmIs(D.id))return h;const t=nmTier(D.id);
  h=h.replace('First-win reward: '+D.rw,`<span>${NMK[11]}</span>: <span>${D.rw}</span>`);if(dfOpen(D.id))return h;
- if(t>1)return h.replace('🔒 '+dfReqTxt(D),`🔒 <span>${NMK[t===2?19:34]}</span>`);
+ if(t>1)return h.replace('🔒 '+dfReqTxt(D),`🔒 <span>${NMK[t===2?19:23]}</span>`);
  const L=nmList().map(q=>[q,nmWon(S,q.id)]);
  return h.replace('🔒 '+dfReqTxt(D),`🔒 <span>${NMK[3]}</span>`).replace('<div class="dfm">',`<div class="nmp">${L.filter(q=>q[1]).length} of ${L.length} won</div><ul class="nmck">${L.map(([q,ok])=>`<li class="${ok?'ok':''}"><i>${ok?'✓':'○'}</i><span>${q.n}</span></li>`).join('')}</ul><div class="dfm">`)}}
-{const _p=ACT.dfPick;ACT.dfPick=function(id){if(nmIs(id)&&!(TUT.on&&tutId()==='diffEasy')){const t=nmTier(id);if(!dfOpen(id)){toast(dfName(id)+' · '+NMK[t===1?3:t===2?19:34],'#ff4d6d');sfx('err');return}S.nemSeen=Math.max(S.nemSeen||0,t)}_p.call(ACT,id)}}
+{const _p=ACT.dfPick;ACT.dfPick=function(id){if(nmIs(id)&&!(TUT.on&&tutId()==='diffEasy')){const t=nmTier(id);if(!dfOpen(id)){toast(dfName(id)+' · '+NMK[t===1?3:t===2?19:23],'#ff4d6d');sfx('err');return}S.nemSeen=Math.max(S.nemSeen||0,t)}_p.call(ACT,id)}}
 /* ---------- the mission ---------- */
 const nmCfg=()=>G&&G.df&&NMT[G.df.id]||null,nmOn=()=>!!nmCfg();
 {const _d=damagePlayer;damagePlayer=function(d){if(nmOn()){const a=1-G.st.armor;if(a>0)d=Math.min(d,G.st.hp*NMCAP/a)}return _d(d)}}

@@ -64,12 +64,12 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 
 ## Nemesis difficulty
 
-- Nemesis (`id:'nemesis'`) is the last entry of `DIFFS` (NEMESIS module, after SISTER SECTORS). It opens only after at least one win on every other difficulty, Tutorial and Easy included. Once open it stays in `S.dunl` and never locks again. A difficulty added later becomes part of the condition for players who have not opened it yet.
-- `nmWon()` decides what counts as won: the win counts (`S.dclr`), the best difficulty per sector (`S.dsec`), and, for Normal only, a cleared older sector with no `S.dsec` entry (won before difficulty modes existed). `S.tutDone` is not proof of a Tutorial win, because old saves got it from their level. Endless sectors and team missions never count as a win.
-- Twist: echoes repeat the player's own path 2.6 s behind (a second one at 5.2 s from wave 6, or from boss 3 in the Boss Raid) and hurt on contact. They are harmless between waves and for 4 seconds after the power special. Bosses at 75% health or less fire the Nemesis Pulse: everything outside one marked circle is hit after a 2.8 s warning.
-- It must stay beatable: `NMCAP` stops any single hit, raid levels included, from taking more than 45% of max HP.
+- Three tiers at the end of `DIFFS`, after Impossible III (NEMESIS module, after SISTER SECTORS): Nemesis I (`id:'nemesis'`, the id of the first Nemesis release), Nemesis II (`nemesis2`) and Nemesis III (`nemesis3`). Nemesis I opens only after at least one win on every one of the ten older difficulties, Tutorial and Easy included. Nemesis II opens with a win on Nemesis I, and Nemesis III with a win on Nemesis II. Once open, a tier stays in `S.dunl` and never locks again. Nemesis II and III are never part of Nemesis I's condition or its "N of 10 won" checklist.
+- `nmWon()` decides what counts as won: the win counts (`S.dclr`), the best difficulty per sector (`S.dsec`), and, for Normal only, a cleared older sector with no `S.dsec` entry (won before difficulty modes existed). `S.tutDone` is not proof of a Tutorial win, because old saves got it from their level. Endless sectors and team missions never count as a win. A win on a tier also proves the tiers below it.
+- Twist, set per tier in `NMT`: echoes repeat the player's own path (2.6 s behind, a second one 5.2 s behind from wave 6, or from boss 3 in the Boss Raid) and hurt on contact. They are harmless between waves and for 4 seconds after the power special. Bosses fire the Nemesis Pulse: everything outside one marked circle is hit after a 2.8 s warning. Nemesis II adds a third echo from wave 4 that repeats the path in jumps, and its safe circle shrinks during the warning. Nemesis III adds a fourth echo from wave 5 that walks the path backwards for 2.4 s at a time, harmless for its first 0.6 s, and its safe circle also moves. Every new echo is announced on screen.
+- Every tier must stay beatable: `NMCAP` stops any single hit, raid levels included, from taking more than 45% of max HP.
 - Team missions and the AFK sectors have no difficulty (`G.df` is null), so nothing in the module runs there.
-- Save key: `nemSeen` (1 = the "New difficulty unlocked" hub notice was closed). Strings: `NMK`/`NMI18`, same line-per-key rule as `I18K`/`I18T`.
+- Save key: `nemSeen` (highest tier whose "New difficulty unlocked" hub notice was closed: 1, 2 or 3; the first release stored 1). Strings: `NMK`/`NMI18`, same line-per-key rule as `I18K`/`I18T`.
 
 ## Multiplayer Sector
 
