@@ -20095,6 +20095,258 @@ I18P.unshift([/^Spend ([\d,]+) coins on this pack\?$/,CBK[5]],[/^You have ([\d,]
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
 
+
+/* ================= COIN PACK BUNDLES · TEN MILLION AND HUNDRED MILLION =================
+ Two of the coin packs become full bundles, in the same style as the older Shop bundles.
+ Ten Million Pack keeps 10,000,000 coins. Hundred Million Pack keeps 100,000,000 coins.
+ Each still buys once, still asks first, and still lists every reward. The other six coin packs stay as they were.
+ Players who already bought either pack keep the supplies they received and also get the new bundle items, with no second charge.
+ No new save key. No Premium Shop or payment change. Strings: PBK / PBI18. */
+(function(){
+const PB={
+cb10m:{skin:'emberwarden',wep:'emberpike',hat:'embercoil',cos:['ember_aura','ember_trail','ember_kill'],form:'emberlord',emote:'ember_salute',lskin:'emberspider',cpskin:'cp_ember',
+ desc:'Ember Warden bundle: a flame-trimmed suit, the Ember Pike, the Ten Million title, and the same chests and supplies as before.'},
+cb100m:{skin:'aureate',wep:'hundredlance',hat:'aureole',cos:['aureate_wings','aureate_halo','aureate_aura','aureate_kill'],form:'aureateform',emote:'aureate_bow',lskin:'aureatespider',cpskin:'cp_aureate',
+ desc:'Aureate Sovereign bundle: gold armour, the Hundredfold Lance, the Hundred Million title, and the same chests and supplies as before.'}};
+for(const id in PB){const B=cbDef(id);if(!B)continue;Object.assign(B,PB[id],{coinBundle:1})}
+const t10=TITLES.find(T=>T.id==='cb10m');if(t10)t10.how='Buy the Ten Million Pack';
+const t100=TITLES.find(T=>T.id==='cb100m');if(t100)t100.how='Buy the Hundred Million Pack';
+SKINS.push(
+{id:'emberwarden',name:'Ember Warden',cost:0,ra:5,bundle:'cb10m',suit:'#2a1008',suit2:'#120603',metal:['#ffb84d','#6a2a10'],trim:'#ff8a3d',fx:'emberwarden'},
+{id:'aureate',name:'Aureate Sovereign',cost:0,ra:7,bundle:'cb100m',suit:'#2a2410',suit2:'#121006',metal:['#fff3c4','#8a7030'],trim:'#ffe9a8',fx:'aureate'});
+SKFX.emberwarden={b:(c,t,o)=>{const mv=o&&o.moving?1.6:1;c.save();c.globalCompositeOperation='lighter';for(let i=0;i<8;i++){const ph=fr(t*.45+sr(i*2)),x=(sr(i)-.5)*70,y=18-ph*70;c.globalAlpha=Math.sin(ph*Math.PI)*.8;c.fillStyle=i%2?'#ffd166':'#ff8a3d';c.beginPath();c.arc(x,y,1.6+ph*1.4,0,TAU);c.fill()}c.restore();
+  c.save();c.strokeStyle='#ff8a3d';c.lineCap='round';let x=-3,y=-12;for(let i=1;i<=7;i++){const nx=-3-i*3.6*mv,ny=-12+i*1.8+Math.sin(t*5-i)*i*.35;c.lineWidth=3.4-i*.3;c.beginPath();c.moveTo(x,y);c.lineTo(nx,ny);c.stroke();x=nx;y=ny}c.restore()},
+ f:(c,t)=>{c.save();c.fillStyle='#ff8a3d';c.shadowColor='#ff8a3d';c.shadowBlur=8;c.beginPath();c.moveTo(-7,-33);c.lineTo(0,-44);c.lineTo(7,-33);c.closePath();c.fill();c.restore();glowDot(c,-3,-24.5,2.2,'#ffd166');glowDot(c,4,-24.5,2.2,'#ffd166')},kill:'fire',trail:'#ff8a3d'};
+SKFX.aureate={b:(c,t)=>{c.save();c.translate(0,-8);c.rotate(t*.2);c.globalAlpha=.4;c.strokeStyle='#ffe9a8';c.lineWidth=1.3;for(let i=0;i<8;i++){c.rotate(TAU/8);c.beginPath();c.moveTo(10,0);c.lineTo(34,0);c.stroke()}c.restore();
+  for(let i=0;i<6;i++){const a=t*.7+i/6*TAU;glowDot(c,Math.cos(a)*28,-6+Math.sin(a)*10,1.8,i%2?'#fff3c4':'#ffe9a8')}},
+ f:(c,t)=>{c.save();c.shadowColor='#ffe9a8';c.shadowBlur=10;c.fillStyle='#fff6d0';c.strokeStyle='#c9a24a';c.lineWidth=.8;for(let i=-2;i<=2;i++){const h=i?7:12;c.beginPath();c.moveTo(i*4-2,-34);c.lineTo(i*4,-34-h);c.lineTo(i*4+2,-34);c.closePath();c.fill();c.stroke()}c.restore();glowDot(c,0,-6,2.3,'#ffe9a8')},kill:'holy',trail:'#ffe9a8'};
+COS.push(
+{id:'ember_aura',slot:'aura',n:'Ember Aura',bundle:'cb10m'},
+{id:'ember_trail',slot:'trail',n:'Ember Attacks',bundle:'cb10m',trailCol:'#ff8a3d'},
+{id:'ember_kill',slot:'kill',n:'Ember Elimination',bundle:'cb10m',killFx:'fire'},
+{id:'aureate_wings',slot:'wings',n:'Aureate Wings',bundle:'cb100m'},
+{id:'aureate_halo',slot:'halo',n:'Aureate Halo',bundle:'cb100m'},
+{id:'aureate_aura',slot:'aura',n:'Aureate Aura',bundle:'cb100m'},
+{id:'aureate_kill',slot:'kill',n:'Aureate Elimination',bundle:'cb100m',killFx:'holy'});
+COSFX.ember_aura={b:(c,t)=>{fxRise(c,t,10,'#ff8a3d',36,48,1.6,.4)}};
+COSFX.aureate_wings={b:(c,t)=>{const fl=Math.sin(t*2.4)*.14;for(const sd of[-1,1]){c.save();c.translate(sd*5,-15);c.rotate(sd*(-.28+fl));const g=c.createLinearGradient(0,0,sd*42,-8);g.addColorStop(0,'rgba(255,233,168,.8)');g.addColorStop(1,'rgba(255,243,196,.12)');c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(sd*28,-32,sd*46,-16);c.quadraticCurveTo(sd*32,0,sd*38,12);c.quadraticCurveTo(sd*16,6,0,6);c.closePath();c.fill();c.restore()}}};
+COSFX.aureate_halo={f:(c,t)=>{c.save();c.translate(0,-42+Math.sin(t*2));c.strokeStyle='rgba(255,233,168,.75)';c.lineWidth=1.2;c.beginPath();c.ellipse(0,0,13,3.6,0,0,TAU);c.stroke();c.restore()}};
+COSFX.aureate_aura={b:(c,t)=>{c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(255,233,168,${.28+.12*Math.sin(t*4)})`;c.lineWidth=2;c.beginPath();c.ellipse(0,24,24,6,0,0,TAU);c.stroke();c.restore()}};
+wepVariant('dspear',{id:'emberpike',name:'Ember Pike',r:5,lvl:40,b:2.4,cd:1.15,col:'#ff8a3d',bundle:'cb10m',fx:'A burning pike that pierces a line of enemies and leaves fire.',sp:'Every 4th throw calls 3 fire lances from the sky.'});
+wepVariant('crifle',{id:'hundredlance',name:'Hundredfold Lance',r:7,lvl:80,b:3.6,cd:1.25,col:'#ffe9a8',bundle:'cb100m',fx:'A gold star round that pierces and splits into homing stars.',sp:'Every 4th round detonates in a bright burst.'});
+hatVariant('rocket',{id:'embercoil',name:'Ember Coil',short:'Ember',lvl:25,col:'#ff8a3d',col2:'#ffd166',bundle:'cb10m',fx:'Hurls a bursting ember shot that scorches a small area.',leg:'Fires two ember shots at once'});
+hatVariant('angelring',{id:'aureole',name:'Aureole Ring',short:'Aureole',lvl:50,col:'#ffe9a8',col2:'#fff6d0',bundle:'cb100m',fx:'A spinning gold ring slices every enemy around the arm.',leg:'Ring radius doubles'});
+FORMS.push(
+{id:'emberlord',n:'Ember Lord',col:'#ff8a3d',unlockBy:'cb10m',req:[{t:'Ten Million Pack',f:()=>false}],fx:'+55% damage. A ring of fire hits nearby enemies every 0.7 s.'},
+{id:'aureateform',n:'Aureate Form',col:'#ffe9a8',unlockBy:'cb100m',req:[{t:'Hundred Million Pack',f:()=>false}],fx:'+70% damage. Gold bolts strike two enemies every 0.6 s.'});
+Object.assign(FORMM,{emberlord:1.55,aureateform:1.7});
+Object.assign(FORMFX,{emberlord:{b:fBack('#ff8a3d'),f:(c,t)=>SKFX.emberwarden.f(c,t)},aureateform:{b:(c,t)=>{fBack('#ffe9a8')(c,t);COSFX.aureate_wings.b(c,t)},f:(c,t)=>{COSFX.aureate_halo.f(c,t);SKFX.aureate.f(c,t)}}});
+EMOTES.push({id:'ember_salute',n:'Ember Salute',bundle:'cb10m'},{id:'aureate_bow',n:'Aureate Bow',bundle:'cb100m'});
+Object.assign(LSK,{emberspider:{n:'Ember Spider',a:'#ff8a3d',b:'#3a1408',g:'#ffd166',bundle:'cb10m'},aureatespider:{n:'Aureate Spider',a:'#ffe9a8',b:'#3a3010',g:'#fff3c4',bundle:'cb100m'}});
+Object.assign(CPSK,{cp_ember:{n:'Ember',col:'#ff8a3d',bundle:'cb10m'},cp_aureate:{n:'Aureate',col:'#ffe9a8',bundle:'cb100m'}});
+{const _ft=formTick;formTick=function(dt){_ft(dt);if(!G||!G.form||G.formTick>0)return;const p=G.p,st=G.st,near=r=>G.en.filter(e=>!e.dead&&d2(e,p)<r*r);
+  if(G.form==='emberlord'){G.formTick=.7;for(const e of near(220))hurt(e,st.dmg*1.6,'fire');ring(p.x,p.y,10,220,'#ff8a3d',.4,6)}
+  else if(G.form==='aureateform'){G.formTick=.6;const ts=near(460);for(let i=0;i<2&&ts.length;i++){const q=ts.splice(Math.floor(Math.random()*ts.length),1)[0];line(p.x,p.y-10,q.x,q.y,'#ffe9a8',.22,3,1);hurt(q,st.dmg*2.1,'holy')}}}}
+{const _gf=genCosFront;genCosFront=function(c,t,o){_gf(c,t,o);const em=o&&o.emote;if(!em)return;const e=emEnv(em.k);c.save();c.globalCompositeOperation='lighter';c.globalAlpha=e;
+  if(em.id==='ember_salute'){c.strokeStyle='#ff8a3d';c.lineWidth=1.6;c.beginPath();c.arc(0,-8,26*e,0,TAU);c.stroke()}
+  else if(em.id==='aureate_bow'){for(let i=0;i<7;i++){const a=t+i/7*TAU;glowDot(c,Math.cos(a)*28,-48+Math.sin(a)*7,1.5,i%2?'#fff6d0':'#ffe9a8')}}
+  c.restore()}}
+function pbLook(B){return B&&PB[B.id]}
+function pbGrantLook(B){if(!pbLook(B))return;
+ if(B.skin)addSkin(B.skin);
+ if(B.wep&&!S.weps.some(w=>w.id===B.wep))giveWep(B.wep);
+ (B.cos||[]).forEach(id=>{if(!S.cos.own.includes(id))S.cos.own.push(id)});
+ if(B.lskin&&!S.legSkins.includes(B.lskin))S.legSkins.push(B.lskin);
+ if(B.cpskin&&!S.compSkins.includes(B.cpskin))S.compSkins.push(B.cpskin);
+ if(B.title)addTitle(B.title)}
+function pbCatchUp(){let n=0;for(const id of['cb10m','cb100m']){if(!S.bundles.includes(id))continue;const B=cbDef(id);if(!B)continue;const before=S.skins.length+S.weps.length+S.cos.own.length+S.legSkins.length+S.compSkins.length;pbGrantLook(B);if(S.skins.length+S.weps.length+S.cos.own.length+S.legSkins.length+S.compSkins.length!==before)n++}if(n)save()}
+{const _list=cbList;cbList=function(B){const L=_list(B);if(!pbLook(B))return L;const extra=[];
+  if(B.skin)extra.push(SKINS.find(k=>k.id===B.skin).name+' skin');
+  if(B.wep)extra.push(wepDef(B.wep).name);
+  if(B.hat)extra.push(hatDef(B.hat).name);
+  (B.cos||[]).forEach(id=>extra.push(cosDef(id).n));
+  if(B.form)extra.push(formDef(B.form).n);
+  if(B.emote)extra.push(emoDef(B.emote).n+' emote');
+  if(B.lskin)extra.push(LSK[B.lskin].n);
+  if(B.cpskin)extra.push(CPSK[B.cpskin].n+' companion skin');
+  return extra.concat(L)}}
+{const _give=cbGive;cbGive=function(B){_give(B);pbGrantLook(B)}}
+{const _bi=bItems;bItems=function(B){if(!pbLook(B))return _bi(B);const own=S.bundles.includes(B.id),eb=(ok,btn)=>ok?`<b class="ok">Owned</b>${btn||''}`:'<span class="sub">Included</span>',rows=[];
+  if(B.skin)rows.push(['Skin',SKINS.find(k=>k.id===B.skin).name,eb(S.skins.includes(B.skin),own?`<button class="btn sm" data-act="skin" data-arg="${B.skin}">${S.skin===B.skin?'On':'Equip'}</button>`:'')]);
+  if(B.wep){const W=wepDef(B.wep);rows.push(['Weapon',W.name+' (Lv '+W.lvl+')',eb(S.weps.some(w=>w.id===B.wep),own?`<button class="btn sm" data-act="equipWepId" data-arg="${B.wep}">Equip</button>`:'')])}
+  if(B.hat)rows.push(['Hand attachment',hatDef(B.hat).name,eb(own,own?`<button class="btn sm" data-act="bundleHat" data-arg="${B.hat}">Equip</button>`:'')]);
+  (B.cos||[]).forEach(id=>{const C=cosDef(id),on=S.cos.eq[C.slot]===id;rows.push([COSSLOT[C.slot],C.n,eb(S.cos.own.includes(id),own?`<button class="btn sm" data-act="toggleCos" data-arg="${id}">${on?'Unequip':'Equip'}</button>`:'')])});
+  if(B.form)rows.push(['Transformation',formDef(B.form).n,eb(own,own?`<button class="btn sm" data-act="selectForm" data-arg="${B.form}">${S.evoSel===B.form?'Selected':'Select'}</button>`:'')]);
+  if(B.emote)rows.push(['Exclusive emote',emoDef(B.emote).n,eb(own,own?`<button class="btn sm" data-act="emote" data-arg="${B.emote}">Play</button>`:'')]);
+  if(B.lskin)rows.push(['Bonus spider skin',LSK[B.lskin].n,eb(S.legSkins.includes(B.lskin),own?`<button class="btn sm" data-act="legSkin" data-arg="${B.lskin}">Equip</button>`:'')]);
+  if(B.cpskin)rows.push(['Companion skin',CPSK[B.cpskin].n,eb(S.compSkins.includes(B.cpskin),'')]);
+  const st=own?'<b class="ok">Received</b>':'<span class="sub">Included</span>',q=n=>n>=10000?fmt(n):String(n),sup=[];
+  if(B.chests)for(const[k,n]of Object.entries(B.chests))sup.push(q(n)+' '+CHESTS[k].n+(n>1?'s':''));
+  if(B.cores)sup.push(q(B.cores)+' Companion Cores');
+  if(B.mats)for(const[k,n]of Object.entries(B.mats))sup.push(q(n)+' '+MATS[k].n);
+  if(B.cons){if(B.cons.repair)sup.push(q(B.cons.repair)+' Repair Kits');if(B.cons.xpboost)sup.push(q(B.cons.xpboost)+' XP Boosters');if(B.cons.magnet)sup.push(q(B.cons.magnet)+' Coin Magnets')}
+  if(B.evTok)sup.push(q(B.evTok)+' Event Tokens');
+  if(B.title){const T=titleDef(B.title);if(T)sup.push('Title · '+T.n)}
+  return rows.map(([k,n,b])=>`<div class="bitem"><span><span class="sub">${k}</span><br><b>${esc(n)}</b></span>${b}</div>`).join('')+sup.map(n=>`<div class="bitem"><span><b>${esc(n)}</b></span>${st}</div>`).join('')}}
+{const _bh=bundlesHtml;bundlesHtml=function(){let h=_bh();
+  h=h.replace('Higher prices give more supplies for the coins.','Higher prices give more supplies for the coins. The Ten Million Pack and the Hundred Million Pack are full bundles.');
+  for(const id of['cb10m','cb100m']){
+   h=h.replace('data-act="buyBundle" data-arg="'+id+'">Buy this pack<','data-act="buyBundle" data-arg="'+id+'">Buy this bundle<');
+   if(!S.bundles.includes(id))continue;
+   const mark='data-b="'+id+'"',i=h.indexOf(mark);if(i<0)continue;
+   const j=h.indexOf('data-b="',i+mark.length),end=j<0?h.length:j;
+   h=h.slice(0,i)+h.slice(i,end).replace('Pack owned · bought once','Bundle owned · bought once')+h.slice(end)}
+  return h}}
+{const _db=drawBundles;drawBundles=function(t){_db(t);const vh=innerHeight;$$('.bdcv').forEach(cv=>{const B=cbDef(cv.dataset.b);if(!pbLook(B))return;const r=cv.getBoundingClientRect();if(r.bottom<0||r.top>vh)return;const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,300,260);
+  const cyc=t%9,form=cyc>4.5&&cyc<8?B.form:null,trans=cyc>3.4&&cyc<=4.5?{k:(cyc-3.4)/1.1,id:B.form}:null,entry=cyc<1.4?cyc/1.4:null,emo=cyc>=8?{id:B.emote,k:cyc-8}:null,cos={};(B.cos||[]).forEach(id=>cos[cosDef(id).slot]=id);
+  pedestal(c,150,228,70,B.col,t);drawHero(c,150,142,2.3,{t,face:1,parts:{arm:1,legs:1,chest:1,eyes:1,core:1},mounts:{},hands:{L:{tier:3,att:B.hat},R:{tier:3,att:B.hat}},skin:B.skin,power:B.power,cos,form,trans,entry,emote:emo,legs:2});
+  if(B.wep)drawWeapon(c,B.wep,226,80+Math.sin(t*2.5)*4,2,t,-.6,0,1);
+  c.font='700 11px Orbitron,sans-serif';c.textAlign='center';c.fillStyle=B.col;c.fillText(form?formDef(B.form).n.toUpperCase():trans?'TRANSFORMING…':entry!=null?'ENTRANCE':emo?emoDef(B.emote).n.toUpperCase():cbCoins(B.cost)+' COINS',150,252)})}}
+{const _do=cbBuyDo;cbBuyDo=function(id){const B=cbDef(id),had=S.bundles.includes(id);_do(id);if(!B||!pbLook(B)||had||!S.bundles.includes(id))return;
+  modal(`<div class="crwrap rar-${B.ra}"><div class="rays"></div><div class="reveal"><span class="pill" style="color:var(--c)">${RAR[B.ra].n} rarity</span><h2 class="h2" style="margin-top:10px">Bundle unlocked</h2><p>${esc(B.n)}</p><p>${esc(cbList(B).join(', '))}.</p></div></div>`,[{t:'Later'},{t:'Equip everything',cls:'gold',f:()=>equipBundle(B)}])}}
+{const _load=load;load=function(){_load();pbCatchUp()}}
+{const _ap=applySave;applySave=function(o,msg){_ap(o,msg);pbCatchUp()}}
+const PBK=`The Ten Million Pack and the Hundred Million Pack are full bundles.
+Buy this bundle
+Bundle owned · bought once
+Equip everything
+Bundle unlocked`.split('\n');
+const PBI18={
+ar:`حزمة العشرة ملايين وحزمة المئة مليون أصبحتا حزمتين كاملتين.
+اشترِ هذه الحزمة
+الحزمة مملوكة · اشتُريت مرة واحدة
+جهّز كل شيء
+فُتحت الحزمة`,
+he:`חבילת עשרת המיליונים וחבילת מאה המיליונים הן חבילות מלאות.
+קנו את החבילה הזו
+החבילה בבעלותכם · נקנתה פעם אחת
+ציידו הכול
+החבילה נפתחה`,
+fa:`بستهٔ ده میلیون و بستهٔ صد میلیون بستهٔ کامل هستند.
+این بسته را بخرید
+بسته مال شماست · یک بار خریده شده
+همه را تجهیز کنید
+بسته باز شد`,
+es:`El pack de diez millones y el pack de cien millones son lotes completos.
+Comprar este lote
+Lote en propiedad · comprado una vez
+Equipar todo
+Lote desbloqueado`,
+fr:`Le pack de dix millions et le pack de cent millions sont des lots complets.
+Acheter ce lot
+Lot possédé · acheté une fois
+Tout équiper
+Lot débloqué`,
+de:`Das Zehn-Millionen-Paket und das Hundert-Millionen-Paket sind volle Bündel.
+Dieses Bündel kaufen
+Bündel im Besitz · einmal gekauft
+Alles ausrüsten
+Bündel freigeschaltet`,
+pt:`O pacote de dez milhões e o pacote de cem milhões são pacotes completos.
+Comprar este pacote
+Pacote adquirido · comprado uma vez
+Equipar tudo
+Pacote desbloqueado`,
+it:`Il pacchetto da dieci milioni e il pacchetto da cento milioni sono pacchetti completi.
+Compra questo pacchetto
+Pacchetto posseduto · comprato una volta
+Equipaggia tutto
+Pacchetto sbloccato`,
+nl:`Het pakket van tien miljoen en het pakket van honderd miljoen zijn volledige bundels.
+Deze bundel kopen
+Bundel in bezit · één keer gekocht
+Alles uitrusten
+Bundel ontgrendeld`,
+pl:`Paczka dziesięciu milionów i paczka stu milionów to pełne zestawy.
+Kup ten zestaw
+Zestaw posiadany · kupiony raz
+Wyposaż wszystko
+Zestaw odblokowany`,
+ru:`Набор за десять миллионов и набор за сто миллионов — полные комплекты.
+Купить этот комплект
+Комплект уже ваш · куплен один раз
+Надеть всё
+Комплект открыт`,
+uk:`Набір за десять мільйонів і набір за сто мільйонів — повні комплекти.
+Купити цей комплект
+Комплект уже ваш · куплено один раз
+Надягнути все
+Комплект відкрито`,
+tr:`On milyon paketi ve yüz milyon paketi tam paketlerdir.
+Bu paketi al
+Paket sende · bir kez alındı
+Hepsini kuşan
+Paket açıldı`,
+el:`Το πακέτο των δέκα εκατομμυρίων και το πακέτο των εκατό εκατομμυρίων είναι πλήρη πακέτα.
+Αγόρασε αυτό το πακέτο
+Το πακέτο είναι δικό σου · αγοράστηκε μία φορά
+Εξόπλισε τα πάντα
+Το πακέτο ξεκλειδώθηκε`,
+cs:`Balíček za deset milionů a balíček za sto milionů jsou plné sady.
+Koupit tuto sadu
+Sadu vlastníš · koupena jednou
+Nasadit vše
+Sada odemčena`,
+ro:`Pachetul de zece milioane și pachetul de o sută de milioane sunt pachete complete.
+Cumpără acest pachet
+Pachet deținut · cumpărat o dată
+Echipează tot
+Pachet deblocat`,
+sv:`Paketet för tio miljoner och paketet för hundra miljoner är fullständiga paket.
+Köp det här paketet
+Paketet ägs · köpt en gång
+Utrusta allt
+Paketet upplåst`,
+zh:`一千万礼包和一亿礼包是完整套装。
+购买此套装
+已拥有套装 · 已购买一次
+全部装备
+套装已解锁`,
+'zh-TW':`一千萬禮包和一億禮包是完整套裝。
+購買此套裝
+已擁有套裝 · 已購買一次
+全部裝備
+套裝已解鎖`,
+ja:`1000万パックと1億パックはフルセットです。
+このセットを買う
+所持済み · 一度購入
+すべて装備
+セットを解除しました`,
+ko:`1천만 팩과 1억 팩은 완전한 세트입니다.
+이 세트 구매
+세트 보유 · 한 번 구매함
+모두 장착
+세트 잠금 해제`,
+hi:`दस मिलियन पैक और सौ मिलियन पैक पूरे बंडल हैं।
+यह बंडल खरीदें
+बंडल आपके पास है · एक बार खरीदा गया
+सब कुछ लगाएँ
+बंडल खुल गया`,
+id:`Paket sepuluh juta dan paket seratus juta adalah bundel lengkap.
+Beli bundel ini
+Bundel dimiliki · dibeli sekali
+Pasang semua
+Bundel terbuka`,
+ms:`Pek sepuluh juta dan pek seratus juta ialah himpunan lengkap.
+Beli himpunan ini
+Himpunan dimiliki · dibeli sekali
+Lengkapkan semua
+Himpunan dibuka`,
+vi:`Gói mười triệu và gói một trăm triệu là bộ đầy đủ.
+Mua bộ này
+Đã sở hữu bộ · đã mua một lần
+Trang bị tất cả
+Đã mở bộ`,
+th:`แพ็กสิบล้านและแพ็กร้อยล้านเป็นชุดเต็ม
+ซื้อชุดนี้
+มีชุดแล้ว · ซื้อแล้วครั้งเดียว
+สวมใส่ทั้งหมด
+ปลดล็อกชุดแล้ว`};
+{const add=(c,m)=>{const t=PBI18[c];if(t){const L=t.split('\n');PBK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+})();
+
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
