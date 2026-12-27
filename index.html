@@ -21348,9 +21348,10 @@ th:`แพ็กสิบล้านและแพ็กร้อยล้า�
  are appended, never inserted. One new endless sector (Null Expanse, Lv 3,000) gets a 10-wave sister at the
  same level. Strings: LV4K / LV4I18, same line-per-key rule as I18K/I18T. Sector names stay in English. */
 const MAXL4=4000;
-function lv4Catch(){if(!S||S.level>=MAXL4)return 0;let n=0;while(S.level<MAXL4&&S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;n++;if(G){G.lvls=(G.lvls||0)+1;unlockNotes(S.level)}}if(n){if(G&&G.p){const p=G.p,old=G.st.hp;G.st=stats();p.hp=Math.min(G.st.hp,p.hp*(G.st.hp/old)+G.st.hp*.25);for(const m of G.mounted)m.dmg=itemPow(m.it);for(const h of G.hands){h.dmg=handDmgFor(h.side,h.A.id);if(h.A.id==='shield')h.shield=handShieldFor(h.side)}banner('LEVEL '+S.level,'#3ef2ff');sfx('lvl');G.lvT=0;G.lvBig=MSL.some(M=>M.l===S.level);grantMilestones(1);ring(p.x,p.y,10,140,'#3ef2ff',.6,5);emit(p.x,p.y,'#3ef2ff',30,260,.7,3)}else grantMilestones(0);save()}return n}
+function lv4Catch(){if(!S||S.level<MAXL||S.level>=MAXL4)return 0;let n=0;while(S.level<MAXL4&&S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;n++;if(G){G.lvls=(G.lvls||0)+1;unlockNotes(S.level)}}if(n){if(G&&G.p){const p=G.p,old=G.st.hp;G.st=stats();p.hp=Math.min(G.st.hp,p.hp*(G.st.hp/old)+G.st.hp*.25);for(const m of G.mounted)m.dmg=itemPow(m.it);for(const h of G.hands){h.dmg=handDmgFor(h.side,h.A.id);if(h.A.id==='shield')h.shield=handShieldFor(h.side)}banner('LEVEL '+S.level,'#3ef2ff');sfx('lvl');G.lvT=0;G.lvBig=MSL.some(M=>M.l===S.level);grantMilestones(1);ring(p.x,p.y,10,140,'#3ef2ff',.6,5);emit(p.x,p.y,'#3ef2ff',30,260,.7,3)}else grantMilestones(0);save()}return n}
 {const _m=merge;merge=function(o){const lv=o&&typeof o==='object'?Math.floor(+o.level||0):0;const d=_m(o);if(lv>0)d.level=clamp(lv,1,MAXL4);return d}}
 {const _l=load;load=function(){_l();lv4Catch()}}
+{const _ap=applySave;applySave=function(o,msg){_ap(o,msg);if(lv4Catch()&&S.power){renderHub();renderTop()}}}
 {const _g=gainXp;gainXp=function(v){
  if(S.level<MAXL){_g(v);if(S.level>=MAXL)lv4Catch();return}
  G.xp+=v;if(S.level>=MAXL4)return;S.xp+=v;let up=0;
