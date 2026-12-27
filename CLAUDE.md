@@ -46,10 +46,20 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 
 ## Sister sectors
 
-- Each endless sector has a 10-wave sister sector at the same required level, shown right after it on Deploy (SISTER SECTORS module, the last module before BOOT): Rift Breach (Lv 15, beside Infinity Rift), Sunrise Shift (Lv 500, beside AFK Zone), Diamond Reserve (Lv 1200, beside Golden Vault), Eclipse Sanctum (Lv 1500, beside AFK Overdrive). The endless sectors are unchanged.
+- Each endless sector has a 10-wave sister sector at the same required level, shown right after it on Deploy (SISTER SECTORS module): Rift Breach (Lv 15, beside Infinity Rift), Sunrise Shift (Lv 500, beside AFK Zone), Diamond Reserve (Lv 1200, beside Golden Vault), Eclipse Sanctum (Lv 1500, beside AFK Overdrive). The endless sectors are unchanged.
 - They are pushed after every older sector (indices in `SISI`), so sector numbers in saves stay valid. New sectors must always be appended at the end of `SECTORS`, never inserted.
 - Each has one twist in `tw`: `rift` (telegraphed rift cracks under the player, plus warp portals), `rush` (player +20% speed, enemies +25%), `laser` (security lasers that sweep the map and also hurt enemies), `dark` (the player only sees around them; enemies in the dark show as glowing eyes). Rewards use the normal 10-wave rules. No new save key.
 - Strings: `SISK`/`SISI18`, same line-per-key rule as `I18K`/`I18T`.
+
+## Raid levels
+
+- Every raid gets harder each time it is beaten (RAID LEVELS module, the last module before BOOT). Two things are raids: the Boss Raid sector and the RAID WARLORD of the "BOSS RAID INCOMING" event inside normal missions. World Bosses are not raids. Each raid has its own level.
+- Save key `raidLv`: `{b:{m,s},w:{m,s}}`, `b` = Boss Raid, `w` = Warlord, `m` = newest level reached, `s` = an easier level the player picked (0 = newest). Beating the newest level adds one. Losing, leaving or beating an easier level never changes `m`. Existing players start at level 1.
+- Level 1 must stay exactly the raid as it was before levels existed.
+- Boss Raid: boss health +15% per level (compounding up to level 50, then a fixed amount per level), boss damage +10% of level 1 per level, one extra enemy per boss every 2 levels (up to 10). New behavior at levels 3, 5, 8, 12, 16 and 20 is listed in `RLT`. The Warlord follows a much gentler curve because he appears uninvited in normal missions; keep it that way.
+- `rlHit()` stops the raid level from pushing a boss's damage above 25% of the player's max HP (15% for other enemies). Added attacks are shown on the ground at least 1.2 s before they land.
+- Rewards (boss coins and XP, and the raid's coin bonus) grow 4% per level and stop at x2 from level 26. Chests do not grow.
+- The picker is on the Deploy and Rewards raid cards, and on the Events tab for the Warlord. Strings: `RLKEYS`/`RLI18`, same line-per-key rule as `I18K`/`I18T`.
 
 ## Multiplayer Sector
 
