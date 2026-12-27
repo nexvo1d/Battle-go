@@ -14786,9 +14786,12 @@ function mpvFloor(c){const A=MPVA,col=G.sec.col;c.save();c.fillStyle='rgba(2,3,8
  for(const q of MPVPIL){c.fillStyle='#1a0f29';c.strokeStyle=col;c.lineWidth=3;c.beginPath();for(let i=0;i<8;i++){const a=i/8*TAU+.3927;c.lineTo(q[0]+Math.cos(a)*q[2],q[1]+Math.sin(a)*q[2])}c.closePath();c.fill();c.stroke();c.globalAlpha=.4;c.beginPath();c.arc(q[0],q[1],q[2]*.55,0,TAU);c.stroke();c.globalAlpha=1}
  c.restore()}
 function mpvStar(c,x,y){c.save();c.fillStyle='#ffd166';c.strokeStyle='rgba(0,0,0,.8)';c.lineWidth=2;c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i/10*TAU,r=i%2?3.4:8;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath();c.stroke();c.fill();c.restore()}
-function mpvDrawMe(c){const p=G.p,pv=MP.pv;if(pv.lead===MP.slot&&!MP.down)mpvStar(c,p.x,p.y-58);
+function mpvDrawMe(c){const p=G.p,pv=MP.pv;if(pv.lead===MP.slot&&!MP.down)mpvStar(c,p.x,p.y-58);mpvMeDown(c)}
+function mpvMeDown(c){const p=G.p,pv=MP.pv;
  if(MP.down&&!G.over){c.save();c.strokeStyle='#ff4d6d';c.lineWidth=4;c.beginPath();c.moveTo(p.x-11,p.y-15);c.lineTo(p.x+11,p.y+7);c.moveTo(p.x+11,p.y-15);c.lineTo(p.x-11,p.y+7);c.stroke();
   const n=Math.max(1,Math.ceil((pv.respAt-performance.now())/1000));c.font='900 22px Orbitron, sans-serif';c.textAlign='center';c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(n,p.x,p.y-52);c.fillStyle='#ffd166';c.fillText(n,p.x,p.y-52);c.restore()}}
+/* a phone draws the player's own pilot last, above everything (phone pilot visibility), so the knocked-out cross is drawn again after it */
+{const _d=drawPhonePilotMarker;drawPhonePilotMarker=function(c,p){_d(c,p);if(G&&G.mpPvp&&MP.pv&&p===G.p)mpvMeDown(c)}}
 /* Multiplayer strings: MPK is the English source, one line per key. Each MPI18 block has one line per MPK line, in the same order (same rule as I18K/I18T). */
 const MPK=`Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.
 Play together
