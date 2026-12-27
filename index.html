@@ -14190,7 +14190,7 @@ I18P.unshift([/^Auto-sold 1 weapon below Damage ([\d,.]+[KMB]?)$/,WLK[24]],[/^Au
 const MPV=3,MPMAX=4,MPABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MPCOL=['#3ef2ff','#ffd166','#ff6bd5','#5dff9b'],MPT=['drone','swarm','shooter','brute','bomber'];
 const MPNET={ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],mq:['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],pj:'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4'};
 const MPSI=SECTORS.length,MPRR=95,MPDT=15,MPR2='The run ends when a player dies or leaves the mission.',MPR4='The run ends when a player dies or when 2 players have left the mission.';
-const MPVKO=5,MPVTIME=180,MPVRESP=3,MPVPAY=5,MPVHP=100,MPVDMG=10,MPVBDMG=35,MPVBR=150,MPVRNG=340,MPVBSPD=600,MPVFIRE=.4,MPVPCD=9,MPVDCD=2.5,MPVSPD=230,
+const MPVKO=5,MPVTIME=180,MPVRESP=3,MPVPAY=5,MPVHP=100,MPVDMG=10,MPVBDMG=35,MPVBR=150,MPVRNG=250,MPVBSPD=600,MPVFIRE=.4,MPVPCD=9,MPVDCD=2.5,MPVSPD=230,
  MPVA={x0:330,y0:330,x1:1470,y1:1470},MPVPIL=[[900,900,58],[615,615,46],[1185,615,46],[615,1185,46],[1185,1185,46]],MPVSP=[[440,440],[1360,1360],[1360,440],[440,1360]],
  MPVST={hp:MPVHP,spd:MPVSPD,armor:0,crit:0,regen:0,rate:9,range:1,spCd:MPVPCD,dashCd:MPVDCD,canDash:true,dmg:1,magnet:95,xpM:1},
  MPVR1='Every player fights for themselves. The first to 5 knockouts wins, or the most knockouts after 3 minutes.',MPVR2='Everyone has the same health and the same blaster. Levels, weapons, companions and bought items give no advantage.',MPVRH='If the host leaves, the match ends for everyone.',MPVRL='A match you leave pays no reward.';
@@ -14500,7 +14500,7 @@ function mpEndRun(y,s){if(!mpLive()||G.over)return;if(G.mpInf){mpWhy(y,s);mpCast
 function mpLeft(){if(!mpLive()||!G.mpInf||G.over)return;MP.gone++;const lim=MP.n0>2?2:1;if(MP.gone<lim)toast('The run ends if one more player leaves.','#ffd166');else if(MP.role==='host')mpEndRun(2,-1)}
 function mpFinish(win){if(!mpLive()||G.over)return;MP.st='done';MP.down=0;MP.menu=0;if(win)mpStat().w++;mpHudClear();HD.pause.classList.remove('on');if(MP.solo)mpReset();endMission(!!win)}
 /* a guest whose host is gone keeps playing alone: its puppets become normal enemies. In Infinite mode the run ends instead. */
-function mpSolo(bye){if(!mpLive()||MP.role!=='guest')return;if(G.mpPvp){MP.solo=1;mpvFinish(bye?4:5);return}if(G.mpInf){mpWhy(bye?4:5);MP.solo=1;mpFinish(false);return}mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
+function mpSolo(bye){if(!mpLive()||MP.role!=='guest')return;if(G.mpPvp){MP.solo=1;if(bye)MP.pv.gone[0]=1;mpvFinish(bye?4:5);return}if(G.mpInf){mpWhy(bye?4:5);MP.solo=1;mpFinish(false);return}mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
  for(const e of G.en.slice()){if(e.mid>mx)mx=e.mid;if(!e.pup)continue;e.pup=0;e.mpPend=0;e.tg=undefined;e.mpSpd=null;if(!e.boss){e.spd=e.mpSpd0||e.spd;e.noShoot=0}if(e.hp<=0)kill(e)}
  MP.eid=mx;MP.pm=new Map();G.spawnLeft=0;G.spawnT=.5;G.inter=0;G.vac=0;MP.inter=0;toast('The host left. You can finish the mission on your own.','#ffd166');mpHudBuild()}
 function mpMyState(){const p=G.p,em=G.emote?EMOTES.findIndex(e=>e.id===G.emote.id)+1:0,pv=G.mpPvp?MP.pv:null;return [Math.round(p.x),Math.round(p.y),(p.moving?1:0)|(MP.down?2:0)|(p.dash>0?4:0)|(p.face>0?8:0)|(pv&&p.inv>0?16:0),MP.down?(G.mpInf&&!MP.dead?Math.max(0,Math.min(MPDT,Math.ceil(MP.downT))):0):Math.max(1,Math.min(255,Math.ceil(p.hp/G.st.hp*255))),MP.sn,Math.round(MP.sa*100)/100,em,MP.pn].concat(pv?[pv.H,pv.B,pv.D]:[])}
@@ -14655,7 +14655,7 @@ function mpvLos(x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy||1;for(const
 function mpvBegin(){const p=G.p,now=performance.now();G.mpPvp=1;G.sec=Object.assign({},G.sec,{name:'PvP Arena',col:'#ff6bd5',fl:'#0d0814',waves:1,endless:0});G.wave=1;G.spawnLeft=1;G.spawnT=9;
  Object.assign(G.st,MPVST);G.hands=[];G.mounted=[];G.cps=[];G.drs=[];G.wep=null;G.treas=[];G.kk={};G.boostXp=0;G.boostCoin=0;G.en=[];G.eb=[];
  HD.hc.innerHTML='';HD.dash.style.display='';HD.sec.textContent=G.sec.name;mpvCls(1);
- MP.pv={hp:MPVHP,ko:[0,0,0,0],dd:[0,0,0,0],H:[0,0,0,0],B:[0,0,0,0],D:[0,0,0,0],pl:MP.ro.map(q=>({slot:q.slot,name:q.name})),gone:{},t0:now,tm:MPVTIME,fAt:now+2500,pAt:0,dAt:0,dshT:0,respAt:0,px:0,py:0,dsh:0,
+ MP.pv={hp:MPVHP,ko:[0,0,0,0],dd:[0,0,0,0],H:[0,0,0,0],B:[0,0,0,0],D:[0,0,0,0],pl:MP.ro.map(q=>({slot:q.slot,name:q.name})),gone:{},t0:now,tm:MPVTIME,fAt:now+2500,pAt:0,dAt:0,dshT:0,respAt:0,px:0,py:0,dsh:0,dB:0,
   fe:[],fq:0,fs:0,feK:-1,feV:0,feT:0,feN:0,feS:-1,dS:{},lead:-1,rowEl:null,res:null};
  const sp=MPVSP[MP.slot]||MPVSP[0];p.x=sp[0];p.y=sp[1];p.hp=MPVHP;p.inv=2.5;p.shield=0;G.cam.x=p.x;G.cam.y=p.y;
  for(const k in MP.rem){const r=MP.rem[k],q=MPVSP[r.slot]||MPVSP[0];Object.assign(r,{x:q[0],y:q[1],tx:q[0],ty:q[1],hS:0,bS:0,tok:3,btok:1,tokT:now,mvB:260,vx:0,vy:0,H:[0,0,0,0],B:[0,0,0,0],prot:1,got:0,hp:1,dnT:0})}
@@ -14667,7 +14667,9 @@ function mpvPre(dt){const p=G.p,pv=MP.pv,now=performance.now();Object.assign(G.s
 function mpvPost(dt){dt=Math.max(0,dt);const p=G.p,pv=MP.pv,now=performance.now(),k=1-Math.exp(-dt*14),A=MPVA;G.slowT=0;Object.assign(G.st,MPVST);p.shield=0;
  /* own movement: the standard speed only, inside the walls, around the pillars */
  if(MP.down){p.x=pv.px;p.y=pv.py;p.hp=0}
- else{const dx=p.x-pv.px,dy=p.y-pv.py,d=Math.hypot(dx,dy),mx=Math.max(0,MPVSPD*(pv.dsh?3.4:1)*dt*1.02+.5);if(d>mx&&d>0){p.x=pv.px+dx/d*mx;p.y=pv.py+dy/d*mx}p.hp=pv.hp}
+ else{const dx=p.x-pv.px,dy=p.y-pv.py,d=Math.hypot(dx,dy),mx=Math.min(pv.dsh?pv.dB:1e9,Math.max(0,MPVSPD*(pv.dsh?3.4:1)*dt*1.02+.5));if(d>mx&&d>0){p.x=pv.px+dx/d*mx;p.y=pv.py+dy/d*mx}
+  /* a dash covers the same distance on every device, whatever its frame rate */
+  if(pv.dsh){pv.dB=Math.max(0,pv.dB-Math.min(d,mx));if(pv.dB<=0)p.dash=0}p.hp=pv.hp}
  p.x=clamp(p.x,A.x0+18,A.x1-18);p.y=clamp(p.y,A.y0+18,A.y1-18);
  for(const q of MPVPIL){const dx=p.x-q[0],dy=p.y-q[1],d=Math.hypot(dx,dy),m=q[2]+16;if(d<m){if(d<.01)p.x=q[0]+m;else{p.x=q[0]+dx/d*m;p.y=q[1]+dy/d*m}}}
  for(const i in MP.rem){const r=MP.rem[i],ox=r.x,oy=r.y;r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;if(dt>0){const f=Math.min(1,dt*8);r.vx+=(clamp((r.x-ox)/dt,-800,800)-r.vx)*f;r.vy+=(clamp((r.y-oy)/dt,-800,800)-r.vy)*f}if(r.emote&&(r.emote.k+=dt/1.6)>=1)r.emote=null}
@@ -14697,7 +14699,7 @@ function mpvBolts(now){const p=G.p,pv=MP.pv,A=MPVA;let gone=0;
 function mpvPower(){if(!G||G.over||MP.down)return;const p=G.p,pv=MP.pv,now=performance.now();if(now<pv.pAt){sfx('err');return}pv.pAt=now+MPVPCD*1000;G.spT=MPVPCD;MP.pn=(MP.pn+1)&255;
  const col=MPCOL[MP.slot];ring(p.x,p.y,20,MPVBR,col,.5,10);ring(p.x,p.y,10,MPVBR*.7,'#ffffff',.35,4);emit(p.x,p.y,(POWERS[S.power]||POWERS.fire).col,30,320,.6,3);sfx('power');G.shake=Math.max(G.shake,8);
  for(const i in MP.rem){const r=MP.rem[i];if(r.down||r.prot||r.dash||now-r.last>=4000)continue;if(Math.hypot(r.x-p.x,r.y-p.y)<MPVBR+14){pv.B[r.slot]++;if(G.fx.length<400)emit(r.x,r.y-6,col,8,180,.3,3)}}hud()}
-function mpvDash(){if(!G||G.over||MP.down)return;const p=G.p,pv=MP.pv,now=performance.now();if(now<pv.dAt||p.dash>0)return;pv.dAt=now+MPVDCD*1000;p.dash=.2;p.dashCd=MPVDCD;p.dashHit=new Set();sfx('dash');ring(p.x,p.y,10,50,'#ffffff',.25,3)}
+function mpvDash(){if(!G||G.over||MP.down)return;const p=G.p,pv=MP.pv,now=performance.now();if(now<pv.dAt||p.dash>0)return;pv.dAt=now+MPVDCD*1000;pv.dB=MPVSPD*3.4*.2;p.dash=.2;p.dashCd=MPVDCD;p.dashHit=new Set();sfx('dash');ring(p.x,p.y,10,50,'#ffffff',.25,3)}
 /* hits another player claims on me. My device takes its own fixed damage, and only when the claim is possible:
    the attacker is close enough on my screen, and no faster than the blaster (a bucket of 3, one more every 0.4 s) or the burst (one every 8 s) */
 function mpvTake(r,n,burst,now){const p=G.p,pv=MP.pv,el=Math.max(0,(now-r.tokT)/1000);r.tokT=now;r.tok=Math.min(3,r.tok+el/MPVFIRE);r.btok=Math.min(1,r.btok+el/(MPVPCD-1));
