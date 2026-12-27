@@ -85,6 +85,14 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - Save key: `mp` (`{n,w}`, team missions played and won), in `XKEYS`, cleaned by the module's `merge()` wrapper. Infinite mode adds no save key. Strings: `MPK`/`MPI18`, same line-per-key rule as `I18K`/`I18T`.
 - Checking it needs two browser windows (two Playwright contexts) and internet access.
 
+## Coin bundles
+
+- The Shop tab lists every bundle, paid with in-game coins. The older bundles stay as they were: Starter Pack 9,900, Cyber Samurai 40,000, Inferno Dragon 60,000, Frost Monarch 60,000, Void 75,000, Heavenly 75,000, Cosmic Infinity 150,000. Each of those is bought once and still uses the old purchase.
+- The COIN BUNDLES module (just before BOOT) adds eight coin packs: Million Pack 1,000,000, Five Million Pack 5,000,000, Ten Million Pack 10,000,000, Fifty Million Pack 50,000,000, Hundred Million Pack 100,000,000, 250 Million Pack 250,000,000, 500 Million Pack 500,000,000, Billion Pack 1,000,000,000. Each pack is bought once. The card lists every reward. Higher prices give more supplies per coin.
+- Pack contents are Gold and Heavenly chests, Companion Cores, workshop materials, Repair Kits, XP Boosters, Coin Magnets and Event Tokens. Chests drop gear for the player's current level, so the packs stay useful at any level. Heavenly Chests, cores and rare materials stay modest so later play still matters. Ten Million, Hundred Million and Billion also grant a title.
+- Buying a coin pack asks for confirmation, refuses clearly without enough coins, and ignores a second tap. The purchase is stored in `S.bundles`, so a reload and both save-code formats keep it. No new save key. No Premium Shop item, `PAYCFG` change, or parent PIN change.
+- Strings: `CBK`/`CBI18`, same line-per-key rule as `I18K`/`I18T`.
+
 ## Premium Shop and payments
 
 - `PAYCFG.provider` is `null`, which is demo mode: nobody is charged and nothing is delivered. Do not fake a payment or hand out premium items without a real, verified payment.

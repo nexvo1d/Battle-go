@@ -19499,6 +19499,602 @@ function dfArmFirst(){if(!G||!G.sec)return;if(G.sec.mp||(typeof MP!=='undefined'
 /* A world boss fight sets its own health and asks for no extra enemies. Arming difficulty before wave 1 must not add one. */
 {const _n=nextWave;nextWave=function(){const wb=!!(G&&G.sec&&G.sec.wb);_n();if(wb&&G&&!G.over)G.spawnLeft=0}}
 
+
+/* ================= COIN BUNDLES · 1 MILLION TO 1 BILLION =================
+ Eight coin packs on the Shop tab, after the older bundles. Each is paid with in-game coins, bought once, and lists
+ every reward. Contents are chests, Companion Cores, workshop materials, supplies and Event Tokens, which stay useful
+ at any level. Higher prices give more supplies per coin. Heavenly Chests stay modest so later play still matters.
+ Buying asks for confirmation, refuses without enough coins, and ignores a second tap. Purchases live in S.bundles,
+ so old saves, reloads and both save-code formats keep working. No new save key. No Premium Shop or payment change.
+ Strings: CBK / CBI18, same line-per-key rule as I18K/I18T. */
+const CBB=[
+{id:'cb1m',n:'Million Pack',ra:4,col:'#ffd166',cost:1e6,coinPack:1,power:'lightning',
+ chests:{gold:4,heavenly:1},cores:8,mats:{titan:4,plasma:20,alloy:60,scrap:1500},
+ cons:{repair:8,xpboost:3,magnet:3},evTok:120,
+ desc:'A first coin pack: Gold and Heavenly chests, Companion Cores, workshop materials, supplies and Event Tokens.'},
+{id:'cb5m',n:'Five Million Pack',ra:5,col:'#ffb84d',cost:5e6,coinPack:1,power:'fire',
+ chests:{gold:8,heavenly:3},cores:16,mats:{titan:8,plasma:50,alloy:160,scrap:28000,holy:3},
+ cons:{repair:20,xpboost:8,magnet:8},evTok:400,
+ desc:'More supplies per coin than the Million Pack, plus Holy Shards for Heavenly crafting.'},
+{id:'cb10m',n:'Ten Million Pack',ra:5,col:'#ff8a3d',cost:1e7,coinPack:1,power:'fire',
+ chests:{gold:12,heavenly:5},cores:24,mats:{titan:12,plasma:80,alloy:280,scrap:70000,holy:6,omegap:2},
+ cons:{repair:36,xpboost:14,magnet:14},evTok:800,title:'cb10m',
+ desc:'Heavenly chests, Omega Plating and the Ten Million title. Bought once.'},
+{id:'cb50m',n:'Fifty Million Pack',ra:6,col:'#7cf5ff',cost:5e7,coinPack:1,power:'ice',
+ chests:{gold:16,heavenly:7},cores:34,mats:{titan:18,plasma:130,alloy:480,scrap:520000,holy:12,omegap:4,infrag:2},
+ cons:{repair:60,xpboost:26,magnet:26},evTok:1600,
+ desc:'Infinity Fragments join the materials. Chests still drop gear for your current level.'},
+{id:'cb100m',n:'Hundred Million Pack',ra:7,col:'#ffe9a8',cost:1e8,coinPack:1,power:'cosmic',
+ chests:{gold:20,heavenly:9},cores:44,mats:{titan:24,plasma:180,alloy:700,scrap:1100000,holy:18,omegap:6,infrag:3},
+ cons:{repair:90,xpboost:40,magnet:40},evTok:2600,title:'cb100m',
+ desc:'A large supply of Heavenly chests, rare materials and the Hundred Million title.'},
+{id:'cb250m',n:'250 Million Pack',ra:7,col:'#c8b8ff',cost:2.5e8,coinPack:1,power:'cosmic',
+ chests:{gold:24,heavenly:11},cores:56,mats:{titan:32,plasma:240,alloy:980,scrap:3000000,holy:26,omegap:8,infrag:5},
+ cons:{repair:140,xpboost:64,magnet:64},evTok:4200,
+ desc:'More Heavenly chests and Infinity Fragments per coin than the Hundred Million Pack.'},
+{id:'cb500m',n:'500 Million Pack',ra:8,col:'#b066ff',cost:5e8,coinPack:1,power:'shadow',
+ chests:{gold:28,heavenly:13},cores:70,mats:{titan:40,plasma:310,alloy:1300,scrap:6800000,holy:34,omegap:11,infrag:7},
+ cons:{repair:210,xpboost:96,magnet:96},evTok:6400,
+ desc:'A late coin pack: chests, cores, rare workshop materials and a large Event Token pile.'},
+{id:'cb1b',n:'Billion Pack',ra:9,col:'#7ff0ff',cost:1e9,coinPack:1,power:'cosmic',
+ chests:{gold:34,heavenly:16},cores:90,mats:{titan:52,plasma:420,alloy:1800,scrap:15000000,holy:46,omegap:16,infrag:10},
+ cons:{repair:320,xpboost:150,magnet:150},evTok:10000,title:'cb1b',
+ desc:'The top coin pack. Best supplies per coin, the Billion title, and chests that still follow your level.'}];
+CBB.forEach(B=>BUNDLES.push(B));
+TITLES.push(
+{id:'cb10m',n:'Ten Million',col:'#ff8a3d',how:'Buy the Ten Million Pack',f:()=>S.bundles.includes('cb10m')},
+{id:'cb100m',n:'Hundred Million',col:'#ffe9a8',how:'Buy the Hundred Million Pack',f:()=>S.bundles.includes('cb100m')},
+{id:'cb1b',n:'Billion',col:'#7ff0ff',how:'Buy the Billion Pack',f:()=>S.bundles.includes('cb1b')});
+const cbDef=id=>CBB.find(b=>b.id===id);
+const cbCoins=n=>Math.floor(n||0).toLocaleString('en-US');
+function cbList(B){const L=[],q=n=>n>=10000?fmt(n):String(n);
+ if(B.chests)for(const[k,n]of Object.entries(B.chests))L.push(q(n)+' '+CHESTS[k].n+(n>1?'s':''));
+ if(B.cores)L.push(q(B.cores)+' Companion Cores');
+ if(B.mats)for(const[k,n]of Object.entries(B.mats))L.push(q(n)+' '+MATS[k].n);
+ if(B.cons){if(B.cons.repair)L.push(q(B.cons.repair)+' Repair Kits');if(B.cons.xpboost)L.push(q(B.cons.xpboost)+' XP Boosters');if(B.cons.magnet)L.push(q(B.cons.magnet)+' Coin Magnets')}
+ if(B.evTok)L.push(q(B.evTok)+' Event Tokens');
+ if(B.title){const T=titleDef(B.title);if(T)L.push('Title · '+T.n)}
+ return L}
+function cbGive(B){
+ if(B.chests)for(const[k,n]of Object.entries(B.chests))S.chests[k]=(S.chests[k]||0)+n;
+ if(B.cores)S.cores=(S.cores||0)+B.cores;
+ if(B.mats)for(const[k,n]of Object.entries(B.mats))addMat(k,n);
+ if(B.cons)for(const[k,n]of Object.entries(B.cons))S.cons[k]=(S.cons[k]||0)+n;
+ if(B.evTok)S.evTok=(S.evTok||0)+B.evTok;
+ if(B.title)addTitle(B.title)}
+{const st=document.createElement('style');st.textContent=`.cbprice{font-size:clamp(16px,4.2vw,24px);line-height:1.15;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.bundle .cbnote{margin-top:8px}
+.mbox.cbask{display:flex;flex-direction:column;overflow:hidden}
+.mbox.cbask .mbody{overflow-y:auto;min-height:0;flex:1}
+.mbox.cbask .mfoot{flex:none;margin-top:12px}
+@media(max-width:760px){.bundle .row .cbprice{flex:1 1 100%}.mbox.cbask{padding:14px}.mbox.cbask .bitem{padding:6px 8px}}`;document.head.appendChild(st)}
+{const _bi=bItems;bItems=function(B){if(!B||!B.coinPack)return _bi(B);const own=S.bundles.includes(B.id),st=own?'<b class="ok">Received</b>':'<span class="sub">Included</span>';
+ return cbList(B).map(n=>`<div class="bitem"><span><b>${esc(n)}</b></span>${st}</div>`).join('')}}
+{const _bh=bundlesHtml;bundlesHtml=function(){const L=[...BUNDLES].sort((a,b)=>(S.bundles.includes(a.id)-S.bundles.includes(b.id))||a.cost-b.cost);
+ return `<div class="sect">Bundles · paid with coins</div><p class="sub">${BUNDLES.length} bundles · each can be bought once, and every item inside can be equipped on its own.</p><p class="sub">Coin packs cost 1 million to 1 billion coins. Each coin pack can be bought once. Higher prices give more supplies for the coins.</p>${L.map(B=>{const own=S.bundles.includes(B.id),cls=B.id==='void'?'voidc':B.id==='heavenly'?'heav':'bundlec';
+  const price=B.coinPack?`<span class="price cn cbprice">${cbCoins(B.cost)} coins</span>`:`<span class="price cn">${fmt(B.cost)}</span>`;
+  const buy=own?(B.coinPack?'<span class="pill" style="color:var(--ok)">Pack owned · bought once</span>':'<span class="pill" style="color:var(--ok)">Bundle owned</span>'):`<button class="btn ${S.coins>=B.cost?'gold':'off'}" data-act="buyBundle" data-arg="${B.id}">${B.coinPack?'Buy this pack':'Buy bundle'}</button>`;
+  const note=B.coinPack?'Bought once. Paid with coins. Chests drop gear for your current level, so they stay useful later.':(B.note||(B.id==='void'?'Abyssal Sovereign is only available in this bundle. Void Walker is still sold on its own in the Skins tab.':B.id==='heavenly'?'The Heavenly skin also sells on its own for '+fmt(VOIDCOST)+' coins, the same price as Void Walker.':'Every item in this bundle is exclusive to it.'));
+  return `<div class="card bundle ${cls}" style="--c:${B.col}"><canvas class="bdcv" data-b="${B.id}" width="300" height="260" aria-label="${B.n} preview"></canvas><div><div class="row" style="justify-content:space-between"><h3 class="h2" style="margin:0;color:var(--c)">${B.n}</h3><span class="pill" style="color:${RAR[B.ra].c}">${RAR[B.ra].n} rarity</span></div><p class="fx">${B.desc}</p><div class="blist">${bItems(B)}</div><div class="row" style="margin-top:12px;justify-content:space-between;gap:8px;flex-wrap:wrap">${price}${buy}</div><p class="sub cbnote">${note}</p></div></div>`}).join('')}`}}
+{const _db=drawBundles;drawBundles=function(t){_db(t);const vh=innerHeight;$$('.bdcv').forEach(cv=>{const B=cbDef(cv.dataset.b);if(!B)return;const r=cv.getBoundingClientRect();if(r.bottom<0||r.top>vh)return;const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,300,260);
+  pedestal(c,150,228,70,B.col,t);const bob=Math.sin(t*2)*4;
+  const chest=(x,y,w,h,col)=>{c.save();c.translate(x,y+bob);c.fillStyle='#0b1220';c.fillRect(-w/2,-h/2,w,h);c.strokeStyle=col;c.lineWidth=2;c.strokeRect(-w/2,-h/2,w,h);c.fillStyle=col;c.fillRect(-w/2,-4,w,6);c.beginPath();c.arc(0,2,5,0,TAU);c.fill();c.restore()};
+  chest(108,128,78,58,B.col);chest(188,148,62,46,'#ffe9a8');
+  c.font='700 12px Orbitron,sans-serif';c.textAlign='center';c.fillStyle=B.col;c.fillText(cbCoins(B.cost)+' COINS',150,252)})}}
+{const _bs=bundleSummary;bundleSummary=function(B){return B&&B.coinPack?cbList(B).join(', '):_bs(B)}}
+let cbLock=0,cbAsk=null;
+function cbBuyAsk(id){const B=cbDef(id);if(!B)return;
+ if(S.bundles.includes(id)){toast('You already own this pack.','#ffd166');return}
+ if(S.coins<B.cost){noMoney(B.cost);modal(`<h2 class="h2">Not enough coins</h2><p>You need ${cbCoins(B.cost-S.coins)} more coins for this pack.</p><p class="sub">You have ${cbCoins(S.coins)} coins. This pack costs ${cbCoins(B.cost)} coins.</p>`,[{t:'OK',cls:'pri'}]);return}
+ if(cbAsk===id&&MOD.classList.contains('on'))return;
+ cbAsk=id;
+ modal(`<h2 class="h2">Confirm purchase</h2><p>Spend ${cbCoins(B.cost)} coins on this pack?</p><p class="sub">You have ${cbCoins(S.coins)} coins.</p><p>${esc(B.n)}</p><div class="blist">${cbList(B).map(n=>`<div class="bitem"><span><b>${esc(n)}</b></span><span class="sub">Included</span></div>`).join('')}</div><p class="sub">This pack can be bought once. You cannot buy it again.</p>`,
+  [{t:'Cancel',f:()=>{cbAsk=null}},{t:'Buy now',cls:'gold',f:()=>cbBuyDo(id)}]);
+ const box=MOD.querySelector('.mbox');if(box)box.classList.add('cbask')}
+function cbBuyDo(id){const B=cbDef(id);cbAsk=null;if(!B)return;if(cbLock)return;cbLock=1;
+ try{
+  if(S.bundles.includes(id)){toast('You already own this pack.','#ffd166');return}
+  if(S.coins<B.cost){noMoney(B.cost);return}
+  S.coins-=B.cost;S.bundles.push(id);cbGive(B);save();renderHub();sfx('secret');
+  modal(`<div class="crwrap rar-${B.ra}"><div class="rays"></div><div class="reveal"><span class="pill" style="color:var(--c)">${RAR[B.ra].n} rarity</span><h2 class="h2" style="margin-top:10px">Pack unlocked</h2><p>${esc(B.n)}</p><p>${esc(cbList(B).join(', '))}.</p></div></div>`,[{t:'OK',cls:'pri'}]);
+ }finally{cbLock=0}}
+{const _bb=ACT.buyBundle;ACT.buyBundle=function(id){if(cbDef(id)){cbBuyAsk(id);return}_bb(id)}}
+{const _c=closeModal;closeModal=function(){const box=MOD.querySelector('.mbox');if(box)box.classList.remove('cbask');_c()}}
+{const _m=merge;merge=function(o){const d=_m(o);if(!Array.isArray(d.bundles))d.bundles=[];d.bundles=[...new Set(d.bundles.filter(x=>typeof x==='string'))];return d}}
+
+/* Coin-pack strings: CBK is the English source, one line per key. Each CBI18 block has one line per CBK line, in the same order (same rule as I18K/I18T). */
+const CBK=`Coin packs cost 1 million to 1 billion coins. Each coin pack can be bought once. Higher prices give more supplies for the coins.
+Bought once. Paid with coins. Chests drop gear for your current level, so they stay useful later.
+Buy this pack
+Pack owned · bought once
+Confirm purchase
+Spend {0} coins on this pack?
+You have {0} coins.
+This pack can be bought once. You cannot buy it again.
+Cancel
+Buy now
+Not enough coins
+You need {0} more coins for this pack.
+You have {0} coins. This pack costs {1} coins.
+You already own this pack.
+Pack unlocked
+Received
+Included
+{0} coins`.split('\n');
+const CBI18={
+ar:`تكلف حزم العملات من مليون إلى مليار عملة. يمكن شراء كل حزمة مرة واحدة. الأسعار الأعلى تعطي مؤنًا أكثر مقابل العملات.
+تُشترى مرة واحدة. تُدفع بالعملات. الصناديق تسقط عتادًا لمستواك الحالي، لذا تبقى مفيدة لاحقًا.
+اشترِ هذه الحزمة
+الحزمة مملوكة · اشتُريت مرة واحدة
+تأكيد الشراء
+هل تنفق {0} عملة على هذه الحزمة؟
+لديك {0} عملة.
+يمكن شراء هذه الحزمة مرة واحدة. لا يمكنك شراؤها مرة أخرى.
+إلغاء
+اشترِ الآن
+عملات غير كافية
+تحتاج إلى {0} عملة إضافية لهذه الحزمة.
+لديك {0} عملة. تكلفة هذه الحزمة {1} عملة.
+أنت تملك هذه الحزمة بالفعل.
+فُتحت الحزمة
+تم الاستلام
+مشمول
+{0} عملة`,
+he:`חבילות המטבעות עולות בין מיליון למיליארד מטבעות. אפשר לקנות כל חבילה פעם אחת. מחירים גבוהים יותר נותנים יותר אספקה תמורת המטבעות.
+נקנית פעם אחת. משולמת במטבעות. התיבות נותנות ציוד לרמה הנוכחית שלך, ולכן הן נשארות שימושיות גם בהמשך.
+קנו את החבילה הזו
+החבילה בבעלותכם · נקנתה פעם אחת
+אישור רכישה
+להוציא {0} מטבעות על החבילה הזו?
+יש לכם {0} מטבעות.
+אפשר לקנות את החבילה הזו פעם אחת. אי אפשר לקנות אותה שוב.
+ביטול
+קנו עכשיו
+אין מספיק מטבעות
+חסרים לכם {0} מטבעות לחבילה הזו.
+יש לכם {0} מטבעות. החבילה הזו עולה {1} מטבעות.
+החבילה הזו כבר בבעלותכם.
+החבילה נפתחה
+התקבל
+כלול
+{0} מטבעות`,
+fa:`بسته‌های سکه از یک میلیون تا یک میلیارد سکه قیمت دارند. هر بسته فقط یک بار خریده می‌شود. قیمت بالاتر به‌ازای سکه‌ها آذوقهٔ بیشتری می‌دهد.
+فقط یک بار خریده می‌شود. با سکه پرداخت می‌شود. جعبه‌ها تجهیزاتی برای سطح فعلی شما می‌دهند، پس بعداً هم به کار می‌آیند.
+این بسته را بخرید
+بسته مال شماست · یک بار خریده شده
+تأیید خرید
+{0} سکه برای این بسته خرج شود؟
+شما {0} سکه دارید.
+این بسته فقط یک بار خریده می‌شود. نمی‌توانید دوباره آن را بخرید.
+لغو
+همین حالا بخرید
+سکه کافی نیست
+برای این بسته به {0} سکهٔ دیگر نیاز دارید.
+شما {0} سکه دارید. این بسته {1} سکه قیمت دارد.
+این بسته را از قبل دارید.
+بسته باز شد
+دریافت شد
+شامل است
+{0} سکه`,
+es:`Los packs de monedas cuestan de 1 millón a 1.000 millones de monedas. Cada pack se puede comprar una vez. Los precios más altos dan más suministros por las monedas.
+Se compra una vez. Se paga con monedas. Los cofres dan equipo de tu nivel actual, así que siguen siendo útiles más adelante.
+Comprar este pack
+Pack en propiedad · comprado una vez
+Confirmar compra
+¿Gastar {0} monedas en este pack?
+Tienes {0} monedas.
+Este pack se puede comprar una vez. No puedes comprarlo otra vez.
+Cancelar
+Comprar ahora
+No hay suficientes monedas
+Te faltan {0} monedas para este pack.
+Tienes {0} monedas. Este pack cuesta {1} monedas.
+Ya tienes este pack.
+Pack desbloqueado
+Recibido
+Incluido
+{0} monedas`,
+fr:`Les packs de pièces coûtent de 1 million à 1 milliard de pièces. Chaque pack ne peut être acheté qu'une fois. Les prix plus élevés donnent plus de fournitures pour les pièces.
+Acheté une fois. Payé en pièces. Les coffres donnent de l'équipement de ton niveau actuel, donc ils restent utiles plus tard.
+Acheter ce pack
+Pack possédé · acheté une fois
+Confirmer l'achat
+Dépenser {0} pièces pour ce pack ?
+Tu as {0} pièces.
+Ce pack ne peut être acheté qu'une fois. Tu ne peux pas le racheter.
+Annuler
+Acheter maintenant
+Pas assez de pièces
+Il te manque {0} pièces pour ce pack.
+Tu as {0} pièces. Ce pack coûte {1} pièces.
+Tu possèdes déjà ce pack.
+Pack débloqué
+Reçu
+Inclus
+{0} pièces`,
+de:`Münzpakete kosten 1 Million bis 1 Milliarde Münzen. Jedes Paket kann einmal gekauft werden. Höhere Preise geben mehr Vorräte für die Münzen.
+Einmal gekauft. Mit Münzen bezahlt. Truhen geben Ausrüstung für deine aktuelle Stufe, deshalb bleiben sie später nützlich.
+Dieses Paket kaufen
+Paket im Besitz · einmal gekauft
+Kauf bestätigen
+{0} Münzen für dieses Paket ausgeben?
+Du hast {0} Münzen.
+Dieses Paket kann einmal gekauft werden. Du kannst es nicht noch einmal kaufen.
+Abbrechen
+Jetzt kaufen
+Nicht genug Münzen
+Dir fehlen {0} Münzen für dieses Paket.
+Du hast {0} Münzen. Dieses Paket kostet {1} Münzen.
+Du besitzt dieses Paket bereits.
+Paket freigeschaltet
+Erhalten
+Enthalten
+{0} Münzen`,
+pt:`Os pacotes de moedas custam de 1 milhão a 1 bilhão de moedas. Cada pacote pode ser comprado uma vez. Preços mais altos dão mais suprimentos pelas moedas.
+Comprado uma vez. Pago com moedas. Os baús dão equipamento do seu nível atual, então continuam úteis depois.
+Comprar este pacote
+Pacote adquirido · comprado uma vez
+Confirmar compra
+Gastar {0} moedas neste pacote?
+Você tem {0} moedas.
+Este pacote pode ser comprado uma vez. Você não pode comprá-lo de novo.
+Cancelar
+Comprar agora
+Moedas insuficientes
+Faltam {0} moedas para este pacote.
+Você tem {0} moedas. Este pacote custa {1} moedas.
+Você já tem este pacote.
+Pacote desbloqueado
+Recebido
+Incluído
+{0} moedas`,
+it:`I pacchetti di monete costano da 1 milione a 1 miliardo di monete. Ogni pacchetto si può comprare una volta. I prezzi più alti danno più scorte per le monete.
+Comprato una volta. Pagato con monete. I forzieri danno equipaggiamento del tuo livello attuale, quindi restano utili anche dopo.
+Compra questo pacchetto
+Pacchetto posseduto · comprato una volta
+Conferma acquisto
+Spendere {0} monete per questo pacchetto?
+Hai {0} monete.
+Questo pacchetto si può comprare una volta. Non puoi comprarlo di nuovo.
+Annulla
+Compra ora
+Monete insufficienti
+Ti mancano {0} monete per questo pacchetto.
+Hai {0} monete. Questo pacchetto costa {1} monete.
+Possiedi già questo pacchetto.
+Pacchetto sbloccato
+Ricevuto
+Incluso
+{0} monete`,
+nl:`Muntenpakketten kosten 1 miljoen tot 1 miljard munten. Elk pakket kun je één keer kopen. Hogere prijzen geven meer voorraden voor de munten.
+Eén keer gekocht. Betaald met munten. Kisten geven uitrusting voor je huidige level, dus ze blijven later nuttig.
+Dit pakket kopen
+Pakket in bezit · één keer gekocht
+Aankoop bevestigen
+{0} munten uitgeven aan dit pakket?
+Je hebt {0} munten.
+Dit pakket kun je één keer kopen. Je kunt het niet opnieuw kopen.
+Annuleren
+Nu kopen
+Niet genoeg munten
+Je komt {0} munten tekort voor dit pakket.
+Je hebt {0} munten. Dit pakket kost {1} munten.
+Je hebt dit pakket al.
+Pakket ontgrendeld
+Ontvangen
+Inbegrepen
+{0} munten`,
+pl:`Paczki monet kosztują od 1 miliona do 1 miliarda monet. Każdą paczkę można kupić raz. Wyższe ceny dają więcej zapasów za monety.
+Kupowane raz. Płacone monetami. Skrzynie dają ekwipunek na twój obecny poziom, więc później też się przydają.
+Kup tę paczkę
+Paczka posiadana · kupiona raz
+Potwierdź zakup
+Wydać {0} monet na tę paczkę?
+Masz {0} monet.
+Tę paczkę można kupić raz. Nie możesz kupić jej ponownie.
+Anuluj
+Kup teraz
+Za mało monet
+Brakuje ci {0} monet na tę paczkę.
+Masz {0} monet. Ta paczka kosztuje {1} monet.
+Masz już tę paczkę.
+Paczka odblokowana
+Otrzymano
+W zestawie
+{0} monet`,
+ru:`Наборы монет стоят от 1 миллиона до 1 миллиарда монет. Каждый набор можно купить один раз. Более высокая цена даёт больше припасов за монеты.
+Покупается один раз. Оплата монетами. Сундуки дают снаряжение вашего текущего уровня, поэтому они полезны и позже.
+Купить этот набор
+Набор уже ваш · куплен один раз
+Подтвердить покупку
+Потратить {0} монет на этот набор?
+У вас {0} монет.
+Этот набор можно купить один раз. Купить его снова нельзя.
+Отмена
+Купить сейчас
+Недостаточно монет
+Вам не хватает {0} монет на этот набор.
+У вас {0} монет. Этот набор стоит {1} монет.
+Этот набор у вас уже есть.
+Набор открыт
+Получено
+Входит в набор
+{0} монет`,
+uk:`Набори монет коштують від 1 мільйона до 1 мільярда монет. Кожен набір можна купити один раз. Вища ціна дає більше припасів за монети.
+Купується один раз. Оплата монетами. Скрині дають спорядження вашого поточного рівня, тож вони корисні й пізніше.
+Купити цей набір
+Набір уже ваш · куплено один раз
+Підтвердити покупку
+Витратити {0} монет на цей набір?
+У вас {0} монет.
+Цей набір можна купити один раз. Купити його знову не можна.
+Скасувати
+Купити зараз
+Недостатньо монет
+Вам бракує {0} монет на цей набір.
+У вас {0} монет. Цей набір коштує {1} монет.
+Цей набір у вас уже є.
+Набір відкрито
+Отримано
+Входить до набору
+{0} монет`,
+tr:`Jeton paketleri 1 milyon ile 1 milyar jeton arasındadır. Her paket bir kez alınabilir. Daha yüksek fiyatlar jeton karşılığında daha fazla malzeme verir.
+Bir kez alınır. Jetonla ödenir. Sandıklar şu anki seviyene uygun eşya verir, bu yüzden sonra da işe yarar.
+Bu paketi al
+Paket sende · bir kez alındı
+Satın almayı onayla
+Bu paket için {0} jeton harcansın mı?
+{0} jetonun var.
+Bu paket bir kez alınabilir. Tekrar alamazsın.
+İptal
+Şimdi al
+Yeterli jeton yok
+Bu paket için {0} jeton daha gerekli.
+{0} jetonun var. Bu paket {1} jeton.
+Bu paket zaten sende.
+Paket açıldı
+Alındı
+Dahil
+{0} jeton`,
+el:`Τα πακέτα νομισμάτων κοστίζουν από 1 εκατομμύριο έως 1 δισεκατομμύριο νομίσματα. Κάθε πακέτο αγοράζεται μία φορά. Οι υψηλότερες τιμές δίνουν περισσότερα εφόδια για τα νομίσματα.
+Αγοράζεται μία φορά. Πληρώνεται με νομίσματα. Τα σεντούκια δίνουν εξοπλισμό για το τωρινό σου επίπεδο, οπότε μένουν χρήσιμα αργότερα.
+Αγόρασε αυτό το πακέτο
+Το πακέτο είναι δικό σου · αγοράστηκε μία φορά
+Επιβεβαίωση αγοράς
+Να ξοδέψεις {0} νομίσματα για αυτό το πακέτο;
+Έχεις {0} νομίσματα.
+Αυτό το πακέτο αγοράζεται μία φορά. Δεν μπορείς να το αγοράσεις ξανά.
+Ακύρωση
+Αγόρασε τώρα
+Δεν φτάνουν τα νομίσματα
+Χρειάζεσαι άλλα {0} νομίσματα για αυτό το πακέτο.
+Έχεις {0} νομίσματα. Αυτό το πακέτο κοστίζει {1} νομίσματα.
+Έχεις ήδη αυτό το πακέτο.
+Το πακέτο ξεκλειδώθηκε
+Ελήφθη
+Περιλαμβάνεται
+{0} νομίσματα`,
+cs:`Balíčky mincí stojí od 1 milionu do 1 miliardy mincí. Každý balíček lze koupit jednou. Vyšší ceny dávají za mince více zásob.
+Kupuje se jednou. Platí se mincemi. Truhly dávají výbavu pro tvou současnou úroveň, takže se hodí i později.
+Koupit tento balíček
+Balíček vlastníš · koupen jednou
+Potvrdit nákup
+Utratit {0} mincí za tento balíček?
+Máš {0} mincí.
+Tento balíček lze koupit jednou. Znovu ho koupit nemůžeš.
+Zrušit
+Koupit teď
+Nedostatek mincí
+Na tento balíček ti chybí {0} mincí.
+Máš {0} mincí. Tento balíček stojí {1} mincí.
+Tento balíček už máš.
+Balíček odemčen
+Přijato
+Součástí
+{0} mincí`,
+ro:`Pachetele de monede costă de la 1 milion la 1 miliard de monede. Fiecare pachet poate fi cumpărat o dată. Prețurile mai mari dau mai multe provizii pentru monede.
+Cumpărat o dată. Plătit cu monede. Cuferele dau echipament pentru nivelul tău actual, așa că rămân utile și mai târziu.
+Cumpără acest pachet
+Pachet deținut · cumpărat o dată
+Confirmă cumpărarea
+Cheltui {0} monede pe acest pachet?
+Ai {0} monede.
+Acest pachet poate fi cumpărat o dată. Nu îl poți cumpăra din nou.
+Anulează
+Cumpără acum
+Monede insuficiente
+Îți lipsesc {0} monede pentru acest pachet.
+Ai {0} monede. Acest pachet costă {1} monede.
+Ai deja acest pachet.
+Pachet deblocat
+Primit
+Inclus
+{0} monede`,
+sv:`Myntpaket kostar från 1 miljon till 1 miljard mynt. Varje paket kan köpas en gång. Högre priser ger mer förråd för mynten.
+Köps en gång. Betalas med mynt. Kistor ger utrustning för din nuvarande nivå, så de förblir användbara senare.
+Köp det här paketet
+Paketet ägs · köpt en gång
+Bekräfta köp
+Spendera {0} mynt på det här paketet?
+Du har {0} mynt.
+Det här paketet kan köpas en gång. Du kan inte köpa det igen.
+Avbryt
+Köp nu
+Inte tillräckligt med mynt
+Du saknar {0} mynt för det här paketet.
+Du har {0} mynt. Det här paketet kostar {1} mynt.
+Du äger redan det här paketet.
+Paketet upplåst
+Mottaget
+Ingår
+{0} mynt`,
+zh:`金币礼包售价从 100 万到 10 亿金币。每个礼包只能购买一次。价格越高，同样的金币能换到更多补给。
+只能购买一次。用金币支付。宝箱会掉落适合你当前等级的装备，所以之后仍然有用。
+购买此礼包
+已拥有礼包 · 已购买一次
+确认购买
+花费 {0} 金币购买此礼包？
+你有 {0} 金币。
+此礼包只能购买一次。不能再次购买。
+取消
+立即购买
+金币不足
+购买此礼包还需要 {0} 金币。
+你有 {0} 金币。此礼包售价 {1} 金币。
+你已经拥有此礼包。
+礼包已解锁
+已领取
+包含
+{0} 金币`,
+'zh-TW':`金幣禮包售價從 100 萬到 10 億金幣。每個禮包只能購買一次。價格越高，同樣的金幣能換到更多補給。
+只能購買一次。用金幣支付。寶箱會掉落適合你目前等級的裝備，所以之後仍然有用。
+購買此禮包
+已擁有禮包 · 已購買一次
+確認購買
+花費 {0} 金幣購買此禮包？
+你有 {0} 金幣。
+此禮包只能購買一次。不能再次購買。
+取消
+立即購買
+金幣不足
+購買此禮包還需要 {0} 金幣。
+你有 {0} 金幣。此禮包售價 {1} 金幣。
+你已經擁有此禮包。
+禮包已解鎖
+已領取
+包含
+{0} 金幣`,
+ja:`コインパックは100万から10億コインです。各パックは一度だけ買えます。高いパックほど、コインあたりの補給が多くなります。
+一度だけ購入。コインで支払います。宝箱は今のレベル向けの装備を出すので、あとからも役立ちます。
+このパックを買う
+所持済み · 一度購入
+購入の確認
+このパックに{0}コイン使いますか？
+所持コインは{0}です。
+このパックは一度だけ買えます。もう一度買うことはできません。
+キャンセル
+今買う
+コインが足りません
+このパックにはあと{0}コイン必要です。
+所持コインは{0}です。このパックは{1}コインです。
+このパックはすでに持っています。
+パックを解除しました
+受け取り済み
+含まれています
+{0}コイン`,
+ko:`코인 팩은 100만에서 10억 코인입니다. 각 팩은 한 번만 살 수 있습니다. 가격이 높을수록 코인 대비 보급품이 더 많습니다.
+한 번만 구매합니다. 코인으로 결제합니다. 상자는 현재 레벨에 맞는 장비를 주므로 나중에도 쓸모가 있습니다.
+이 팩 구매
+팩 보유 · 한 번 구매함
+구매 확인
+이 팩에 코인 {0}개를 쓸까요?
+보유 코인 {0}개.
+이 팩은 한 번만 살 수 있습니다. 다시 살 수 없습니다.
+취소
+지금 구매
+코인이 부족합니다
+이 팩에는 코인 {0}개가 더 필요합니다.
+보유 코인 {0}개. 이 팩 가격은 코인 {1}개입니다.
+이미 이 팩을 가지고 있습니다.
+팩 잠금 해제
+받음
+포함
+코인 {0}개`,
+hi:`सिक्का पैक की कीमत 10 लाख से 1 अरब सिक्के है। हर पैक एक बार खरीदा जा सकता है। ऊँची कीमत पर सिक्कों के बदले ज़्यादा सामान मिलता है।
+एक बार खरीदा जाता है। सिक्कों से भुगतान होता है। संदूक आपके मौजूदा स्तर का सामान देते हैं, इसलिए बाद में भी काम आते हैं।
+यह पैक खरीदें
+पैक आपके पास है · एक बार खरीदा गया
+खरीद की पुष्टि करें
+इस पैक पर {0} सिक्के खर्च करें?
+आपके पास {0} सिक्के हैं।
+यह पैक एक बार खरीदा जा सकता है। इसे फिर से नहीं खरीद सकते।
+रद्द करें
+अभी खरीदें
+सिक्के कम हैं
+इस पैक के लिए {0} और सिक्के चाहिए।
+आपके पास {0} सिक्के हैं। इस पैक की कीमत {1} सिक्के है।
+यह पैक पहले से आपके पास है।
+पैक खुल गया
+मिल गया
+शामिल
+{0} सिक्के`,
+id:`Paket koin berharga 1 juta hingga 1 miliar koin. Setiap paket hanya bisa dibeli sekali. Harga lebih tinggi memberi lebih banyak persediaan untuk koinnya.
+Dibeli sekali. Dibayar dengan koin. Peti memberi perlengkapan sesuai levelmu saat ini, jadi tetap berguna nanti.
+Beli paket ini
+Paket dimiliki · dibeli sekali
+Konfirmasi pembelian
+Belanjakan {0} koin untuk paket ini?
+Kamu punya {0} koin.
+Paket ini hanya bisa dibeli sekali. Kamu tidak bisa membelinya lagi.
+Batal
+Beli sekarang
+Koin tidak cukup
+Kamu kurang {0} koin untuk paket ini.
+Kamu punya {0} koin. Paket ini berharga {1} koin.
+Kamu sudah memiliki paket ini.
+Paket terbuka
+Diterima
+Termasuk
+{0} koin`,
+ms:`Pek syiling berharga 1 juta hingga 1 bilion syiling. Setiap pek hanya boleh dibeli sekali. Harga lebih tinggi memberi lebih banyak bekalan untuk syiling itu.
+Dibeli sekali. Dibayar dengan syiling. Peti memberi kelengkapan untuk tahap semasa anda, jadi ia kekal berguna kemudian.
+Beli pek ini
+Pek dimiliki · dibeli sekali
+Sahkan pembelian
+Belanjakan {0} syiling untuk pek ini?
+Anda ada {0} syiling.
+Pek ini hanya boleh dibeli sekali. Anda tidak boleh membelinya lagi.
+Batal
+Beli sekarang
+Syiling tidak mencukupi
+Anda kurang {0} syiling untuk pek ini.
+Anda ada {0} syiling. Pek ini berharga {1} syiling.
+Anda sudah memiliki pek ini.
+Pek dibuka
+Diterima
+Termasuk
+{0} syiling`,
+vi:`Gói xu có giá từ 1 triệu đến 1 tỷ xu. Mỗi gói chỉ mua được một lần. Giá cao hơn cho nhiều đồ tiếp tế hơn với số xu đó.
+Mua một lần. Trả bằng xu. Rương cho trang bị đúng cấp hiện tại, nên vẫn hữu ích về sau.
+Mua gói này
+Đã sở hữu gói · đã mua một lần
+Xác nhận mua
+Tiêu {0} xu cho gói này?
+Bạn có {0} xu.
+Gói này chỉ mua được một lần. Bạn không thể mua lại.
+Hủy
+Mua ngay
+Không đủ xu
+Bạn còn thiếu {0} xu cho gói này.
+Bạn có {0} xu. Gói này giá {1} xu.
+Bạn đã sở hữu gói này.
+Đã mở gói
+Đã nhận
+Bao gồm
+{0} xu`,
+th:`แพ็กเหรียญราคา 1 ล้านถึง 1 พันล้านเหรียญ ซื้อแต่ละแพ็กได้ครั้งเดียว ราคาที่สูงกว่าให้เสบียงมากขึ้นต่อเหรียญ
+ซื้อได้ครั้งเดียว จ่ายด้วยเหรียญ หีบให้ของตามเลเวลปัจจุบัน จึงยังใช้ได้ในภายหลัง
+ซื้อแพ็กนี้
+มีแพ็กแล้ว · ซื้อแล้วครั้งเดียว
+ยืนยันการซื้อ
+ใช้ {0} เหรียญกับแพ็กนี้หรือไม่
+คุณมี {0} เหรียญ
+แพ็กนี้ซื้อได้ครั้งเดียว ซื้อซ้ำไม่ได้
+ยกเลิก
+ซื้อเลย
+เหรียญไม่พอ
+คุณต้องการอีก {0} เหรียญสำหรับแพ็กนี้
+คุณมี {0} เหรียญ แพ็กนี้ราคา {1} เหรียญ
+คุณมีแพ็กนี้อยู่แล้ว
+ปลดล็อกแพ็กแล้ว
+ได้รับแล้ว
+รวมอยู่
+{0} เหรียญ`};
+I18P.unshift([/^Spend ([\d,]+) coins on this pack\?$/,CBK[5]],[/^You have ([\d,]+) coins\.$/,CBK[6]],[/^You need ([\d,]+) more coins for this pack\.$/,CBK[11]],[/^You have ([\d,]+) coins\. This pack costs ([\d,]+) coins\.$/,CBK[12]],[/^([\d,]+) coins$/,CBK[17]]);
+{const add=(c,m)=>{const t=CBI18[c];if(t){const L=t.split('\n');CBK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
