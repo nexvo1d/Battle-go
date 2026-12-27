@@ -21090,7 +21090,6 @@ I18P.unshift([/^Spend ([\d,]+) coins on this pack\?$/,CBK[5]],[/^You have ([\d,]
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
 
-
 /* ================= COIN PACK BUNDLES · TEN MILLION AND HUNDRED MILLION =================
  Two of the coin packs become full bundles, in the same style as the older Shop bundles.
  Ten Million Pack keeps 10,000,000 coins. Hundred Million Pack keeps 100,000,000 coins.
@@ -21341,6 +21340,218 @@ th:`แพ็กสิบล้านและแพ็กร้อยล้า�
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 })();
 
+/* ================= LEVEL 4,000 + SECTORS TO 4,000 =================
+ Max level rises from 2,000 to 4,000. MAXL stays 2,000 in the original code; this module wraps merge, XP, the
+ Levels tab, AFK claims, the difficulty window and the multiplayer level clamp. The XP curve below 2,000 is
+ unchanged. Above 2,000 the same need() formula continues, so each new level still costs more XP than the last.
+ Player HP and damage keep the existing +10% of base per level, so a level is still worth having. New sectors
+ are appended, never inserted. One new endless sector (Null Expanse, Lv 3,000) gets a 10-wave sister at the
+ same level. Strings: LV4K / LV4I18, same line-per-key rule as I18K/I18T. Sector names stay in English. */
+const MAXL4=4000;
+function lv4Catch(){if(!S||S.level>=MAXL4)return 0;let n=0;while(S.level<MAXL4&&S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;n++;if(G){G.lvls=(G.lvls||0)+1;unlockNotes(S.level)}}if(n){if(G&&G.p){const p=G.p,old=G.st.hp;G.st=stats();p.hp=Math.min(G.st.hp,p.hp*(G.st.hp/old)+G.st.hp*.25);for(const m of G.mounted)m.dmg=itemPow(m.it);for(const h of G.hands){h.dmg=handDmgFor(h.side,h.A.id);if(h.A.id==='shield')h.shield=handShieldFor(h.side)}banner('LEVEL '+S.level,'#3ef2ff');sfx('lvl');G.lvT=0;G.lvBig=MSL.some(M=>M.l===S.level);grantMilestones(1);ring(p.x,p.y,10,140,'#3ef2ff',.6,5);emit(p.x,p.y,'#3ef2ff',30,260,.7,3)}else grantMilestones(0);save()}return n}
+{const _m=merge;merge=function(o){const lv=o&&typeof o==='object'?Math.floor(+o.level||0):0;const d=_m(o);if(lv>0)d.level=clamp(lv,1,MAXL4);return d}}
+{const _l=load;load=function(){_l();lv4Catch()}}
+{const _g=gainXp;gainXp=function(v){
+ if(S.level<MAXL){_g(v);if(S.level>=MAXL)lv4Catch();return}
+ G.xp+=v;if(S.level>=MAXL4)return;S.xp+=v;let up=0;
+ while(S.level<MAXL4&&S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;G.lvls++;up=1;unlockNotes(S.level)}
+ if(up){const p=G.p,old=G.st.hp;G.st=stats();p.hp=Math.min(G.st.hp,p.hp*(G.st.hp/old)+G.st.hp*.25);for(const m of G.mounted)m.dmg=itemPow(m.it);for(const h of G.hands){h.dmg=handDmgFor(h.side,h.A.id);if(h.A.id==='shield')h.shield=handShieldFor(h.side)}banner('LEVEL '+S.level,'#3ef2ff');sfx('lvl');G.lvT=0;G.lvBig=MSL.some(M=>M.l===S.level);grantMilestones(1);ring(p.x,p.y,10,140,'#3ef2ff',.6,5);emit(p.x,p.y,'#3ef2ff',30,260,.7,3)}}}
+{const _a=afkClaim;afkClaim=function(){
+ const P=afkPending(),lv0=S?S.level:0,xp=P?P.x:0;_a();if(!P)return;
+ if(lv0>=MAXL&&S.level<MAXL4){S.xp+=xp;while(S.level<MAXL4&&S.xp>=need(S.level)){S.xp-=need(S.level);S.level++}grantMilestones(0);save();renderHub();renderTop()}
+ else lv4Catch()}}
+{const _r=renderTop;renderTop=function(){_r();const n=need(S.level);$('#hXp').style.width=(S.level>=MAXL4?100:clamp(S.xp/n*100,0,100))+'%';$('#hXpT').textContent=S.level>=MAXL4?'MAX LEVEL':fmt(S.xp)+' / '+fmt(n)+' XP'}}
+{const _h=hud;hud=function(){_h();if(!G)return;HD.xp.style.width=(S.level>=MAXL4?100:clamp(S.xp/need(S.level)*100,0,100))+'%'}}
+function tLevels(){const L=S.level,mx=L>=MAXL4,n=need(L),pct=mx?100:clamp(S.xp/n*100,0,100);let rest=0;if(!mx){rest=n-S.xp;for(let i=L+1;i<MAXL4;i++)rest+=need(i)}const nx=MSL.find(M=>M.l>L);
+ const top=mx?LV4K[1]:`${fmt(S.xp)} / ${fmt(n)} XP to level ${L+1} · ${fmt(rest)} XP to level ${fmt(MAXL4)}`;
+ const head=`<div class="card lvhead"><div class="lvring" style="--p:${(L/MAXL4*100).toFixed(1)}"><div><b>${L}</b><small>/ ${fmt(MAXL4)}</small></div></div><div class="lvinfo"><h3 class="h2" style="margin:0">Level ${L}${mx?' · MAX':''}</h3><div class="xbar big"><i style="width:${pct}%"></i></div><div class="sub">${top}</div>${nx?`<div class="sub" style="margin-top:6px">Next milestone: <b style="color:${nx.col}">Level ${nx.l} · ${esc(nx.n)}</b> (${nx.l-L} levels away)</div>`:''}</div></div>`;
+ const road=`<div class="sect">Milestone road</div><div class="msroad">${MSL.map(M=>{const got=msHas(M.l),next=nx===M,st=got?'got':M.stage?'stage':next?'next':L>=M.l?'got':'lock';const prog=next?clamp((L-(MSL[MSL.indexOf(M)-1]||{l:0}).l)/(M.l-(MSL[MSL.indexOf(M)-1]||{l:0}).l)*100,0,100):0;
+  return `<div class="ms ${st}" style="--c:${M.col}"><div class="msl">${M.l}</div><div><h4>${esc(M.n)}</h4><div class="sub">${esc(M.d)}</div>${next?`<div class="xbar"><i style="width:${prog}%"></i></div>`:''}</div><div>${got?'<span class="pill" style="color:var(--ok)">Claimed</span>':M.stage?`<span class="pill" style="color:var(--mu)">${M.stage}</span>`:L>=M.l?'<span class="pill" style="color:var(--ok)">Ready</span>':`<span class="pill">Lv ${M.l}</span>`}</div></div>`}).join('')}</div><p class="sub">Every milestone also pays ${'level × 100'} coins and a Gold chest. Rewards marked with a stage arrive in a coming update and are granted automatically if you have already passed that level.</p>`;
+ const tt=`<div class="sect">Titles</div><p class="sub">Your equipped title floats above your character in battle and in the hangar.</p><div class="grid">${TITLES.map(T=>{const own=S.titles.includes(T.id),on=S.title===T.id,pr=T.p&&!own?T.p():null;return `<div class="card ${on?'eq':''} ${own?'':'lock'}" style="--c:${T.col}"><h4 style="color:${own?T.col:'inherit'}">${T.n}</h4><div class="sub">${T.how}</div>${pr?`<div class="xbar"><i style="width:${clamp(pr[0]/pr[1]*100,0,100)}%"></i></div><div class="sub">${fmt(pr[0])} / ${fmt(pr[1])}</div>`:''}<div class="act">${on?`<button class="btn sm ghost" data-act="setTitle" data-arg="">Unequip</button>`:own?`<button class="btn sm pri" data-act="setTitle" data-arg="${T.id}">Equip</button>`:lockPill(T.stage?'Coming soon':'Locked')}</div></div>`}).join('')}</div>`;
+ return head+road+tt}
+{const _d=ACT.dfOpenSel;ACT.dfOpenSel=function(){_d();const p=MOD.querySelector('.sub');if(p&&/Max level is/.test(p.textContent))p.textContent=p.textContent.replace(/Max level is [\d,]+/,LV4K[0])}}
+{const _h=mpHostMsg;mpHostMsg=function(L,m){_h(L,m);if(m&&m.t==='join'){const p=MP.ro.find(x=>x.id===L.pid);if(p){const lv=Math.round(clamp(+m.l||1,1,MAXL4));if(p.lvl!==lv){p.lvl=lv;mpRoster()}}}}}
+{const _r=mpRoIn;mpRoIn=function(m){const ok=_r(m);if(ok&&m&&Array.isArray(m.r)){for(const a of m.r){if(!Array.isArray(a))continue;const p=MP.ro.find(x=>x.slot===a[0]);if(p)p.lvl=Math.round(clamp(+a[2]||1,1,MAXL4))}if(!mpLive()&&MP.view==='lobby')mpView('lobby')}return ok}}
+
+/* ---------- milestones 2,100 to 4,000 ---------- */
+TITLES.push({id:'apexinf',n:'APEX OF INFINITY',col:'#9fffe8',how:'Reach level 4,000',f:()=>S.level>=4000,rb:1});
+SKINS.push({id:'horizon',name:'Horizon',cost:0,ra:9,ms:4000,suit:'#07141a',suit2:'#031014',metal:['#e8fff8','#3aa88a'],trim:'#9fffe8',fx:'horizon'});
+SKFX.horizon={b:(c,t)=>{c.save();c.globalCompositeOperation='lighter';c.strokeStyle='rgba(159,255,232,.7)';c.lineWidth=2;c.beginPath();c.ellipse(0,-4,34,12,t*.4,0,TAU);c.stroke();glowDot(c,Math.cos(t*2)*34,-4+Math.sin(t*2)*12,2.4,'#ffffff');c.restore()},
+ f:(c,t)=>{c.fillStyle='#9fffe8';c.beginPath();c.moveTo(-8,-34);c.lineTo(0,-46);c.lineTo(8,-34);c.closePath();c.fill();glowDot(c,0,-24,2.2,'#ffffff');glowDot(c,0,-6,2.4+Math.sin(t*4)*.5,'#9fffe8')},kill:'supernova',trail:'#9fffe8'};
+MSL.push(
+{l:2100,n:'Horizon cache',d:'8 Titan Cores and 16 Companion Cores.',col:'#9fffe8',g:()=>{addMat('titan',8);S.cores+=16}},
+{l:2200,n:'Farther Body',d:'+8% max HP.',col:'#3ef2ff'},
+{l:2300,n:'Deep arsenal',d:'+8% weapon damage.',col:'#ff8a3d'},
+{l:2400,n:'Long watch',d:'3 Heavenly chests.',col:'#ffd166',g:()=>{S.chests.heavenly+=3}},
+{l:2500,n:'Companion horizon',d:'+8% companion power.',col:'#5dff9b'},
+{l:2600,n:'Token well',d:'1,500 Event Tokens.',col:'#ffd166',g:()=>{S.evTok=(S.evTok||0)+1500}},
+{l:2700,n:'Plating of the far dark',d:'+6% armor.',col:'#c9d3e0'},
+{l:2800,n:'Quiet recharge',d:'Your power recharges 8% faster.',col:'#ff3df2'},
+{l:2900,n:'Core reserve',d:'12 Companion Cores.',col:'#7ff0ff',g:()=>{S.cores+=12}},
+{l:3000,n:'Null Expanse opens',d:'The endless Null Expanse and its sister sector unlock at level 3,000.',col:'#b48cff'},
+{l:3100,n:'Farther Body II',d:'+8% max HP.',col:'#3ef2ff'},
+{l:3200,n:'Deep arsenal II',d:'+8% weapon damage.',col:'#ff8a3d'},
+{l:3300,n:'Long watch II',d:'3 Heavenly chests.',col:'#ffd166',g:()=>{S.chests.heavenly+=3}},
+{l:3400,n:'Companion horizon II',d:'+8% companion power.',col:'#5dff9b'},
+{l:3500,n:'Token well II',d:'1,500 Event Tokens.',col:'#ffd166',g:()=>{S.evTok=(S.evTok||0)+1500}},
+{l:3600,n:'Plating of the far dark II',d:'+6% armor.',col:'#c9d3e0'},
+{l:3700,n:'Quiet recharge II',d:'Your power recharges 8% faster.',col:'#ff3df2'},
+{l:3800,n:'Core reserve II',d:'16 Companion Cores.',col:'#7ff0ff',g:()=>{S.cores+=16}},
+{l:3900,n:'Last approach',d:'5 Heavenly chests.',col:'#ffe9a8',g:()=>{S.chests.heavenly+=5}},
+{l:4000,n:'APEX OF INFINITY + Horizon skin',d:'The final title and the exclusive Horizon skin.',col:'#9fffe8',g:()=>{addTitle('apexinf');addSkin('horizon')}});
+{const _w=wepDmg;wepDmg=function(w){let d=_w(w);if(msHas(2300))d*=1.08;if(msHas(3200))d*=1.08;return d}}
+{const _st=stats;stats=function(){const r=_st();
+ if(msHas(2200))r.hp*=1.08;if(msHas(3100))r.hp*=1.08;
+ if(msHas(2300))r.dmg*=1.08;if(msHas(3200))r.dmg*=1.08;
+ if(msHas(2700))r.armor+=.06;if(msHas(3600))r.armor+=.06;
+ if(msHas(2800))r.spCd*=.92;if(msHas(3700))r.spCd*=.92;return r}}
+{const _b=buildWorld3;buildWorld3=function(){_b();if(G&&G.cps)for(const c of G.cps){if(msHas(2500))c.dmg*=1.08;if(msHas(3400))c.dmg*=1.08}}}
+
+/* ---------- enemies, looks, sectors ---------- */
+Object.assign(ET,{
+ auroramite:{hp:1.35,spd:155,dmg:1.35,r:12,xp:1.35,col:'#7dffd2',sh:'swarm',blink:1},auroracaster:{hp:1.85,spd:92,dmg:1.7,r:16,xp:2.4,col:'#9fffe8',sh:'eye',ranged:1},auroraking:{hp:8.8,spd:50,dmg:3.7,r:32,xp:5.6,col:'#3ad0b0',sh:'hex'},
+ ironmite:{hp:1.4,spd:145,dmg:1.4,r:13,xp:1.4,col:'#c9d3e0',sh:'sq'},ironmonk:{hp:1.9,spd:88,dmg:1.75,r:17,xp:2.5,col:'#8fa3bf',sh:'shooter',ranged:1},ironidol:{hp:9,spd:48,dmg:3.8,r:32,xp:5.7,col:'#6a7688',sh:'brute'},
+ marshmite:{hp:1.3,spd:165,dmg:1.35,r:12,xp:1.35,col:'#c8ff4d',sh:'swarm',pool:1},marshcaster:{hp:1.9,spd:90,dmg:1.8,r:16,xp:2.5,col:'#9dff4d',sh:'ufo',ranged:1},marshbrute:{hp:9.1,spd:47,dmg:3.9,r:33,xp:5.8,col:'#4a7a18',sh:'rock',split:1},
+ frostmite:{hp:1.35,spd:150,dmg:1.4,r:12,xp:1.4,col:'#bff4ff',sh:'drone',chill:1},frostseer:{hp:1.95,spd:86,dmg:1.8,r:17,xp:2.55,col:'#7fe7ff',sh:'eye',ranged:1},frostcoloss:{hp:9.2,spd:46,dmg:4,r:33,xp:5.9,col:'#4aa0c8',sh:'brute'},
+ nullmite:{hp:1.4,spd:160,dmg:1.4,r:12,xp:1.4,col:'#d4b8ff',sh:'dia',blink:1},nullcaster:{hp:2,spd:94,dmg:1.85,r:17,xp:2.6,col:'#b48cff',sh:'ufo',ranged:1},nullbrute:{hp:9.3,spd:48,dmg:4,r:33,xp:6,col:'#5a3a90',sh:'hex',bomb:1},
+ breachmite:{hp:1.25,spd:168,dmg:1.3,r:11,xp:1.3,col:'#e0c8ff',sh:'swarm'},breachcaster:{hp:1.8,spd:90,dmg:1.7,r:16,xp:2.4,col:'#c8b8ff',sh:'eye',ranged:1},breachbrute:{hp:8.6,spd:50,dmg:3.7,r:31,xp:5.5,col:'#6a4aaa',sh:'rock'},
+ obsmite:{hp:1.4,spd:148,dmg:1.42,r:13,xp:1.42,col:'#ff8a6a',sh:'tri'},obscaster:{hp:2,spd:88,dmg:1.85,r:17,xp:2.6,col:'#ff6a4d',sh:'shooter',ranged:1},obsbrute:{hp:9.4,spd:46,dmg:4.05,r:33,xp:6,col:'#6a2018',sh:'brute',bomb:1},
+ stormite:{hp:1.38,spd:170,dmg:1.4,r:12,xp:1.4,col:'#ffe94d',sh:'star'},stormcaster:{hp:2,spd:96,dmg:1.88,r:16,xp:2.6,col:'#fff36b',sh:'eye',ranged:1,blink:1},stormbrute:{hp:9.4,spd:50,dmg:4.05,r:32,xp:6,col:'#8a7a20',sh:'hex'},
+ orchmite:{hp:1.35,spd:158,dmg:1.4,r:12,xp:1.4,col:'#d46bff',sh:'swarm',blink:1},orchcaster:{hp:2,spd:90,dmg:1.88,r:17,xp:2.65,col:'#b07cff',sh:'eye',ranged:1},orchbrute:{hp:9.5,spd:47,dmg:4.1,r:33,xp:6.1,col:'#4a1868',sh:'spike'},
+ graveite:{hp:1.4,spd:152,dmg:1.42,r:12,xp:1.42,col:'#dfe8ff',sh:'sq',blink:1},gravecaster:{hp:2.05,spd:88,dmg:1.9,r:17,xp:2.7,col:'#8fb3ff',sh:'ufo',ranged:1},gravebrute:{hp:9.6,spd:46,dmg:4.15,r:34,xp:6.2,col:'#2a3a68',sh:'rock'},
+ apexmite:{hp:1.45,spd:160,dmg:1.45,r:12,xp:1.45,col:'#9fffe8',sh:'dia',blink:1},apexcaster:{hp:2.1,spd:92,dmg:1.95,r:17,xp:2.75,col:'#ffffff',sh:'eye',ranged:1},apexbrute:{hp:9.8,spd:46,dmg:4.2,r:34,xp:6.3,col:'#1a4a48',sh:'hex',bomb:1}});
+Object.assign(DEC2,{
+ aurora:(c,d,t)=>{c.strokeStyle=hexA(d.s>.5?'#9fffe8':'#7dffd2',.55);c.lineWidth=2;c.beginPath();c.moveTo(-d.r,8);for(let i=1;i<=6;i++)c.lineTo(-d.r+i*d.r/3,Math.sin(t+i+d.a)*10);c.stroke();glowDot(c,0,-d.r*.3,2.2,'#ffffff')},
+ iron:(c,d,t)=>{c.fillStyle='#12161c';c.fillRect(-d.r*.28,-d.r*.9,d.r*.56,d.r*1.3);c.strokeStyle=hexA('#c9d3e0',.55);c.strokeRect(-d.r*.28,-d.r*.9,d.r*.56,d.r*1.3);c.fillStyle=hexA('#8fa3bf',.35+.2*Math.sin(t+d.a));c.fillRect(-4,-d.r*.4,8,d.r*.5)},
+ marsh:(c,d,t)=>{c.fillStyle='rgba(80,140,30,.25)';c.beginPath();c.ellipse(0,d.r*.2,d.r*.7,d.r*.28,0,0,TAU);c.fill();c.strokeStyle=hexA('#c8ff4d',.5);c.beginPath();c.moveTo(0,d.r*.2);c.quadraticCurveTo(8,-d.r*.4,0,-d.r*.7);c.stroke();glowDot(c,0,-d.r*.7,2,'#9dff4d')},
+ frostn:(c,d,t)=>{c.rotate(d.a*.2);c.strokeStyle=hexA('#bff4ff',.55);c.lineWidth=1.4;for(let i=0;i<6;i++){c.rotate(TAU/6);c.beginPath();c.moveTo(0,0);c.lineTo(0,-d.r*.7);c.stroke()}glowDot(c,0,0,2+Math.sin(t*2)*.6,'#ffffff')},
+ nullx:(c,d,t)=>{const g=c.createRadialGradient(0,0,2,0,0,d.r);g.addColorStop(0,'#000');g.addColorStop(.55,'rgba(180,140,255,.28)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(0,0,d.r,0,TAU);c.fill();c.strokeStyle='rgba(212,184,255,.45)';c.setLineDash([3,5]);c.lineDashOffset=-t*24;c.beginPath();c.ellipse(0,0,d.r*.75,d.r*.22,d.a+t*.15,0,TAU);c.stroke();c.setLineDash([])},
+ breach:(c,d,t)=>{c.strokeStyle=hexA('#e0c8ff',.4+.25*Math.sin(t*2+d.a));c.lineWidth=2;c.beginPath();c.moveTo(-d.r,0);for(let i=1;i<=5;i++)c.lineTo(-d.r+i*d.r*.4,(sr(i+d.s*17)-.5)*d.r*.5);c.stroke()},
+ obs:(c,d,t)=>{c.fillStyle='#140806';c.beginPath();c.moveTo(-d.r*.3,d.r*.4);c.lineTo(0,-d.r*.85);c.lineTo(d.r*.3,d.r*.4);c.closePath();c.fill();c.strokeStyle=hexA('#ff6a4d',.5+.2*Math.sin(t+d.a));c.stroke()},
+ storm:(c,d,t)=>{c.strokeStyle=hexA('#ffe94d',.45+.3*Math.sin(t*6+d.a));c.lineWidth=1.6;c.beginPath();c.moveTo(-6,-d.r*.7);c.lineTo(4,-d.r*.15);c.lineTo(-3,-d.r*.15);c.lineTo(7,d.r*.55);c.stroke()},
+ orch:(c,d,t)=>{for(let i=0;i<3;i++){const a=-Math.PI/2+(i-1)*.45;c.strokeStyle='rgba(176,124,255,.55)';c.lineWidth=2.4;c.beginPath();c.moveTo(0,d.r*.35);c.quadraticCurveTo(Math.cos(a)*d.r*.4,0,Math.cos(a)*d.r*.7,Math.sin(a)*d.r*.7);c.stroke();glowDot(c,Math.cos(a)*d.r*.7,Math.sin(a)*d.r*.7,4,'#d46bff')}},
+ grave:(c,d,t)=>{c.fillStyle='#0c1018';c.fillRect(-8,-d.r*.55,16,d.r*.9);c.strokeStyle=hexA('#8fb3ff',.5);c.strokeRect(-8,-d.r*.55,16,d.r*.9);glowDot(c,0,-d.r*.2,1.6+Math.sin(t*3+d.a),'#dfe8ff')},
+ apex:(c,d,t)=>{c.strokeStyle=hexA('#9fffe8',.55);c.lineWidth=1.6;c.beginPath();c.arc(0,0,d.r*.45,0,TAU);c.stroke();c.beginPath();c.ellipse(0,0,d.r*.7,d.r*.2,t*.3+d.a,0,TAU);c.stroke();glowDot(c,0,0,2.4,'#ffffff')}});
+Object.assign(ENV2,{
+ aurora:(c,t)=>{c.globalCompositeOperation='lighter';for(let i=0;i<5;i++){c.fillStyle=`rgba(125,255,210,${.04+.03*Math.sin(t+i)})`;c.beginPath();c.moveTo(0,40+i*18);for(let x=0;x<=W;x+=40)c.lineTo(x,50+i*18+Math.sin(t*.7+x*.01+i)*16);c.lineTo(W,0);c.lineTo(0,0);c.fill()}c.globalCompositeOperation='source-over'},
+ iron:(c,t)=>{c.fillStyle='rgba(20,24,32,.18)';c.fillRect(0,0,W,H);for(let i=0;i<18;i++){c.fillStyle='rgba(201,211,224,.08)';c.fillRect(fr(sr(i))*W,fr(sr(i+9)+t*.01)*H,2,18)}},
+ marsh:(c,t)=>{c.fillStyle='rgba(40,70,10,.12)';c.fillRect(0,0,W,H);for(let i=0;i<24;i++){const x=fr(sr(i)+t*.01)*W,y=fr(sr(i+20)-t*.03)*H;c.fillStyle='rgba(200,255,77,.18)';c.beginPath();c.arc(x,y,2+sr(i)*3,0,TAU);c.fill()}},
+ frostn:(c,t)=>{c.fillStyle='rgba(10,30,50,.12)';c.fillRect(0,0,W,H);c.fillStyle='rgba(191,244,255,.35)';for(let i=0;i<30;i++){c.fillRect(fr(sr(i)+t*.02)*W,fr(sr(i+11)+t*.04)*H,2,2)}},
+ nullx:(c,t)=>{c.fillStyle='rgba(8,4,16,.2)';c.fillRect(0,0,W,H);c.strokeStyle='rgba(180,140,255,.18)';for(let i=0;i<8;i++){c.beginPath();c.arc(fr(sr(i))*W,fr(sr(i+4))*H,20+sr(i+2)*40,t*.2,t*.2+4);c.stroke()}},
+ breach:(c,t)=>{c.globalCompositeOperation='lighter';for(let i=0;i<28;i++){c.fillStyle=i%2?'rgba(224,200,255,.28)':'rgba(180,140,255,.22)';c.fillRect(fr(sr(i)+Math.sin(t+i)*.01)*W,H-fr(sr(i+40)+t*.06)*H,2,2)}c.globalCompositeOperation='source-over'},
+ obs:(c,t)=>{c.fillStyle='rgba(30,8,6,.16)';c.fillRect(0,0,W,H);for(let i=0;i<10;i++){const x=fr(sr(i)+t*.008)*W,y=H-fr(sr(i+3)+t*.05)*H;c.fillStyle='rgba(255,106,77,.2)';c.fillRect(x,y,2,8)}},
+ storm:(c,t)=>{if(fr(t*1.7)<.08){c.fillStyle='rgba(255,243,107,.08)';c.fillRect(0,0,W,H)}c.strokeStyle='rgba(255,233,77,.25)';for(let i=0;i<4;i++){const x=fr(sr(i)+Math.floor(t*2))*W;c.beginPath();c.moveTo(x,0);c.lineTo(x+20,H*.4);c.lineTo(x-10,H);c.stroke()}},
+ orch:(c,t)=>{c.fillStyle='rgba(20,6,30,.14)';c.fillRect(0,0,W,H);for(let i=0;i<16;i++){glowDot(c,fr(sr(i))*W,fr(sr(i+7)+Math.sin(t+i)*.02)*H,1.5,'#d46bff')}},
+ grave:(c,t)=>{c.fillStyle='rgba(6,8,16,.2)';c.fillRect(0,0,W,H);c.fillStyle='rgba(223,232,255,.25)';for(let i=0;i<40;i++)c.fillRect(fr(sr(i))*W,fr(sr(i+13))*H,1.4,1.4)},
+ apex:(c,t)=>{const g=c.createRadialGradient(W/2,H/2,20,W/2,H/2,Math.max(W,H)*.6);g.addColorStop(0,'rgba(159,255,232,.06)');g.addColorStop(1,'rgba(0,0,0,.25)');c.fillStyle=g;c.fillRect(0,0,W,H);c.strokeStyle='rgba(159,255,232,.2)';c.beginPath();c.ellipse(W/2,H/2,120+Math.sin(t)*8,36,t*.1,0,TAU);c.stroke()}});
+
+const LV4W=[
+['orifle','aurorarifle','Aurora Rifle'],['pminigun','ironminigun','Cathedral Minigun'],['lshotgun','marshgun','Marsh Shotgun'],
+['nblades','frostnblades','Nebula Blades'],['bhcannon','obscannon','Obsidian Cannon'],['abow','stormbow','Archive Bow'],
+['iblade','orchblade','Orchard Blade'],['escythe','gravescythe','Cemetery Scythe'],['odestroyer','apexdestroyer','Horizon Destroyer']];
+const SEC4=[
+{name:'Aurora Gate',lvl:2200,tr:23,col:'#7dffd2',boss:'THE NORTHERN WARDEN',dec:'aurora',fl:'#031410',env:'aurora',en:['auroramite','auroramite','auroracaster','auroraking'],bsp:'nova',ex:['orifle','aurorarifle','Aurora Rifle'],cpsk:['aurora','Aurora','#7dffd2'],relic:{n:'Gate Lens',fx:'+8% damage',k:'dmg',v:.08,cost:4500000},mus:{r:[110,123.5,130.8,146.8],w:'sine',arp:[1,1.5,2,1.5,1,2,1.5,3]},desc:'A sky-gate of green fire. Wardens of light patrol the ice.',hid:{n:'THE INNER GATE',boss:'POLARIS',col:'#9fffe8',bsp:'blink',sec:'innergate'}},
+{name:'Iron Cathedral',lvl:2400,tr:23.5,col:'#c9d3e0',boss:'THE IRON PRELATE',dec:'iron',fl:'#0a0c10',env:'iron',en:['ironmite','ironmite','ironmonk','ironidol'],bsp:'hammer',ex:['pminigun','ironminigun','Cathedral Minigun'],cpsk:['iron','Iron Choir','#c9d3e0'],relic:{n:'Prelate Seal',fx:'+8% max HP',k:'hp',v:.08,cost:5000000},mus:{r:[82.4,87.3,98,82.4],w:'square',arp:[1,1,1.5,1,2,1,1.5,1]},desc:'A steel cathedral of silent monks and walking idols.',hid:{n:'THE BELL TOWER',boss:'BELL WARDEN',col:'#c9d3e0',bsp:'sweep',sec:'belltower'}},
+{name:'Plasma Marsh',lvl:2600,tr:24,col:'#c8ff4d',boss:'THE MIRE HEART',dec:'marsh',fl:'#071004',env:'marsh',en:['marshmite','marshmite','marshcaster','marshbrute'],bsp:'web',ex:['lshotgun','marshgun','Marsh Shotgun'],cpsk:['marsh','Marsh','#c8ff4d'],relic:{n:'Mire Pearl',fx:'+6% speed',k:'spd',v:.06,cost:5500000},mus:{r:[98,110,87.3,123.5],w:'triangle',arp:[1,1.25,1.5,1.25,1,.75,1,1.5]},desc:'Glowing marsh water and plasma reeds. The ground itself bites.',hid:{n:'THE SUNKEN HEART',boss:'OLD MIRE',col:'#9dff4d',bsp:'nova',sec:'mireheart'}},
+{name:'Frost Nebula',lvl:2800,tr:24.5,col:'#bff4ff',boss:'THE PALE COMET',dec:'frostn',fl:'#040814',env:'frostn',en:['frostmite','frostmite','frostseer','frostcoloss'],bsp:'frost',ex:['nblades','frostnblades','Nebula Blades'],cpsk:['frostn','Pale Ice','#bff4ff'],relic:{n:'Comet Core',fx:'+8% damage',k:'dmg',v:.08,cost:6000000},mus:{r:[123.5,130.8,110,146.8],w:'sine',arp:[1,2,1.5,2,1,3,2,1.5]},desc:'A cold cloud of ice stars. Comet shards drift between the lanes.',hid:{n:'THE COMET VAULT',boss:'HALLEY ZERO',col:'#7fe7ff',bsp:'meteor',sec:'cometvault'}},
+{name:'Obsidian Court',lvl:3200,tr:25.5,col:'#ff6a4d',boss:'THE OBSIDIAN JUDGE',dec:'obs',fl:'#120604',env:'obs',en:['obsmite','obsmite','obscaster','obsbrute'],bsp:'inferno',ex:['bhcannon','obscannon','Obsidian Cannon'],cpsk:['obsid','Obsidian','#ff6a4d'],relic:{n:'Court Ember',fx:'+9% max HP',k:'hp',v:.09,cost:7000000},mus:{r:[73.4,82.4,65.4,98],w:'sawtooth',arp:[1,1.5,2,1.5,1,1.5,2,3]},desc:'Black glass halls where a judge of fire hears every step.',hid:{n:'THE INNER COURT',boss:'GLASS KING',col:'#ff8a6a',bsp:'hammer',sec:'innercourt'}},
+{name:'Storm Archive',lvl:3400,tr:26,col:'#ffe94d',boss:'THE THUNDER LIBRARIAN',dec:'storm',fl:'#100e04',env:'storm',en:['stormite','stormite','stormcaster','stormbrute'],bsp:'meteor',ex:['abow','stormbow','Archive Bow'],cpsk:['storm','Storm Script','#ffe94d'],relic:{n:'Archive Coil',fx:'+10% XP',k:'xp',v:.1,cost:7600000},mus:{r:[110,130.8,123.5,146.8],w:'square',arp:[1,2,1,3,2,1,2,4]},desc:'A library of living lightning. Shelves spark when you pass.',hid:{n:'THE SEALED STACKS',boss:'INDEX PRIME',col:'#fff36b',bsp:'rifle',sec:'sealedstacks'}},
+{name:'Void Orchard',lvl:3600,tr:26.5,col:'#d46bff',boss:'THE ORCHARD KEEPER',dec:'orch',fl:'#0a0412',env:'orch',en:['orchmite','orchmite','orchcaster','orchbrute'],bsp:'portals',ex:['iblade','orchblade','Orchard Blade'],cpsk:['orch','Orchard','#d46bff'],relic:{n:'Void Fruit',fx:'+8% speed',k:'spd',v:.08,cost:8200000},mus:{r:[61.7,65.4,73.4,61.7],w:'sine',arp:[1,1.5,1.25,2,1.5,1.25,1,.75]},desc:'Trees of dark glass that bloom with void fruit.',hid:{n:'THE ROOT ORCHARD',boss:'FIRST BLOOM',col:'#b07cff',bsp:'gravity',sec:'rootorchard'}},
+{name:'Star Cemetery',lvl:3800,tr:27,col:'#8fb3ff',boss:'THE GRAVE OF SUNS',dec:'grave',fl:'#05060c',env:'grave',en:['graveite','graveite','gravecaster','gravebrute'],bsp:'gravity',ex:['escythe','gravescythe','Cemetery Scythe'],cpsk:['grave','Star Dust','#8fb3ff'],relic:{n:'Sun Tomb Key',fx:'+9% damage',k:'dmg',v:.09,cost:9000000},mus:{r:[55,58.3,61.7,55],w:'triangle',arp:[1,1.2,1.5,1.2,1,.8,1,1.5]},desc:'Headstones of dead stars. Dust of old suns still shines.',hid:{n:'THE LAST SUN',boss:'SOL REMNANT',col:'#dfe8ff',bsp:'nova',sec:'lastsun'}},
+{name:'Apex Horizon',lvl:4000,tr:28,col:'#9fffe8',boss:'THE HORIZON',dec:'apex',fl:'#02080a',env:'apex',en:['apexmite','apexmite','apexcaster','apexbrute'],bsp:'portals',ex:['odestroyer','apexdestroyer','Horizon Destroyer'],cpsk:['apexh','Horizon','#9fffe8'],relic:{n:'Horizon Crown',fx:'+10% damage',k:'dmg',v:.1,cost:10000000},mus:{r:[65.4,73.4,82.4,98],w:'sine',arp:[1,1.5,2,3,2,1.5,1,2]},desc:'The far edge past the singularity. The last sector, at level 4,000.',hid:{n:'BEYOND THE APEX',boss:'EVENTIDE',col:'#ffffff',bsp:'blink',sec:'beyondapex'}}];
+for(const s of SEC4){const[base,id,nm]=s.ex,B=wepDef(base);WEP.push(Object.assign({},B,{id,name:nm,r:9,lvl:s.lvl,b:B.b*1.85,col:s.col,ex:1,bp:0,secret:0}));if(WDR[base])WDR[id]=WDR[base];if(WIC[base])WIC[id]=WIC[base];if(MELEE.includes(base))MELEE.push(id);WHOW[id]='Exclusive: first clear of '+s.name+' (also 4% from its Cache)';
+ const[ck,cn,cc]=s.cpsk;CPSK['cp_'+ck]={n:cn,col:cc,sec:s.name};const i=SECTORS.length;SECTORS.push(Object.assign({waves:10,v2:1},s,{ex:id,cpsk:'cp_'+ck}));NEWSEC.push(i);HIDN[i]=s.hid}
+CPSK.cp_nullx={n:'Null Light',col:'#b48cff',sec:'Null Expanse'};
+const NULLSI=SECTORS.length;
+SECTORS.push({name:'Null Expanse',lvl:3000,tr:25,col:'#b48cff',boss:'THE EMPTY KING',dec:'nullx',fl:'#06030e',env:'nullx',en:['nullmite','nullmite','nullcaster','nullbrute'],bsp:'gravity',endless:1,v2:1,cpsk:'cp_nullx',relic:{n:'Empty Crown',fx:'+8% damage',k:'dmg',v:.08,cost:6500000},mus:{r:[49,55,51.9,61.7],w:'sine',arp:[1,1.5,2,1.5,1,.75,1,1.5]},desc:'An endless dark between stars. Survive 10 waves to mark the first clear, then keep going as long as you can.'});
+NEWSEC.push(NULLSI);HIDN[NULLSI]={n:'THE EMPTY THRONE',boss:'ZERO KING',col:'#b48cff',bsp:'portals',sec:'emptythrone'};
+const BREACHSI=SECTORS.length;
+SECTORS.push({name:'Null Breach',lvl:3000,tr:25,col:'#e0c8ff',boss:'BREACH SOVEREIGN',dec:'breach',fl:'#080414',env:'breach',en:['breachmite','breachmite','breachcaster','breachbrute'],bsp:'blink',waves:10,tw:'rift',mus:{r:[55,61.7,58.3,73.4],w:'triangle',arp:[1,1.5,2,1.5,1,1.33,2,3]},desc:'A cracked rim of the Null Expanse. Twist: rift cracks burst out of the ground, so step out of the glowing circles. Portals warp you across the map.'});
+SISI.push(BREACHSI);
+function lv4InfWave(){if(!G||!G.sec||G.sec.name!=='Null Expanse'||G.wave!==11||S.cleared.includes(G.si))return;S.cleared.push(G.si);sec3FirstClear(G.sec);const b=Math.round(150*(1+G.tr*1.6)*2);S.coins+=b;S.c.coinsEarned+=b;G.coins+=b;banner('EXPANSE MARKED','#b48cff');sfx('secret');toast('First clear of Null Expanse · +'+fmt(b)+' coins. Keep going, it never ends!','#b48cff');save()}
+{const _n=nextWave;nextWave=function(){_n();lv4InfWave()}}
+
+const LV4K=`Max level is 4,000.
+You reached the very top: level 4,000, APEX OF INFINITY.
+A cracked rim of the Null Expanse. Twist: rift cracks burst out of the ground, so step out of the glowing circles. Portals warp you across the map.`.split('\n');
+const LV4I18={
+hi:`अधिकतम स्तर 4,000 है।
+आप सबसे ऊपर पहुँच गए: स्तर 4,000, APEX OF INFINITY.
+नल एक्सपैंस का फटा किनारा। चुनौती: ज़मीन से दरारें फूटती हैं, चमकते घेरों से बाहर निकलें। पोर्टल आपको नक्शे पर दूसरी जगह भेजते हैं।`,
+id:`Level maksimum adalah 4.000.
+Kamu mencapai puncak: level 4.000, APEX OF INFINITY.
+Tepi retak Null Expanse. Tantangan: retakan celah muncul dari tanah, jadi keluarlah dari lingkaran yang bersinar. Portal memindahkanmu ke sisi lain peta.`,
+ms:`Tahap maksimum ialah 4,000.
+Anda sampai ke puncak: tahap 4,000, APEX OF INFINITY.
+Tepi retak Null Expanse. Cabaran: retakan rekahan muncul dari tanah, jadi keluar dari bulatan bercahaya. Portal membawa anda merentas peta.`,
+vi:`Cấp tối đa là 4.000.
+Bạn đã lên đỉnh: cấp 4.000, APEX OF INFINITY.
+Mép nứt của Null Expanse. Thử thách: vết nứt bật lên từ mặt đất, hãy bước ra khỏi vòng sáng. Cổng dịch chuyển đưa bạn sang chỗ khác trên bản đồ.`,
+th:`เลเวลสูงสุดคือ 4,000
+คุณไปถึงจุดสูงสุดแล้ว: เลเวล 4,000, APEX OF INFINITY
+ขอบแตกของ Null Expanse จุดเด่น: รอยแยกปะทุจากพื้น ให้ก้าวออกจากวงเรืองแสง ประตูวาร์ปพาคุณไปอีกจุดของแผนที่`,
+zh:`最高等级为 4,000。
+你已到达顶点：等级 4,000，APEX OF INFINITY。
+Null Expanse 的裂开边缘。挑战：地面会爆出裂缝，请离开发光圆圈。传送门会把你送到地图另一处。`,
+ja:`最大レベルは 4,000 です。
+頂点に到達しました：レベル 4,000、APEX OF INFINITY。
+Null Expanse のひび割れた縁。仕掛け：地面から裂け目が噴き出すので、光る円から出てください。ポータルでマップの別の場所へ移動します。`,
+ko:`최대 레벨은 4,000입니다.
+정점에 도달했습니다: 레벨 4,000, APEX OF INFINITY.
+Null Expanse의 갈라진 가장자리. 특징: 땅에서 균열이 터지니 빛나는 원 밖으로 나가세요. 포털이 지도의 다른 곳으로 옮깁니다.`,
+el:`Το μέγιστο επίπεδο είναι 4.000.
+Έφτασες στην κορυφή: επίπεδο 4.000, APEX OF INFINITY.
+Ένα ραγισμένο χείλος του Null Expanse. Ιδιομορφία: ρωγμές σκάνε από το έδαφος, βγες από τους φωτεινούς κύκλους. Οι πύλες σε μεταφέρουν αλλού στον χάρτη.`,
+cs:`Maximální úroveň je 4 000.
+Dosáhl jsi vrcholu: úroveň 4 000, APEX OF INFINITY.
+Popraskaný okraj Null Expanse. Zvrat: ze země vybuchují trhliny, vystup ze svítících kruhů. Portály tě přesunou jinam na mapě.`,
+ro:`Nivelul maxim este 4.000.
+Ai ajuns în vârf: nivelul 4.000, APEX OF INFINITY.
+O margine crăpată a Null Expanse. Răsturnare: crăpături izbucnesc din pământ, ieși din cercurile luminoase. Portalurile te mută în altă parte a hărții.`,
+sv:`Maxnivån är 4 000.
+Du nådde toppen: nivå 4 000, APEX OF INFINITY.
+En sprucken kant av Null Expanse. Utmaning: sprickor bryter fram ur marken, kliv ur de lysande cirklarna. Portaler flyttar dig över kartan.`,
+ru:`Максимальный уровень — 4 000.
+Вы достигли вершины: уровень 4 000, APEX OF INFINITY.
+Треснувший край Null Expanse. Особенность: из земли вырываются трещины, выйдите из светящихся кругов. Порталы переносят вас в другое место карты.`,
+uk:`Максимальний рівень — 4 000.
+Ви досягли вершини: рівень 4 000, APEX OF INFINITY.
+Тріснутий край Null Expanse. Особливість: із землі вириваються тріщини, вийдіть зі світних кіл. Портали переносять вас в інше місце мапи.`,
+tr:`En yüksek seviye 4.000.
+Zirveye ulaştın: seviye 4.000, APEX OF INFINITY.
+Null Expanse'in çatlak kenarı. Özellik: yerden yarıklar fışkırır, parlayan dairelerden çık. Portallar seni haritanın başka yerine taşır.`,
+it:`Il livello massimo è 4.000.
+Hai raggiunto la vetta: livello 4.000, APEX OF INFINITY.
+Un bordo incrinato di Null Expanse. Sfida: dal terreno esplodono crepe, esci dai cerchi luminosi. I portali ti spostano altrove sulla mappa.`,
+nl:`Het maximumlevel is 4.000.
+Je hebt de top bereikt: level 4.000, APEX OF INFINITY.
+Een gebarsten rand van Null Expanse. Twist: scheuren barsten uit de grond, stap uit de gloeiende cirkels. Portalen zetten je elders op de kaart.`,
+pl:`Maksymalny poziom to 4 000.
+Osiągnąłeś szczyt: poziom 4 000, APEX OF INFINITY.
+Pęknięta krawędź Null Expanse. Wyzwanie: z ziemi wybuchają szczeliny, wyjdź ze świecących kręgów. Portale przenoszą cię w inne miejsce mapy.`,
+fr:`Le niveau maximum est 4 000.
+Tu as atteint le sommet : niveau 4 000, APEX OF INFINITY.
+Un bord fissuré de Null Expanse. Défi : des fissures jaillissent du sol, sors des cercles lumineux. Les portails te déplacent ailleurs sur la carte.`,
+de:`Die Höchststufe ist 4.000.
+Du hast die Spitze erreicht: Stufe 4.000, APEX OF INFINITY.
+Ein rissiger Rand von Null Expanse. Besonderheit: Risse brechen aus dem Boden, tritt aus den leuchtenden Kreisen. Portale versetzen dich auf der Karte.`,
+pt:`O nível máximo é 4.000.
+Você chegou ao topo: nível 4.000, APEX OF INFINITY.
+Uma borda rachada de Null Expanse. Desafio: fendas irrompem do chão, saia dos círculos brilhantes. Portais levam você para outro ponto do mapa.`,
+he:`הרמה המרבית היא 4,000.
+הגעתם לפסגה: רמה 4,000, APEX OF INFINITY.
+שפה סדוקה של Null Expanse. האתגר: סדקים פורצים מהאדמה, צאו מהעיגולים הזוהרים. פורטלים מעבירים אתכם למקום אחר במפה.`,
+fa:`بیشینه سطح ۴٬۰۰۰ است.
+به قله رسیدی: سطح ۴٬۰۰۰، APEX OF INFINITY.
+لبهٔ ترک‌خوردهٔ Null Expanse. چالش: شکاف‌ها از زمین بیرون می‌زنند، از دایره‌های درخشان بیرون برو. درگاه‌ها تو را به جای دیگری از نقشه می‌برند.`,
+es:`El nivel máximo es 4.000.
+Llegaste a la cima: nivel 4.000, APEX OF INFINITY.
+Un borde agrietado de Null Expanse. Giro: las grietas brotan del suelo, sal de los círculos brillantes. Los portales te llevan a otro punto del mapa.`,
+ar:`المستوى الأقصى هو 4,000.
+وصلت إلى القمة: المستوى 4,000، APEX OF INFINITY.
+حافة متشققة من Null Expanse. التحدي: تنفجر الشقوق من الأرض، فاخرج من الدوائر المتوهجة. البوابات تنقلك إلى مكان آخر على الخريطة.`};
+{const add=(c,m)=>{const t=LV4I18[c];if(t){const L=t.split('\n');LV4K.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
