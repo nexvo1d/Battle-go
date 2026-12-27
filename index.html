@@ -17275,6 +17275,811 @@ function drawPhonePilotMarker(c,p){
  c.strokeStyle='#aab4c3';c.lineWidth=2.4;c.stroke();c.restore();
 }
 
+/* ================= RAID LEVELS: every raid gets harder each time it is beaten =================
+ Two things are called a raid: the Boss Raid sector (key b) and the RAID WARLORD of the "BOSS RAID INCOMING" event inside normal
+ missions (key w). Each keeps its own level in S.raidLv: m = newest level reached, s = an easier level the player picked (0 = newest).
+ Beating the newest level raises m by one; losing or leaving never changes it. The levels are latched when the mission starts (G.rl,
+ G.rlw), so the Warlord rises at most once per mission. Level 1 changes nothing: it is the raid as it was before this module.
+ In the Boss Raid, boss health grows 15% per level up to level 50 and by a fixed amount per level after that, so the numbers stay finite. Damage grows
+ by 10% of the level 1 damage per level, and rlHit() stops the raid level from pushing the boss's damage above 25% of the player's max
+ HP (15% for other enemies). A win only ever adds one level and an easier one can always be picked, so nobody gets stuck.
+ The Warlord turns up uninvited in normal missions, so his health grows slower and slower and his damage stays below ×1.8.
+ Rewards stop at ×2 from level 26. */
+const RLMAX=999;
+XKEYS.push('raidLv');
+const rlFix=v=>{const o=v&&typeof v==='object'?v:{},one=x=>{const q=x&&typeof x==='object'?x:{},i=n=>typeof n==='number'&&isFinite(n)?Math.floor(n):0,m=clamp(i(q.m),1,RLMAX),s=i(q.s);return {m,s:s>0&&s<m?s:0}};return {b:one(o.b),w:one(o.w)}};
+{const _m=merge;merge=function(o){const d=_m(o);d.raidLv=rlFix(d.raidLv);return d}}
+const rlS=()=>S.raidLv||(S.raidLv=rlFix());
+const rlSel=k=>{const R=rlS()[k];return R.s||R.m};
+const rlHp=(N,k)=>k==='w'?1+.15*(N-1)**.8:1.15**(Math.min(N,50)-1)*(1+.15*Math.max(0,N-50)),rlDm=(N,k)=>k==='w'?1+.8*(N-1)/(N+14):1+.1*(N-1),rlRw=N=>1+Math.min(1,.04*(N-1)),rlAdd=N=>Math.min(10,Math.floor(N/2));
+const rlX=v=>v<100?v.toFixed(2):String(Math.round(v));
+const rlK=(N,from)=>clamp((N-from)/30,0,1);
+const rlHit=(d,N,cap,k)=>Math.max(d,Math.min(d*rlDm(N,k),G.st.hp*cap));
+const RLT=[[3,'Guards arrive with the boss'],[5,'Shockwaves around the boss'],[8,'The boss raises a barrier at half health'],[12,'Artillery strikes aim at you'],[16,'The boss rages at low health'],[20,'A captain fights beside the boss']];
+/* ---------- in the mission ---------- */
+{const _b=buildWorld;buildWorld=function(){_b();G.rl=G.sec.raid?rlSel('b'):0;G.rlw=rlSel('w');if(G.rl>1){const N=G.rl;G.tm.push({t:2,f:()=>{if(G&&!G.over)banner('RAID LEVEL '+N,'#ff4d6d')}})}}}
+function rlFoe(e,N,k){const h=1+(rlHp(N,k)-1)*.5;e.hp*=h;e.max*=h;e.dmg=rlHit(e.dmg,N,.15,k)}
+{const _x=enemyExtra;enemyExtra=function(e){_x(e);if(G&&G.rl>1&&!e.boss)rlFoe(e,G.rl)}}
+{const _x=bossExtra;bossExtra=function(b,s){_x(b,s);const k=G.sec.raid?'b':s&&s.boss==='RAID WARLORD'?'w':'';if(!k)return;const N=(k==='b'?G.rl:G.rlw)||1;b.rk=k;b.rl=N;if(k==='w')b.name+=' · LV '+N;if(N<2)return;
+ const h=rlHp(N,k),w=rlRw(N);b.hp*=h;b.max*=h;b.dmg=rlHit(b.dmg,N,.25,k);b.xp*=w;b.coin=Math.round(b.coin*w)}}
+{const _s=spawnBoss;spawnBoss=function(...a){const r=_s.apply(this,a),b=G.bossRef;if(b&&b.rl>=RLT[0][0]&&!b.rlE){b.rlE=1;G.tm.push({t:1.6,f:()=>{if(G&&!G.over&&!b.dead)rlGuards(b)}})}return r}}
+{const _r=raidWave;raidWave=function(){_r();if(!G.over&&G.rl>1)G.spawnLeft+=rlAdd(G.rl)}}
+function rlGuards(b){const N=b.rl,n=Math.min(4,1+Math.floor((N-3)/8)),put=(t,a)=>{spawnEnemy(t,clamp(b.x+Math.cos(a)*120,30,WORLD-30),clamp(b.y+Math.sin(a)*120,30,WORLD-30));const e=G.en[G.en.length-1];if(b.rk==='w')rlFoe(e,N,'w');return e};
+ for(let i=0;i<n;i++){const e=put(pick(pool()),i/n*TAU);e.hp*=2.5;e.max*=2.5;e.r*=1.2;e.rlg=1}
+ if(N>=20){const e=put('brute',rand(0,TAU));e.hp=e.max=Math.max(e.max,b.max*.2);e.r*=1.7;e.xp*=4;e.coin*=4;e.rlg=2;floater(e.x,e.y-e.r-20,'CAPTAIN','#ffd166',1)}
+ ring(b.x,b.y,b.r,b.r*3,'#ff4d6d',.6,6);sfx('boss')}
+/* Every added attack is announced on the ground at least 1.2 s before it lands, and a frozen or stunned boss does not start one. */
+function rlTick(dt){const p=G.p;for(const e of G.en){if(!e.boss||e.dead||!(e.rl>1))continue;const N=e.rl,f=e.hp/e.max;
+ if(N>=8&&!e.rlB&&f<=.5){e.rlB=1;e.dsh=(e.dsh||0)+e.max*(.12+.08*rlK(N,8));banner('BOSS BARRIER','#7fe7ff');ring(e.x,e.y,e.r,e.r*3,'#7fe7ff',.6,8);sfx('shield')}
+ if(N>=16&&!e.rlF&&f<=.3){e.rlF=1;e.spd*=1.15;banner('BOSS RAGE','#ff4d6d');ring(e.x,e.y,e.r,e.r*4,'#ff4d6d',.6,8);sfx('boss')}
+ if(e.frz>0||e.stun>0)continue;const q=e.rlF?.7:1;
+ if(N>=5&&(e.rlS=(e.rlS??3)-dt)<=0){e.rlS=(7.5-2.5*rlK(N,5))*q;hostile(e.x,e.y,230,1.5,e.dmg*.8,'#ff4d6d','ring')}
+ if(N>=12&&(e.rlM=(e.rlM??5)-dt)<=0){e.rlM=(7-2.5*rlK(N,12))*q;const n=3+Math.round(2*rlK(N,12));for(let i=0;i<n;i++)hostile(p.x+(i?rand(-200,200):0),p.y+(i?rand(-200,200):0),70,1.2+i*.12,e.dmg*.9,'#ff9f43','meteor')}}}
+{const _u=update;update=function(dt){_u(dt);if(G&&!G.over)rlTick(dt)}}
+{const _d=drawEnemy;drawEnemy=function(c,e){if(e.rlg){c.save();c.strokeStyle=e.rlg>1?'#ffd166':'#ff4d6d';c.lineWidth=e.rlg>1?3:2;c.globalAlpha=.8;c.beginPath();for(let i=0;i<=6;i++){const a=i/6*TAU+G.t*1.5;c.lineTo(e.x+Math.cos(a)*e.r*1.6,e.y+Math.sin(a)*e.r*1.6)}c.stroke();c.restore()}_d(c,e)}}
+function rlTag(){let el=$('#rlTag');if(!el){el=document.createElement('div');el.id='rlTag';$('#dfTag').after(el)}const N=G&&G.rl;el.style.display=N?'':'none';if(N)el.textContent='Raid level '+N}
+{const _t=dfTag;dfTag=function(){_t();rlTag()}}
+/* ---------- beating a raid ---------- */
+function rlBeat(k,N){const R=rlS()[k];if(N<R.m||R.m>=RLMAX)return;R.m=N+1;R.s=0}
+{const _m=missionRewards;missionRewards=function(win,first){let bonus=_m(win,first);if(G.rl){if(win){bonus+=Math.round(2000*(1+S.level/20)*(rlRw(G.rl)-1));rlBeat('b',G.rl)}G.rlOut=win?1:-1}return bonus}}
+{const _k=killExtra;killExtra=function(e){_k(e);if(e.rk!=='w')return;rlBeat('w',e.rl);G.rlwOut=1;save();toast('Raid Warlord · Raid level '+e.rl+' beaten · Next time: raid level '+rlSel('w'),'#ff3df2')}}
+function rlResHtml(){const row=(k,N,ok,name)=>{const R=rlS()[k],n=rlSel(k);return `<div class="rlres ${ok?'ok':''}"><div class="sub">${name}Raid level ${N} ${ok?'beaten':'not beaten'}</div><b>Next time: raid level ${n}</b>${n<R.m?`<div class="sub">Newest raid level: ${R.m}</div>`:''}${ok?'':'<div class="sub">Losing never lowers the raid level. You can pick an easier one on the raid card.</div>'}</div>`};
+ return (G.rlOut?row('b',G.rl,G.rlOut>0,''):'')+(G.rlwOut?row('w',G.rlw,1,'Raid Warlord · '):'')}
+{const _m=modal;modal=function(h,b){if(G&&(G.rlOut||G.rlwOut)&&typeof h==='string'&&h.startsWith('<div class="res ')){const i=h.indexOf('<div class="sect">Drops</div>'),j=i<0?h.lastIndexOf('</div>'):i;h=h.slice(0,j)+rlResHtml()+h.slice(j)}return _m(h,b)}}
+/* ---------- the level picker on the raid cards ---------- */
+function rlPick(k){const R=rlS()[k],N=rlSel(k),b=(d,t,l)=>`<button class="btn sm ${N+d<1||N+d>R.m?'off':''}" data-act="rlSet" data-arg="${k}|${d}" aria-label="${l}" ${N+d<1||N+d>R.m?'disabled':''}>${t}</button>`,far=R.m>20,nx=RLT.find(t=>t[0]>N),has=RLT.filter(t=>t[0]<=N).map(t=>t[1]);
+ if(k==='b'&&rlAdd(N))has.unshift('Extra enemies with each boss: +'+rlAdd(N));
+ return `<div class="rlp" data-rl="${k}"><div class="rlr${far?' far':''}">${far?b(-10,'−10','Easier raid level'):''}${b(-1,'−','Easier raid level')}<b class="rln">Raid level ${N}</b>${b(1,'+','Harder raid level')}${far?b(10,'+10','Harder raid level'):''}</div>
+ ${N<R.m?`<div class="rlr"><span class="sub">Newest raid level: ${R.m}</span><button class="btn sm ghost" data-act="rlSet" data-arg="${k}|new">Go to newest</button></div>`:''}
+ <div class="sub">Boss health ×${rlX(rlHp(N,k))} · Boss damage ×${rlX(rlDm(N,k))} · Boss coins and XP ×${rlRw(N).toFixed(2)}</div>
+ ${has.length?`<ul>${has.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${nx?`<div class="sub">New at raid level ${nx[0]}: ${nx[1]}</div>`:''}
+ <div class="sub">${k==='b'?'Each win makes this raid one level harder. Losing never lowers it.':'This boss can appear in the middle of a normal mission. Each win makes it one level harder, at most once per mission.'}</div></div>`}
+ACT.rlSet=function(a){const [k,v]=String(a).split('|'),R=rlS()[k];if(!R)return;const n=v==='new'?R.m:clamp(rlSel(k)+(+v||0),1,R.m);R.s=n<R.m?n:0;save();$$(`.rlp[data-rl=${k}]`).forEach(el=>{el.outerHTML=rlPick(k)});const f=$(`.rlp[data-rl=${k}] [data-arg="${k}|${v}"]:not(:disabled)`)||$(`.rlp[data-rl=${k}] button:not(:disabled)`);if(f)f.focus({preventScroll:true})};
+const rlCard=h=>{const i=h.indexOf(`data-act="deploy" data-arg="${RAIDI}"`),j=i<0?-1:h.lastIndexOf('<div class="act">',i);return j<0?h:h.slice(0,j)+rlPick('b')+h.slice(j)};
+{const _t=tDeploy;tDeploy=function(){return rlCard(_t())}}
+{const _t=tRewards;tRewards=function(){return rlCard(_t())}}
+{const _t=tEvents;tEvents=function(){const h=_t(),c=`<div class="sect">Boss raid</div><div class="card sector" style="--c:#ff3df2"><div class="hd"><div class="ico">${svg(IC.sector)}</div><div><h4>Raid Warlord</h4></div></div>${rlPick('w')}</div>`,i=h.indexOf('<div class="sect">Event Shop</div>');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
+{const st=document.createElement('style');st.textContent=`.rlp{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:rgba(5,8,16,.45)}
+.rlr{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.rln{flex:1 1 auto;text-align:center;font:800 16px Orbitron,sans-serif;color:var(--c)}.rlr .btn{min-width:44px;min-height:44px}.rlr .sub{flex:1 1 auto}.rlr.far{gap:6px}.rlr.far .rln{order:-1;flex-basis:100%}.rlr.far .btn{flex:1 1 0;min-width:40px;padding-inline:4px}
+.rlp ul{margin:0;padding-inline-start:18px;font-size:14px;color:#d3e6f5}
+#rlTag{display:table;margin:3px auto 0;font:800 11px Orbitron,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff4d6d;border:1px solid #ff4d6d;border-radius:20px;padding:2px 10px;background:rgba(5,8,16,.6);pointer-events:none;line-height:1.3}@media(max-width:600px){#rlTag{font-size:10px}}
+.rlres{margin-top:10px;padding:10px 12px;border:1px solid #ff4d6d;background:rgba(255,77,109,.1)}.rlres.ok{border-color:var(--ok);background:rgba(93,255,155,.08)}.rlres b{display:block;font:800 17px/1.3 Orbitron,sans-serif;color:var(--ink)}`;document.head.appendChild(st)}
+/* Raid strings: RLKEYS is the English source, one line per key. Each RLI18 block has one line per RLKEYS line, in the same order (same rule as I18K/I18T). */
+const RLKEYS=`Raid level {0}
+RAID LEVEL {0}
+Newest raid level: {0}
+Go to newest
+Easier raid level
+Harder raid level
+Boss health ×{0}
+Boss damage ×{0}
+Boss coins and XP ×{0}
+Extra enemies with each boss: +{0}
+Guards arrive with the boss
+Shockwaves around the boss
+The boss raises a barrier at half health
+Artillery strikes aim at you
+The boss rages at low health
+A captain fights beside the boss
+New at raid level {0}: {1}
+Each win makes this raid one level harder. Losing never lowers it.
+This boss can appear in the middle of a normal mission. Each win makes it one level harder, at most once per mission.
+Raid level {0} beaten
+Raid level {0} not beaten
+Next time: raid level {0}
+Losing never lowers the raid level. You can pick an easier one on the raid card.
+BOSS BARRIER
+BOSS RAGE
+Boss raid
+Start raid`.split('\n');
+const RLI18={
+ar:`مستوى الغارة {0}
+مستوى الغارة {0}
+أحدث مستوى للغارة: {0}
+إلى الأحدث
+مستوى غارة أسهل
+مستوى غارة أصعب
+صحة الزعيم ×{0}
+ضرر الزعيم ×{0}
+عملات الزعيم وخبرته ×{0}
++{0} أعداء مع كل زعيم
+يصل حراس مع الزعيم
+موجات صدمة حول الزعيم
+يرفع الزعيم حاجزًا عند نصف صحته
+ضربات مدفعية تستهدفك
+يهيج الزعيم عندما تنخفض صحته
+يقاتل قائد بجانب الزعيم
+الجديد في مستوى الغارة {0}: {1}
+كل فوز يجعل هذه الغارة أصعب بمستوى واحد. الخسارة لا تخفضه أبدًا.
+قد يظهر هذا الزعيم في وسط مهمة عادية. كل فوز يجعله أصعب بمستوى واحد، مرة واحدة على الأكثر في كل مهمة.
+هزمت مستوى الغارة {0}
+لم تهزم مستوى الغارة {0}
+المرة القادمة: مستوى الغارة {0}
+الخسارة لا تخفض مستوى الغارة أبدًا. يمكنك اختيار مستوى أسهل من بطاقة الغارة.
+حاجز الزعيم
+غضب الزعيم
+غارة الزعماء
+ابدأ الغارة`,
+he:`רמת פשיטה {0}
+רמת פשיטה {0}
+רמת הפשיטה החדשה ביותר: {0}
+לחדשה ביותר
+רמת פשיטה קלה יותר
+רמת פשיטה קשה יותר
+חיי הבוס ×{0}
+נזק הבוס ×{0}
+מטבעות ו-XP מהבוס ×{0}
++{0} אויבים עם כל בוס
+שומרים מגיעים עם הבוס
+גלי הדף סביב הבוס
+הבוס מרים מגן בחצי מהחיים
+הפגזות מכוונות אליך
+הבוס משתולל כשנשארים לו מעט חיים
+מפקד נלחם לצד הבוס
+חדש ברמת פשיטה {0}: {1}
+כל ניצחון הופך את הפשיטה הזו לקשה יותר ברמה אחת. הפסד אף פעם לא מוריד אותה.
+הבוס הזה יכול להופיע באמצע משימה רגילה. כל ניצחון הופך אותו לקשה יותר ברמה אחת, לכל היותר פעם אחת במשימה.
+ניצחת ברמת פשיטה {0}
+לא ניצחת ברמת פשיטה {0}
+בפעם הבאה: רמת פשיטה {0}
+הפסד אף פעם לא מוריד את רמת הפשיטה. אפשר לבחור רמה קלה יותר בכרטיס הפשיטה.
+מגן הבוס
+זעם הבוס
+פשיטת בוסים
+התחל פשיטה`,
+fa:`سطح یورش {0}
+سطح یورش {0}
+جدیدترین سطح یورش: {0}
+برو به جدیدترین
+سطح یورش آسان‌تر
+سطح یورش سخت‌تر
+سلامتی رئیس ×{0}
+آسیب رئیس ×{0}
+سکه و XP رئیس ×{0}
++{0} دشمن همراه هر رئیس
+نگهبان‌ها همراه رئیس می‌آیند
+موج‌های ضربه‌ای دور رئیس
+رئیس در نیمهٔ سلامتی سپر می‌سازد
+حملات توپخانه تو را هدف می‌گیرند
+رئیس با سلامتی کم خشمگین می‌شود
+یک فرمانده کنار رئیس می‌جنگد
+تازه در سطح یورش {0}: {1}
+هر پیروزی این یورش را یک سطح سخت‌تر می‌کند. باخت هرگز آن را کم نمی‌کند.
+این رئیس ممکن است وسط یک مأموریت عادی ظاهر شود. هر پیروزی او را یک سطح سخت‌تر می‌کند، حداکثر یک بار در هر مأموریت.
+سطح یورش {0} شکست خورد
+سطح یورش {0} شکست نخورد
+دفعهٔ بعد: سطح یورش {0}
+باخت هرگز سطح یورش را کم نمی‌کند. می‌توانی روی کارت یورش سطح آسان‌تری انتخاب کنی.
+سپر رئیس
+خشم رئیس
+یورش رئیس‌ها
+شروع یورش`,
+es:`Nivel de incursión {0}
+NIVEL DE INCURSIÓN {0}
+Nivel de incursión más nuevo: {0}
+Ir al más nuevo
+Nivel de incursión más fácil
+Nivel de incursión más difícil
+Vida del jefe ×{0}
+Daño del jefe ×{0}
+Monedas y XP del jefe ×{0}
++{0} enemigos con cada jefe
+Llegan guardias con el jefe
+Ondas de choque alrededor del jefe
+El jefe levanta una barrera a mitad de vida
+La artillería te apunta
+El jefe se enfurece con poca vida
+Un capitán lucha junto al jefe
+Nuevo en el nivel de incursión {0}: {1}
+Cada victoria hace esta incursión un nivel más difícil. Perder nunca lo baja.
+Este jefe puede aparecer en medio de una misión normal. Cada victoria lo hace un nivel más difícil, como máximo una vez por misión.
+Nivel de incursión {0} superado
+Nivel de incursión {0} no superado
+La próxima vez: nivel de incursión {0}
+Perder nunca baja el nivel de incursión. Puedes elegir uno más fácil en la tarjeta de la incursión.
+BARRERA DEL JEFE
+FURIA DEL JEFE
+Incursión de jefes
+Iniciar incursión`,
+fr:`Niveau de raid {0}
+NIVEAU DE RAID {0}
+Niveau de raid le plus récent : {0}
+Aller au plus récent
+Niveau de raid plus facile
+Niveau de raid plus difficile
+Vie du boss ×{0}
+Dégâts du boss ×{0}
+Pièces et XP du boss ×{0}
++{0} ennemis avec chaque boss
+Des gardes arrivent avec le boss
+Ondes de choc autour du boss
+Le boss dresse une barrière à mi-vie
+Des tirs d'artillerie te visent
+Le boss enrage quand sa vie est basse
+Un capitaine combat aux côtés du boss
+Nouveau au niveau de raid {0} : {1}
+Chaque victoire rend ce raid plus difficile d'un niveau. Perdre ne le baisse jamais.
+Ce boss peut apparaître au milieu d'une mission normale. Chaque victoire le rend plus difficile d'un niveau, une fois par mission au maximum.
+Niveau de raid {0} vaincu
+Niveau de raid {0} non vaincu
+La prochaine fois : niveau de raid {0}
+Perdre ne baisse jamais le niveau de raid. Tu peux en choisir un plus facile sur la carte du raid.
+BARRIÈRE DU BOSS
+RAGE DU BOSS
+Raid de boss
+Lancer le raid`,
+de:`Raid-Stufe {0}
+RAID-STUFE {0}
+Neueste Raid-Stufe: {0}
+Zur neuesten
+Leichtere Raid-Stufe
+Schwerere Raid-Stufe
+Boss-Leben ×{0}
+Boss-Schaden ×{0}
+Boss-Münzen und XP ×{0}
++{0} Gegner bei jedem Boss
+Wachen kommen mit dem Boss
+Schockwellen rund um den Boss
+Der Boss errichtet bei halbem Leben eine Barriere
+Artillerie zielt auf dich
+Der Boss rast bei wenig Leben
+Ein Hauptmann kämpft neben dem Boss
+Neu auf Raid-Stufe {0}: {1}
+Jeder Sieg macht diesen Raid eine Stufe schwerer. Verlieren senkt sie nie.
+Dieser Boss kann mitten in einer normalen Mission erscheinen. Jeder Sieg macht ihn eine Stufe schwerer, höchstens einmal pro Mission.
+Raid-Stufe {0} geschafft
+Raid-Stufe {0} nicht geschafft
+Nächstes Mal: Raid-Stufe {0}
+Verlieren senkt die Raid-Stufe nie. Auf der Raid-Karte kannst du eine leichtere wählen.
+BOSS-BARRIERE
+BOSS-WUT
+Boss-Raid
+Raid starten`,
+pt:`Nível de raide {0}
+NÍVEL DE RAIDE {0}
+Nível de raide mais recente: {0}
+Ir para o mais recente
+Nível de raide mais fácil
+Nível de raide mais difícil
+Vida do chefe ×{0}
+Dano do chefe ×{0}
+Moedas e XP do chefe ×{0}
++{0} inimigos com cada chefe
+Guardas chegam com o chefe
+Ondas de choque em volta do chefe
+O chefe ergue uma barreira com metade da vida
+Ataques de artilharia miram em você
+O chefe se enfurece com pouca vida
+Um capitão luta ao lado do chefe
+Novo no nível de raide {0}: {1}
+Cada vitória deixa este raide um nível mais difícil. Perder nunca o diminui.
+Este chefe pode aparecer no meio de uma missão normal. Cada vitória o deixa um nível mais difícil, no máximo uma vez por missão.
+Nível de raide {0} vencido
+Nível de raide {0} não vencido
+Da próxima vez: nível de raide {0}
+Perder nunca diminui o nível de raide. Você pode escolher um mais fácil no cartão do raide.
+BARREIRA DO CHEFE
+FÚRIA DO CHEFE
+Raide de chefes
+Iniciar raide`,
+it:`Livello raid {0}
+LIVELLO RAID {0}
+Livello raid più recente: {0}
+Vai al più recente
+Livello raid più facile
+Livello raid più difficile
+Vita del boss ×{0}
+Danni del boss ×{0}
+Monete e XP del boss ×{0}
++{0} nemici con ogni boss
+Arrivano guardie con il boss
+Onde d'urto intorno al boss
+Il boss alza una barriera a metà vita
+L'artiglieria mira a te
+Il boss si infuria con poca vita
+Un capitano combatte accanto al boss
+Novità al livello raid {0}: {1}
+Ogni vittoria rende questo raid più difficile di un livello. Perdere non lo abbassa mai.
+Questo boss può apparire nel mezzo di una missione normale. Ogni vittoria lo rende più difficile di un livello, al massimo una volta per missione.
+Livello raid {0} superato
+Livello raid {0} non superato
+La prossima volta: livello raid {0}
+Perdere non abbassa mai il livello raid. Puoi sceglierne uno più facile sulla scheda del raid.
+BARRIERA DEL BOSS
+FURIA DEL BOSS
+Raid dei boss
+Avvia raid`,
+nl:`Raidniveau {0}
+RAIDNIVEAU {0}
+Nieuwste raidniveau: {0}
+Naar nieuwste
+Makkelijker raidniveau
+Moeilijker raidniveau
+Levens van baas ×{0}
+Schade van baas ×{0}
+Munten en XP van baas ×{0}
++{0} vijanden bij elke baas
+Er komen bewakers mee met de baas
+Schokgolven rond de baas
+De baas zet een barrière op bij halve levens
+Artillerie richt op jou
+De baas wordt razend bij weinig levens
+Een kapitein vecht naast de baas
+Nieuw op raidniveau {0}: {1}
+Elke overwinning maakt deze raid één niveau moeilijker. Verliezen verlaagt het nooit.
+Deze baas kan midden in een gewone missie verschijnen. Elke overwinning maakt hem één niveau moeilijker, hooguit één keer per missie.
+Raidniveau {0} verslagen
+Raidniveau {0} niet verslagen
+Volgende keer: raidniveau {0}
+Verliezen verlaagt het raidniveau nooit. Je kunt op de raidkaart een makkelijker niveau kiezen.
+BARRIÈRE VAN DE BAAS
+WOEDE VAN DE BAAS
+Baasraid
+Raid starten`,
+pl:`Poziom rajdu {0}
+POZIOM RAJDU {0}
+Najnowszy poziom rajdu: {0}
+Do najnowszego
+Łatwiejszy poziom rajdu
+Trudniejszy poziom rajdu
+Życie bossa ×{0}
+Obrażenia bossa ×{0}
+Monety i XP z bossa ×{0}
++{0} wrogów z każdym bossem
+Z bossem przybywają strażnicy
+Fale uderzeniowe wokół bossa
+Boss stawia barierę przy połowie życia
+Ostrzał artyleryjski celuje w ciebie
+Boss wpada w szał przy niskim życiu
+Kapitan walczy u boku bossa
+Nowość na poziomie rajdu {0}: {1}
+Każda wygrana podnosi trudność tego rajdu o jeden poziom. Przegrana nigdy go nie obniża.
+Ten boss może pojawić się w środku zwykłej misji. Każda wygrana podnosi jego trudność o jeden poziom, najwyżej raz na misję.
+Poziom rajdu {0} pokonany
+Poziom rajdu {0} niepokonany
+Następnym razem: poziom rajdu {0}
+Przegrana nigdy nie obniża poziomu rajdu. Łatwiejszy możesz wybrać na karcie rajdu.
+BARIERA BOSSA
+SZAŁ BOSSA
+Rajd na bossów
+Rozpocznij rajd`,
+ru:`Уровень рейда {0}
+УРОВЕНЬ РЕЙДА {0}
+Новейший уровень рейда: {0}
+К новейшему
+Уровень рейда легче
+Уровень рейда сложнее
+Здоровье босса ×{0}
+Урон босса ×{0}
+Монеты и опыт за босса ×{0}
++{0} врагов с каждым боссом
+Вместе с боссом приходит охрана
+Ударные волны вокруг босса
+Босс ставит барьер на половине здоровья
+Артиллерия целится в вас
+Босс впадает в ярость при малом здоровье
+Рядом с боссом сражается капитан
+Новое на уровне рейда {0}: {1}
+Каждая победа делает этот рейд на уровень сложнее. Поражение никогда его не снижает.
+Этот босс может появиться посреди обычной миссии. Каждая победа делает его на уровень сложнее, не больше одного раза за миссию.
+Уровень рейда {0} пройден
+Уровень рейда {0} не пройден
+В следующий раз: уровень рейда {0}
+Поражение никогда не снижает уровень рейда. Уровень полегче можно выбрать на карточке рейда.
+БАРЬЕР БОССА
+ЯРОСТЬ БОССА
+Рейд на боссов
+Начать рейд`,
+uk:`Рівень рейду {0}
+РІВЕНЬ РЕЙДУ {0}
+Найновіший рівень рейду: {0}
+До найновішого
+Легший рівень рейду
+Складніший рівень рейду
+Здоров'я боса ×{0}
+Шкода боса ×{0}
+Монети й досвід за боса ×{0}
++{0} ворогів із кожним босом
+Разом із босом приходить охорона
+Ударні хвилі навколо боса
+Бос ставить бар'єр на половині здоров'я
+Артилерія цілиться у вас
+Бос лютує, коли мало здоров'я
+Поруч із босом б'ється капітан
+Нове на рівні рейду {0}: {1}
+Кожна перемога робить цей рейд на рівень складнішим. Поразка ніколи його не знижує.
+Цей бос може з'явитися посеред звичайної місії. Кожна перемога робить його на рівень складнішим, не більше одного разу за місію.
+Рівень рейду {0} пройдено
+Рівень рейду {0} не пройдено
+Наступного разу: рівень рейду {0}
+Поразка ніколи не знижує рівень рейду. Легший рівень можна вибрати на картці рейду.
+БАР'ЄР БОСА
+ЛЮТЬ БОСА
+Рейд на босів
+Почати рейд`,
+tr:`Baskın seviyesi {0}
+BASKIN SEVİYESİ {0}
+En yeni baskın seviyesi: {0}
+En yeniye git
+Daha kolay baskın seviyesi
+Daha zor baskın seviyesi
+Patron canı ×{0}
+Patron hasarı ×{0}
+Patron altını ve XP ×{0}
+Her patronla +{0} düşman
+Patronla birlikte muhafızlar gelir
+Patronun çevresinde şok dalgaları
+Patron canı yarıya inince bariyer kurar
+Topçu atışları seni hedefler
+Patron canı azalınca öfkelenir
+Patronun yanında bir kaptan savaşır
+Baskın seviyesi {0} yeniliği: {1}
+Her zafer bu baskını bir seviye zorlaştırır. Kaybetmek seviyeyi asla düşürmez.
+Bu patron normal bir görevin ortasında çıkabilir. Her zafer onu bir seviye zorlaştırır, görev başına en fazla bir kez.
+Baskın seviyesi {0} yenildi
+Baskın seviyesi {0} yenilemedi
+Bir dahaki sefere: baskın seviyesi {0}
+Kaybetmek baskın seviyesini asla düşürmez. Baskın kartından daha kolay bir seviye seçebilirsin.
+PATRON BARİYERİ
+PATRON ÖFKESİ
+Patron baskını
+Baskını başlat`,
+el:`Επίπεδο επιδρομής {0}
+ΕΠΙΠΕΔΟ ΕΠΙΔΡΟΜΗΣ {0}
+Νεότερο επίπεδο επιδρομής: {0}
+Στο νεότερο
+Ευκολότερο επίπεδο επιδρομής
+Δυσκολότερο επίπεδο επιδρομής
+Ζωή αρχηγού ×{0}
+Ζημιά αρχηγού ×{0}
+Νομίσματα και XP αρχηγού ×{0}
++{0} εχθροί με κάθε αρχηγό
+Φρουροί έρχονται με τον αρχηγό
+Ωστικά κύματα γύρω από τον αρχηγό
+Ο αρχηγός υψώνει φράγμα στη μισή ζωή
+Το πυροβολικό σε στοχεύει
+Ο αρχηγός εξαγριώνεται με λίγη ζωή
+Ένας λοχαγός πολεμά δίπλα στον αρχηγό
+Νέο στο επίπεδο επιδρομής {0}: {1}
+Κάθε νίκη κάνει αυτή την επιδρομή ένα επίπεδο δυσκολότερη. Η ήττα δεν το μειώνει ποτέ.
+Αυτός ο αρχηγός μπορεί να εμφανιστεί στη μέση μιας κανονικής αποστολής. Κάθε νίκη τον κάνει ένα επίπεδο δυσκολότερο, το πολύ μία φορά ανά αποστολή.
+Νίκησες το επίπεδο επιδρομής {0}
+Δεν νίκησες το επίπεδο επιδρομής {0}
+Την επόμενη φορά: επίπεδο επιδρομής {0}
+Η ήττα δεν μειώνει ποτέ το επίπεδο επιδρομής. Μπορείς να διαλέξεις ευκολότερο στην κάρτα της επιδρομής.
+ΦΡΑΓΜΑ ΑΡΧΗΓΟΥ
+ΟΡΓΗ ΑΡΧΗΓΟΥ
+Επιδρομή αρχηγών
+Έναρξη επιδρομής`,
+cs:`Úroveň nájezdu {0}
+ÚROVEŇ NÁJEZDU {0}
+Nejnovější úroveň nájezdu: {0}
+Na nejnovější
+Lehčí úroveň nájezdu
+Těžší úroveň nájezdu
+Životy bosse ×{0}
+Poškození bosse ×{0}
+Mince a XP z bosse ×{0}
++{0} nepřátel s každým bossem
+S bossem přicházejí strážci
+Rázové vlny kolem bosse
+Boss při polovině životů vztyčí bariéru
+Dělostřelectvo míří na tebe
+Boss při nízkém zdraví zuří
+Po boku bosse bojuje kapitán
+Novinka na úrovni nájezdu {0}: {1}
+Každá výhra udělá tento nájezd o úroveň těžší. Prohra ji nikdy nesníží.
+Tento boss se může objevit uprostřed běžné mise. Každá výhra ho udělá o úroveň těžším, nejvýše jednou za misi.
+Úroveň nájezdu {0} poražena
+Úroveň nájezdu {0} neporažena
+Příště: úroveň nájezdu {0}
+Prohra úroveň nájezdu nikdy nesníží. Lehčí si můžeš vybrat na kartě nájezdu.
+BARIÉRA BOSSE
+ZUŘIVOST BOSSE
+Nájezd na bosse
+Spustit nájezd`,
+ro:`Nivel de raid {0}
+NIVEL DE RAID {0}
+Cel mai nou nivel de raid: {0}
+La cel mai nou
+Nivel de raid mai ușor
+Nivel de raid mai greu
+Viața șefului ×{0}
+Daunele șefului ×{0}
+Monede și XP de la șef ×{0}
++{0} inamici cu fiecare șef
+Vin gărzi împreună cu șeful
+Unde de șoc în jurul șefului
+Șeful ridică o barieră la jumătate din viață
+Artileria te țintește
+Șeful se înfurie când are puțină viață
+Un căpitan luptă alături de șef
+Nou la nivelul de raid {0}: {1}
+Fiecare victorie face acest raid cu un nivel mai greu. Înfrângerea nu îl scade niciodată.
+Acest șef poate apărea în mijlocul unei misiuni normale. Fiecare victorie îl face cu un nivel mai greu, cel mult o dată pe misiune.
+Nivelul de raid {0} învins
+Nivelul de raid {0} neînvins
+Data viitoare: nivel de raid {0}
+Înfrângerea nu scade niciodată nivelul de raid. Poți alege unul mai ușor pe cardul raidului.
+BARIERA ȘEFULUI
+FURIA ȘEFULUI
+Raid cu șefi
+Începe raidul`,
+sv:`Raidnivå {0}
+RAIDNIVÅ {0}
+Nyaste raidnivå: {0}
+Till nyaste
+Lättare raidnivå
+Svårare raidnivå
+Bossens hälsa ×{0}
+Bossens skada ×{0}
+Mynt och XP från bossen ×{0}
++{0} fiender med varje boss
+Vakter kommer med bossen
+Chockvågor runt bossen
+Bossen reser en barriär vid halva hälsan
+Artilleri siktar på dig
+Bossen rasar vid låg hälsa
+En kapten slåss bredvid bossen
+Nytt på raidnivå {0}: {1}
+Varje vinst gör raiden en nivå svårare. En förlust sänker den aldrig.
+Den här bossen kan dyka upp mitt i ett vanligt uppdrag. Varje vinst gör den en nivå svårare, högst en gång per uppdrag.
+Raidnivå {0} besegrad
+Raidnivå {0} inte besegrad
+Nästa gång: raidnivå {0}
+En förlust sänker aldrig raidnivån. Du kan välja en lättare på raidkortet.
+BOSSBARRIÄR
+BOSSRASERI
+Bossraid
+Starta raid`,
+zh:`突袭等级 {0}
+突袭等级 {0}
+最新突袭等级:{0}
+前往最新
+更简单的突袭等级
+更难的突袭等级
+首领生命 ×{0}
+首领伤害 ×{0}
+首领金币和经验 ×{0}
+每个首领额外带来 {0} 个敌人
+守卫随首领一同出现
+首领周围出现冲击波
+首领在半血时升起屏障
+炮击会瞄准你
+首领低血量时狂暴
+一名队长与首领并肩作战
+突袭等级 {0} 新增:{1}
+每次获胜都会让这个突袭提高一级难度。失败绝不会降低等级。
+这个首领可能在普通任务中途出现。每次获胜都会让它提高一级难度,每个任务最多一次。
+已击败突袭等级 {0}
+未击败突袭等级 {0}
+下次:突袭等级 {0}
+失败绝不会降低突袭等级。你可以在突袭卡片上选择更简单的等级。
+首领屏障
+首领狂暴
+首领突袭
+开始突袭`,
+'zh-TW':`突襲等級 {0}
+突襲等級 {0}
+最新突襲等級:{0}
+前往最新
+較簡單的突襲等級
+較難的突襲等級
+首領生命 ×{0}
+首領傷害 ×{0}
+首領金幣和經驗 ×{0}
+每個首領額外帶來 {0} 個敵人
+守衛隨首領一同出現
+首領周圍出現衝擊波
+首領在半血時升起屏障
+砲擊會瞄準你
+首領低血量時狂暴
+一名隊長與首領並肩作戰
+突襲等級 {0} 新增:{1}
+每次獲勝都會讓這個突襲提高一級難度。失敗絕不會降低等級。
+這個首領可能在普通任務中途出現。每次獲勝都會讓它提高一級難度,每個任務最多一次。
+已擊敗突襲等級 {0}
+未擊敗突襲等級 {0}
+下次:突襲等級 {0}
+失敗絕不會降低突襲等級。你可以在突襲卡片上選擇較簡單的等級。
+首領屏障
+首領狂暴
+首領突襲
+開始突襲`,
+ja:`レイドレベル {0}
+レイドレベル {0}
+最新のレイドレベル:{0}
+最新へ
+やさしいレイドレベル
+難しいレイドレベル
+ボスの体力 ×{0}
+ボスのダメージ ×{0}
+ボスのコインとXP ×{0}
+ボスごとに敵が +{0} 体
+ボスと一緒に護衛が来る
+ボスの周囲に衝撃波
+ボスは体力半分でバリアを張る
+砲撃があなたを狙う
+ボスは体力が減ると激怒する
+隊長がボスと共に戦う
+レイドレベル {0} の新要素:{1}
+勝つたびにこのレイドは1レベル難しくなります。負けても下がりません。
+このボスは通常ミッションの途中に現れることがあります。勝つたびに1レベル難しくなります(1ミッションにつき最大1回)。
+レイドレベル {0} 撃破
+レイドレベル {0} 未撃破
+次回:レイドレベル {0}
+負けてもレイドレベルは下がりません。レイドのカードでやさしいレベルを選べます。
+ボスバリア
+ボス激怒
+ボスレイド
+レイド開始`,
+ko:`레이드 레벨 {0}
+레이드 레벨 {0}
+최신 레이드 레벨: {0}
+최신으로
+더 쉬운 레이드 레벨
+더 어려운 레이드 레벨
+보스 체력 ×{0}
+보스 피해 ×{0}
+보스 코인과 XP ×{0}
+보스마다 적 +{0}
+보스와 함께 경비병이 등장
+보스 주변에 충격파 발생
+보스가 체력 절반에서 방벽을 세움
+포격이 당신을 조준함
+보스가 체력이 낮으면 격노함
+대장이 보스 곁에서 싸움
+레이드 레벨 {0} 신규: {1}
+이길 때마다 이 레이드가 한 레벨 어려워집니다. 져도 내려가지 않습니다.
+이 보스는 일반 임무 중간에 나타날 수 있습니다. 이길 때마다 한 레벨 어려워지며, 임무당 최대 한 번입니다.
+레이드 레벨 {0} 격파
+레이드 레벨 {0} 격파 실패
+다음번: 레이드 레벨 {0}
+져도 레이드 레벨은 내려가지 않습니다. 레이드 카드에서 더 쉬운 레벨을 고를 수 있습니다.
+보스 방벽
+보스 격노
+보스 레이드
+레이드 시작`,
+hi:`रेड स्तर {0}
+रेड स्तर {0}
+सबसे नया रेड स्तर: {0}
+सबसे नए पर जाएँ
+आसान रेड स्तर
+कठिन रेड स्तर
+बॉस की सेहत ×{0}
+बॉस का नुकसान ×{0}
+बॉस के सिक्के और XP ×{0}
+हर बॉस के साथ +{0} दुश्मन
+बॉस के साथ पहरेदार आते हैं
+बॉस के चारों ओर झटके की लहरें
+आधी सेहत पर बॉस ढाल खड़ी करता है
+तोप के हमले आप पर निशाना लगाते हैं
+कम सेहत पर बॉस भड़क उठता है
+एक कप्तान बॉस के साथ लड़ता है
+रेड स्तर {0} पर नया: {1}
+हर जीत इस रेड को एक स्तर कठिन बनाती है। हारने से यह कभी नहीं घटता।
+यह बॉस सामान्य मिशन के बीच में आ सकता है। हर जीत इसे एक स्तर कठिन बनाती है, हर मिशन में ज़्यादा से ज़्यादा एक बार।
+रेड स्तर {0} जीता
+रेड स्तर {0} नहीं जीता
+अगली बार: रेड स्तर {0}
+हारने से रेड स्तर कभी नहीं घटता। आप रेड कार्ड पर आसान स्तर चुन सकते हैं।
+बॉस की ढाल
+बॉस का क्रोध
+बॉस रेड
+रेड शुरू करें`,
+id:`Level raid {0}
+LEVEL RAID {0}
+Level raid terbaru: {0}
+Ke yang terbaru
+Level raid lebih mudah
+Level raid lebih sulit
+Nyawa bos ×{0}
+Kerusakan bos ×{0}
+Koin dan XP bos ×{0}
++{0} musuh bersama setiap bos
+Penjaga datang bersama bos
+Gelombang kejut di sekitar bos
+Bos memasang penghalang saat nyawanya setengah
+Serangan artileri mengincarmu
+Bos mengamuk saat nyawanya rendah
+Seorang kapten bertarung di samping bos
+Baru di level raid {0}: {1}
+Setiap kemenangan membuat raid ini satu level lebih sulit. Kalah tidak pernah menurunkannya.
+Bos ini bisa muncul di tengah misi biasa. Setiap kemenangan membuatnya satu level lebih sulit, paling banyak sekali per misi.
+Level raid {0} dikalahkan
+Level raid {0} belum dikalahkan
+Berikutnya: level raid {0}
+Kalah tidak pernah menurunkan level raid. Kamu bisa memilih yang lebih mudah di kartu raid.
+PENGHALANG BOS
+AMUKAN BOS
+Raid bos
+Mulai raid`,
+ms:`Tahap serbuan {0}
+TAHAP SERBUAN {0}
+Tahap serbuan terbaharu: {0}
+Ke yang terbaharu
+Tahap serbuan lebih mudah
+Tahap serbuan lebih sukar
+Nyawa bos ×{0}
+Kerosakan bos ×{0}
+Syiling dan XP bos ×{0}
++{0} musuh bersama setiap bos
+Pengawal datang bersama bos
+Gelombang kejutan di sekeliling bos
+Bos menaikkan penghadang pada separuh nyawa
+Serangan artileri menyasarkan anda
+Bos mengamuk apabila nyawanya rendah
+Seorang kapten bertarung di sisi bos
+Baharu pada tahap serbuan {0}: {1}
+Setiap kemenangan menjadikan serbuan ini satu tahap lebih sukar. Kalah tidak pernah menurunkannya.
+Bos ini boleh muncul di tengah misi biasa. Setiap kemenangan menjadikannya satu tahap lebih sukar, paling banyak sekali setiap misi.
+Tahap serbuan {0} ditewaskan
+Tahap serbuan {0} tidak ditewaskan
+Lain kali: tahap serbuan {0}
+Kalah tidak pernah menurunkan tahap serbuan. Anda boleh pilih yang lebih mudah pada kad serbuan.
+PENGHADANG BOS
+AMUKAN BOS
+Serbuan bos
+Mula serbuan`,
+vi:`Cấp đột kích {0}
+CẤP ĐỘT KÍCH {0}
+Cấp đột kích mới nhất: {0}
+Đến cấp mới nhất
+Cấp đột kích dễ hơn
+Cấp đột kích khó hơn
+Máu trùm ×{0}
+Sát thương trùm ×{0}
+Xu và XP từ trùm ×{0}
++{0} kẻ địch cùng mỗi trùm
+Lính gác xuất hiện cùng trùm
+Sóng xung kích quanh trùm
+Trùm dựng lá chắn khi còn nửa máu
+Pháo kích nhắm vào bạn
+Trùm nổi điên khi còn ít máu
+Một đội trưởng chiến đấu bên cạnh trùm
+Mới ở cấp đột kích {0}: {1}
+Mỗi chiến thắng khiến trận đột kích này khó thêm một cấp. Thua không bao giờ làm giảm cấp.
+Trùm này có thể xuất hiện giữa một nhiệm vụ thường. Mỗi chiến thắng khiến nó khó thêm một cấp, tối đa một lần mỗi nhiệm vụ.
+Đã thắng cấp đột kích {0}
+Chưa thắng cấp đột kích {0}
+Lần tới: cấp đột kích {0}
+Thua không bao giờ làm giảm cấp đột kích. Bạn có thể chọn cấp dễ hơn trên thẻ đột kích.
+LÁ CHẮN CỦA TRÙM
+TRÙM NỔI ĐIÊN
+Đột kích trùm
+Bắt đầu đột kích`,
+th:`เลเวลเรด {0}
+เลเวลเรด {0}
+เลเวลเรดล่าสุด: {0}
+ไปที่ล่าสุด
+เลเวลเรดที่ง่ายกว่า
+เลเวลเรดที่ยากกว่า
+พลังชีวิตบอส ×{0}
+ความเสียหายบอส ×{0}
+เหรียญและ XP จากบอส ×{0}
+ศัตรู +{0} ตัวพร้อมบอสทุกตัว
+ผู้คุ้มกันมาพร้อมบอส
+คลื่นกระแทกรอบตัวบอส
+บอสสร้างเกราะเมื่อเหลือพลังชีวิตครึ่งหนึ่ง
+ปืนใหญ่เล็งมาที่คุณ
+บอสคลั่งเมื่อพลังชีวิตเหลือน้อย
+หัวหน้าหน่วยสู้เคียงข้างบอส
+ใหม่ที่เลเวลเรด {0}: {1}
+ชนะแต่ละครั้งทำให้เรดนี้ยากขึ้นหนึ่งเลเวล การแพ้ไม่ทำให้เลเวลลดลง
+บอสนี้อาจปรากฏกลางภารกิจปกติ ชนะแต่ละครั้งทำให้มันยากขึ้นหนึ่งเลเวล ไม่เกินหนึ่งครั้งต่อภารกิจ
+ชนะเลเวลเรด {0} แล้ว
+ยังไม่ชนะเลเวลเรด {0}
+ครั้งหน้า: เลเวลเรด {0}
+การแพ้ไม่ทำให้เลเวลเรดลดลง คุณเลือกเลเวลที่ง่ายกว่าได้บนการ์ดเรด
+เกราะของบอส
+บอสคลั่ง
+เรดบอส
+เริ่มเรด`};
+I18P.unshift([/^Raid level (\d+)$/,RLKEYS[0]],[/^RAID LEVEL (\d+)$/,RLKEYS[1]],[/^Newest raid level: (\d+)$/,RLKEYS[2]],[/^Boss health ×([\d.]+)$/,RLKEYS[6]],[/^Boss damage ×([\d.]+)$/,RLKEYS[7]],[/^Boss coins and XP ×([\d.]+)$/,RLKEYS[8]],
+ [/^Extra enemies with each boss: \+(\d+)$/,RLKEYS[9]],[/^New at raid level (\d+): (.+)$/,RLKEYS[16]],[/^Raid level (\d+) beaten$/,RLKEYS[19]],[/^Raid level (\d+) not beaten$/,RLKEYS[20]],[/^Next time: raid level (\d+)$/,RLKEYS[21]]);
+{const add=(c,m)=>{const t=RLI18[c];if(t){const L=t.split('\n');RLKEYS.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
+ const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
