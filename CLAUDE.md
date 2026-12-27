@@ -62,6 +62,15 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 - The picker is on the Deploy and Rewards raid cards, and on the Events tab for the Warlord. Strings: `RLKEYS`/`RLI18`, same line-per-key rule as `I18K`/`I18T`.
 - The pause button and the EMO button stay 46 px on every screen, including a 360-wide phone and phone landscape (RAID PAUSE AND FIRST-WAVE DIFFICULTY module, the last module before BOOT). Long boss names wrap; coins and other top-bar text shorten instead of shrinking those buttons. The same module stores the chosen difficulty before the first wave, so the first Boss Raid boss follows the mode like the later raid bosses. Team missions still have no difficulty.
 
+## Nemesis difficulty
+
+- Three tiers at the end of `DIFFS`, after Impossible III (NEMESIS module, after SISTER SECTORS): Nemesis I (`id:'nemesis'`, the id of the first Nemesis release), Nemesis II (`nemesis2`) and Nemesis III (`nemesis3`). Nemesis I opens only after at least one win on every one of the ten older difficulties, Tutorial and Easy included. Nemesis II opens with a win on Nemesis I, and Nemesis III with a win on Nemesis II. Once open, a tier stays in `S.dunl` and never locks again. Nemesis II and III are never part of Nemesis I's condition or its "N of 10 won" checklist.
+- `nmWon()` decides what counts as won: the win counts (`S.dclr`), the best difficulty per sector (`S.dsec`), and, for Normal only, a cleared older sector with no `S.dsec` entry (won before difficulty modes existed). `S.tutDone` is not proof of a Tutorial win, because old saves got it from their level. Endless sectors and team missions never count as a win. A win on a tier also proves the tiers below it.
+- Twist, set per tier in `NMT`: echoes repeat the player's own path (2.6 s behind, a second one 5.2 s behind from wave 6, or from boss 3 in the Boss Raid) and hurt on contact. They are harmless between waves and for 4 seconds after the power special. Bosses fire the Nemesis Pulse: everything outside one marked circle is hit after a 2.8 s warning. Nemesis II adds a third echo from wave 4 that repeats the path in jumps, and its safe circle shrinks during the warning. Nemesis III adds a fourth echo from wave 5 that walks the path backwards for 2.4 s at a time, harmless for its first 0.6 s, and its safe circle also moves. Every new echo is announced on screen.
+- Every tier must stay beatable: `NMCAP` stops any single hit, raid levels included, from taking more than 45% of max HP.
+- Team missions and the AFK sectors have no difficulty (`G.df` is null), so nothing in the module runs there.
+- Save key: `nemSeen` (highest tier whose "New difficulty unlocked" hub notice was closed: 1, 2 or 3; the first release stored 1). Strings: `NMK`/`NMI18`, same line-per-key rule as `I18K`/`I18T`.
+
 ## Multiplayer Sector
 
 - The MULTIPLAYER SECTOR module (just before the SISTER SECTORS module) lets 2 to 4 friends play one 10-wave mission as a team. Its Deploy card opens a room window: one player creates a room and gets a 6-character code, the others type it, the host starts. Required level is 1.
