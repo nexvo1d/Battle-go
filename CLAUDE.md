@@ -53,13 +53,14 @@ A single-file HTML game (`index.html`): a cyborg arena shooter with a hub of tab
 
 ## Raid levels
 
-- Every raid gets harder each time it is beaten (RAID LEVELS module, the last module before BOOT). Two things are raids: the Boss Raid sector and the RAID WARLORD of the "BOSS RAID INCOMING" event inside normal missions. World Bosses are not raids. Each raid has its own level.
+- Every raid gets harder each time it is beaten (RAID LEVELS module, just before the last module). Two things are raids: the Boss Raid sector and the RAID WARLORD of the "BOSS RAID INCOMING" event inside normal missions. World Bosses are not raids. Each raid has its own level.
 - Save key `raidLv`: `{b:{m,s},w:{m,s}}`, `b` = Boss Raid, `w` = Warlord, `m` = newest level reached, `s` = an easier level the player picked (0 = newest). Beating the newest level adds one. Losing, leaving or beating an easier level never changes `m`. Existing players start at level 1.
-- Level 1 must stay exactly the raid as it was before levels existed.
+- Level 1 adds no extra raid-level health, damage or enemies. The bosses still follow the chosen difficulty mode, so raid level 1 matches the old raid only on Normal. Raid-level scaling is applied once, on top of difficulty.
 - Boss Raid: boss health +15% per level (compounding up to level 50, then a fixed amount per level), boss damage +10% of level 1 per level, one extra enemy per boss every 2 levels (up to 10). New behavior at levels 3, 5, 8, 12, 16 and 20 is listed in `RLT`. The Warlord follows a much gentler curve because he appears uninvited in normal missions; keep it that way.
 - `rlHit()` stops the raid level from pushing a boss's damage above 25% of the player's max HP (15% for other enemies). Added attacks are shown on the ground at least 1.2 s before they land.
 - Rewards (boss coins and XP, and the raid's coin bonus) grow 4% per level and stop at x2 from level 26. Chests do not grow.
 - The picker is on the Deploy and Rewards raid cards, and on the Events tab for the Warlord. Strings: `RLKEYS`/`RLI18`, same line-per-key rule as `I18K`/`I18T`.
+- The pause button and the EMO button stay 46 px on every screen, including a 360-wide phone and phone landscape (RAID PAUSE AND FIRST-WAVE DIFFICULTY module, the last module before BOOT). Long boss names wrap; coins and other top-bar text shorten instead of shrinking those buttons. The same module stores the chosen difficulty before the first wave, so the first Boss Raid boss follows the mode like the later raid bosses. Team missions still have no difficulty.
 
 ## Multiplayer Sector
 

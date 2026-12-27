@@ -18080,6 +18080,35 @@ I18P.unshift([/^Raid level (\d+)$/,RLKEYS[0]],[/^RAID LEVEL (\d+)$/,RLKEYS[1]],[
 {const add=(c,m)=>{const t=RLI18[c];if(t){const L=t.split('\n');RLKEYS.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
+/* ================= RAID PAUSE AND FIRST-WAVE DIFFICULTY =================
+ Two older bugs. The pause and EMO buttons must stay at least 46 px so they can be tapped; long boss names, coin counts
+ and translated labels wrap or shorten instead of squeezing those buttons. The first wave of a mission used to start
+ before the chosen difficulty was stored on G, so the first Boss Raid boss and the first-wave enemy count ignored the
+ mode. Difficulty is now stored as soon as the world is built, before that first wave. World bosses still replace their
+ own health, damage and speed after they appear, and they still bring no extra enemies. Team missions still have no
+ difficulty. Raid levels still apply once, after difficulty. */
+{const st=document.createElement('style');st.textContent=`
+#s-game .hud{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) max-content}
+#s-game .hud .hl,#s-game .hud .hc{min-width:0;max-width:100%}
+#s-game .hud .hc{padding:0 2px}
+#s-game .hud .hr{flex:0 0 auto;min-width:max-content;justify-content:flex-end}
+#s-game .hud .hr .ib{flex:0 0 46px;box-sizing:border-box;width:46px;height:46px;min-width:46px;min-height:46px;max-width:46px;padding:0}
+#s-game .hud .gcoin{min-width:0;max-width:5.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#s-game .hud .gk{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#s-game .hud .secn,#s-game .hud .evl{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#s-game .hud .wave{max-width:100%;white-space:normal;line-height:1.05;text-align:center}
+#s-game .hud .bossbar{width:min(56vw,420px);max-width:100%}
+#s-game .hud .bossbar span{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.15;text-align:center}
+#dfTag,#rlTag,#mpMsg{max-width:100%;white-space:normal;text-align:center;box-sizing:border-box}
+@media(max-width:600px){#s-game .hud{gap:6px;padding-left:8px;padding-right:8px}#s-game .hud .hr{gap:6px}#s-game .hud .bossbar{width:100%}}
+@media(max-width:380px){#dfTag,#rlTag{font-size:9px;letter-spacing:.03em;padding:2px 6px;line-height:1.25}}
+@media(max-height:430px) and (orientation:landscape){#s-game .hud .bossbar{margin-top:2px}#s-game .hud .bossbar span{font-size:10px;line-height:1.1;margin-bottom:2px}}
+`;document.head.appendChild(st)}
+function dfArmFirst(){if(!G||!G.sec)return;if(G.sec.mp||(typeof MP!=='undefined'&&MP.starting))return;G.df=dfActive(G.si)?dfDef(S.diff):null}
+{const _b=buildWorld;buildWorld=function(){_b();dfArmFirst()}}
+/* A world boss fight sets its own health and asks for no extra enemies. Arming difficulty before wave 1 must not add one. */
+{const _n=nextWave;nextWave=function(){const wb=!!(G&&G.sec&&G.sec.wb);_n();if(wb&&G&&!G.over)G.spawnLeft=0}}
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
