@@ -14179,27 +14179,38 @@ I18P.unshift([/^Auto-sold 1 weapon below Damage ([\d,.]+[KMB]?)$/,WLK[24]],[/^Au
      next to them) or when players leave: 1 leaver in a team that started with 2, 2 leavers in a team that started with 3 or 4.
      A lost connection counts as leaving. There is no host migration, so a host who leaves ends the run for everyone.
      Rewards follow the solo endless rules on each device, with enemy levels never above Infinity Rift's at the same wave.
+   - PvP mode (MP.pvp, set by the host in the lobby, off by default, never on together with Infinite mode, latched as G.mpPvp):
+     every player for themselves in a walled arena, first to MPVKO knockouts or the most after MPVTIME seconds, respawn after
+     MPVRESP seconds. Everyone plays the same kit (MPVST and the MPV* numbers): level, weapons, hands, attachments, companions,
+     drones, forms, repair kits and anything bought change nothing. A device decides the damage its own player takes: other
+     players only send counters of the hits they claim (bolts and bursts), and the receiver checks range and rate before
+     taking its own fixed damage. The host counts knockouts from what each knocked-out player reports. PvP pays coins only,
+     for MPVPAY matches a day (mpvPay); no XP, no items, and the sector is never marked cleared.
    - MPV is the protocol version. Pages with different versions refuse each other with a "reload the game page" message. */
-const MPV=2,MPMAX=4,MPABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MPCOL=['#3ef2ff','#ffd166','#ff6bd5','#5dff9b'],MPT=['drone','swarm','shooter','brute','bomber'];
+const MPV=3,MPMAX=4,MPABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MPCOL=['#3ef2ff','#ffd166','#ff6bd5','#5dff9b'],MPT=['drone','swarm','shooter','brute','bomber'];
 const MPNET={ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],mq:['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],pj:'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4'};
 const MPSI=SECTORS.length,MPRR=95,MPDT=15,MPR2='The run ends when a player dies or leaves the mission.',MPR4='The run ends when a player dies or when 2 players have left the mission.';
+const MPVKO=5,MPVTIME=180,MPVRESP=3,MPVPAY=5,MPVHP=100,MPVDMG=10,MPVBDMG=35,MPVBR=150,MPVRNG=340,MPVBSPD=600,MPVFIRE=.4,MPVPCD=9,MPVDCD=2.5,MPVSPD=230,
+ MPVA={x0:330,y0:330,x1:1470,y1:1470},MPVPIL=[[900,900,58],[615,615,46],[1185,615,46],[615,1185,46],[1185,1185,46]],MPVSP=[[440,440],[1360,1360],[1360,440],[440,1360]],
+ MPVST={hp:MPVHP,spd:MPVSPD,armor:0,crit:0,regen:0,rate:9,range:1,spCd:MPVPCD,dashCd:MPVDCD,canDash:true,dmg:1,magnet:95,xpM:1},
+ MPVR1='Every player fights for themselves. The first to 5 knockouts wins, or the most knockouts after 3 minutes.',MPVR2='Everyone has the same health and the same blaster. Levels, weapons, companions and bought items give no advantage.',MPVRH='If the host leaves, the match ends for everyone.',MPVRL='A match you leave pays no reward.';
 SECTORS.push({name:'Multiplayer Sector',lvl:1,tr:0,col:'#5dff9b',boss:'THE LINKBREAKER',waves:10,mp:1,fl:'#061018',desc:'Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.'});
-const MP={on:0,role:'',st:'',code:'',me:'',slot:0,bus:null,links:{},ro:[],rem:{},view:'',tk:0,starting:0,pm:new Map(),ids:new Map(),iv:0,solo:0,down:0,menu:0,inf:0};
+const MP={on:0,role:'',st:'',code:'',me:'',slot:0,bus:null,links:{},ro:[],rem:{},view:'',tk:0,starting:0,pm:new Map(),ids:new Map(),iv:0,solo:0,down:0,menu:0,inf:0,pvp:0,pv:null};
 const mpLive=()=>!!(MP.on&&MP.st==='play'&&G&&G.sec&&G.sec.mp);
 const mpN=(v,lo,hi,d)=>typeof v==='number'&&v===v&&Math.abs(v)!==Infinity?clamp(v,lo,hi):d;
 const mpName=v=>{let s=typeof v==='string'?v.slice(0,60):'';try{s=s.normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu,'')}catch(e){s=s.replace(/[^A-Za-z0-9 _.\-]/g,'')}s=s.replace(/\s+/g,' ').trim().slice(0,14);return s||'PILOT'};
 const mpOwn=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
 const mpAllowed=()=>PC.mp!==false;
 
-/* ---------- save: one small key, team missions played and won ---------- */
+/* ---------- save: one small key. Team missions played and won, PvP matches played and won, and the day and count of paid PvP matches ---------- */
 XKEYS.push('mp');
-const mpFix=v=>{const o=v&&typeof v==='object'?v:{},f=x=>Math.floor(mpN(x,0,1e9,0));return {n:f(o.n),w:f(o.w)}};
+const mpFix=v=>{const o=v&&typeof v==='object'?v:{},f=x=>Math.floor(mpN(x,0,1e9,0));return {n:f(o.n),w:f(o.w),pn:f(o.pn),pw:f(o.pw),pd:Math.min(99991231,f(o.pd)),pc:Math.min(99,f(o.pc))}};
 {const _m=merge;merge=function(o){const d=_m(o);d.mp=mpFix(d.mp);return d}}
 const mpStat=()=>S.mp=mpFix(S.mp);
 
 /* ---------- parental switch ---------- */
 {const _p=pcPanel;pcPanel=function(){_p();const b=MOD.querySelector('.mbody'),c=document.createElement('div'),on=mpAllowed();c.className='card';c.id='pcMpCard';
- c.innerHTML=`<h4>Online multiplayer</h4><div class="boosts"><button class="tog ${on?'on':''}" data-act="pcMp" data-arg="1">Allowed</button><button class="tog ${on?'':'on'}" data-act="pcMp" data-arg="0">Turned off</button></div><div class="sub">Rooms are private. Only players who have the code can join, and there is no chat.</div><div class="sub">Turn this off to stop online play on this device.</div>`;
+ c.innerHTML=`<h4>Online multiplayer</h4><div class="boosts"><button class="tog ${on?'on':''}" data-act="pcMp" data-arg="1">Allowed</button><button class="tog ${on?'':'on'}" data-act="pcMp" data-arg="0">Turned off</button></div><div class="sub">Rooms are private. Only players who have the code can join, and there is no chat.</div><div class="sub">Turn this off to stop online play on this device.</div><div class="sub">This also turns off PvP matches.</div>`;
  const cards=b.querySelectorAll('.card');if(cards.length>1)cards[1].before(c);else b.appendChild(c)}}
 ACT.pcMp=function(v){if(!pcAuth)return;PC.mp=v==='1';pcSave();if(!PC.mp&&MP.on&&!mpLive())mpReset();pcPanel();if(cur==='s-hub')renderHub()};
 {const _c=pcCardHtml;pcCardHtml=function(){return _c().replace('<div class="act">',`<div class="fx">Online multiplayer: <b>${mpAllowed()?'Allowed':'Turned off'}</b></div><div class="act">`)}}
@@ -14288,7 +14299,7 @@ function mpSend(L,m,fast){if(!L)return;
 function mpCast(m,fast){for(const k in MP.links){const L=MP.links[k];if(L.mode===1||L.mode===2)mpSend(L,m,fast)}}
 function mpLinkUp(L,mode){L.mode=mode;L.rx=performance.now();if(MP.role==='guest')mpSend(L,{t:'join',v:MPV,n:S.name,l:S.level,k:mpMyLook()})}
 function mpLinkDown(L){if(L.mode===3)return;L.mode=3;try{if(L.pc)L.pc.close()}catch(e){}if(MP.links[L.pid]!==L)return;delete MP.links[L.pid];
- if(MP.role==='host'){const i=MP.ro.findIndex(p=>p.slot===L.slot&&L.slot>0);if(i>=0){const p=MP.ro[i];MP.ro.splice(i,1);delete MP.rem[L.slot];toast(p.name+' left the team','#ffd166');mpRoster();mpLeft()}else if(MP.view==='manH')mpView('lobby')}
+ if(MP.role==='host'){const i=MP.ro.findIndex(p=>p.slot===L.slot&&L.slot>0);if(i>=0){const p=MP.ro[i],pv=!!(G&&G.mpPvp);MP.ro.splice(i,1);delete MP.rem[L.slot];if(pv&&mpLive())MP.pv.gone[p.slot]=1;toast(p.name+(pv?' left the match':' left the team'),'#ffd166');mpRoster();if(pv)mpvGone();else mpLeft()}else if(MP.view==='manH')mpView('lobby')}
  else if(mpLive())mpSolo(L.bye);
  else if(MP.st==='done'){mpReset();toast(MPERR.closed,'#ffd166')}
  else if(MP.st==='lobby')mpFail(L.bye?'closed':'lost')}
@@ -14312,7 +14323,7 @@ function mpBusMsg(from,d){if(!d||typeof d!=='object')return;
   else if(d.g&&L.mode===2)mpRecv(L,d.g)}}
 function mpBusChange(){if(MP.view==='lobby'&&MP.role==='host')mpView('lobby')}
 function mpNetClose(){const ls=MP.links,b=MP.bus;MP.links={};MP.bus=null;for(const k in ls)if(ls[k].mode<3)ls[k].mode=4;setTimeout(()=>{for(const k in ls)try{if(ls[k].pc)ls[k].pc.close()}catch(e){}if(b)b.close()},350)}
-function mpReset(){MP.tk++;if(MP.on)mpCast({t:'bye'});mpNetClose();clearInterval(MP.iv);MP.iv=0;MP.on=0;MP.role='';MP.st='';MP.code='';MP.ro=[];MP.rem={};MP.solo=0;MP.down=0;MP.menu=0;MP.inf=0;MP.pm=new Map();mpHudClear()}
+function mpReset(){MP.tk++;if(MP.on)mpCast({t:'bye'});mpNetClose();clearInterval(MP.iv);MP.iv=0;MP.on=0;MP.role='';MP.st='';MP.code='';MP.ro=[];MP.rem={};MP.solo=0;MP.down=0;MP.menu=0;MP.inf=0;MP.pvp=0;MP.pm=new Map();mpHudClear()}
 const mpWait=(cond,ms,tk)=>new Promise(res=>{const t0=performance.now(),f=()=>{if(MP.tk!==tk)res(false);else if(cond())res(true);else if(performance.now()-t0>ms)res(false);else setTimeout(f,100)};f()});
 function mpTick(){if(!MP.on)return;const now=performance.now();for(const k in MP.links){const L=MP.links[k];
  if(L.mode===0){if(MP.role==='host'&&now-L.t0>(L.man?600000:30000))mpLinkDown(L);continue}
@@ -14348,7 +14359,7 @@ async function mpManReply(){if(!mpAllowed()){mpView('off');return}if(!mpCan())re
  mpReset();mpStartNet('guest');MP.st='join';MP.me=o.p;const tk=MP.tk;mpView('busy','Connecting');const L=mpMkLink('h');L.man=1;
  try{const pc=mpRtc(L,false,false);await pc.setRemoteDescription({type:'offer',sdp:o.s});await pc.setLocalDescription(await pc.createAnswer());await mpIceDone(pc,3500);if(MP.tk!==tk)return;MP.manOut=mpPack('BGR',{v:MPV,p:o.p,s:mpSdpTrim(pc.localDescription.sdp)});if(MP.tk!==tk)return;mpView('manG2')}catch(e){if(MP.tk===tk)mpFail('badinvite');return}
  await mpWait(()=>MP.st!=='join'||L.fail,600000,tk);if(MP.tk===tk&&MP.st==='join')mpFail(L.fail?'nolink':'lost')}
-function mpRoster(t){const r=MP.ro.map(p=>[p.slot,p.name,p.lvl,p.lk]);for(const k in MP.links){const L=MP.links[k];if(L.slot>=0)mpSend(L,{t:t||'ro',r,you:L.slot,sd:MP.seed,i:MP.inf?1:0})}if(mpLive())mpHudBuild();else if(MP.view==='lobby'||MP.view==='manH'&&t)mpView('lobby')}
+function mpRoster(t){const r=MP.ro.map(p=>[p.slot,p.name,p.lvl,p.lk]);for(const k in MP.links){const L=MP.links[k];if(L.slot>=0)mpSend(L,{t:t||'ro',r,you:L.slot,sd:MP.seed,i:MP.inf?1:0,v:MP.pvp?1:0})}if(mpLive())mpHudBuild();else if(MP.view==='lobby'||MP.view==='manH'&&t)mpView('lobby')}
 function mpDeny(L,why){mpSend(L,{t:'no',why});setTimeout(()=>mpLinkDown(L),500)}
 function mpHostMsg(L,m){switch(m.t){
  case 'join':{if(L.slot>=0)return;if(m.v!==MPV){mpDeny(L,'ver');return}if(MP.st==='play'){mpDeny(L,'locked');return}let s=1;while(s<MPMAX&&MP.ro.some(p=>p.slot===s))s++;if(s>=MPMAX){mpDeny(L,'full');return}
@@ -14359,15 +14370,15 @@ function mpHostMsg(L,m){switch(m.t){
 function mpGuestMsg(L,m){switch(m.t){
  case 'ro':mpRoIn(m);break;
  case 'go':if((MP.st==='lobby'||MP.st==='done')&&mpRoIn(m)){MP.seed=Math.round(mpN(m.sd,1,2147483647,1));mpBegin()}break;
- case 's':if(mpLive()&&!MP.solo)mpOnSnap(m);break;
- case 'end':if(mpLive()&&!G.over){const w=!G.mpInf&&m.w===1&&G.wave>=G.sec.waves&&!!MP.bossW[G.sec.waves];if(w&&G.bossRef&&G.bossRef.pup)mpPupGone(G.bossRef);if(G.mpInf)mpWhy(Math.round(mpN(m.y,1,3,3)),Math.round(mpN(m.s,-1,MPMAX-1,-1)));mpFinish(w)}break;
+ case 's':if(mpLive()&&!MP.solo){if(G.mpPvp)mpvOnSnap(m);else mpOnSnap(m)}break;
+ case 'end':if(mpLive()&&!G.over){if(G.mpPvp){mpvEndIn(m);break}const w=!G.mpInf&&m.w===1&&G.wave>=G.sec.waves&&!!MP.bossW[G.sec.waves];if(w&&G.bossRef&&G.bossRef.pup)mpPupGone(G.bossRef);if(G.mpInf)mpWhy(Math.round(mpN(m.y,1,3,3)),Math.round(mpN(m.s,-1,MPMAX-1,-1)));mpFinish(w)}break;
  case 'no':if(mpLive())mpSolo();else mpFail(['full','locked','ver','kick'].includes(m.why)?m.why:'closed');break;
  case 'bye':L.bye=1;mpLinkDown(L);break}}
 function mpRoIn(m){if(!Array.isArray(m.r)||m.r.length<1||m.r.length>MPMAX)return false;const you=m.you,ro=[],used=new Set(),old=MP.ro;
  for(const a of m.r){if(!Array.isArray(a))return false;const s=a[0];if(!Number.isInteger(s)||s<0||s>=MPMAX||used.has(s))return false;used.add(s);const lk=mpLookIn(a[3]);ro.push({slot:s,name:mpName(a[1]),lvl:Math.round(mpN(a[2],1,MAXL,1)),lk,look:mpLook(lk)})}
- if(!Number.isInteger(you)||you<1||!used.has(you)||!used.has(0))return false;ro.sort((a,b)=>a.slot-b.slot);MP.ro=ro;MP.slot=you;MP.inf=m.i===1?1:0;mpLookCheck();
+ if(!Number.isInteger(you)||you<1||!used.has(you)||!used.has(0))return false;ro.sort((a,b)=>a.slot-b.slot);MP.ro=ro;MP.slot=you;MP.pvp=m.v===1?1:0;MP.inf=m.i===1&&!MP.pvp?1:0;mpLookCheck();
  if(MP.st==='join')MP.st='lobby';
- if(mpLive()){for(const p of old)if(p.slot!==you&&!used.has(p.slot)){toast(p.name+' left the team','#ffd166');mpLeft()}for(const k in MP.rem){if(!used.has(+k))delete MP.rem[k];else MP.rem[k].p=ro.find(p=>p.slot===+k)}mpHudBuild()}
+ if(mpLive()){for(const p of old)if(p.slot!==you&&!used.has(p.slot)){if(G.mpPvp){MP.pv.gone[p.slot]=1;toast(p.name+' left the match','#ffd166')}else{toast(p.name+' left the team','#ffd166');mpLeft()}}for(const k in MP.rem){if(!used.has(+k))delete MP.rem[k];else MP.rem[k].p=ro.find(p=>p.slot===+k)}mpHudBuild()}
  else if(MP.st==='lobby'&&MP.view&&MP.view!=='err')mpView('lobby');return true}
 function mpFail(why){mpReset();mpView('err',why)}
 
@@ -14388,6 +14399,14 @@ function mpFail(why){mpReset();mpView('err',why)}
 #mpPRule{max-width:270px;margin:4px auto 0;text-align:center;color:#ffd166;font-size:13px;line-height:1.25;display:none}#mpPRule p{margin:0 0 3px}#gWave.mpI::after{content:' ∞'}
 #mpWhy{color:#ffd166;font-weight:700;font-size:17px;margin:6px 0 2px}#mpInfCard .sub{margin-top:5px}#mpInfB{width:100%;text-align:start;font-size:17px}#mpInfB b{color:var(--mu)}#mpInfB.on b{color:var(--ok)}
 @media(max-width:720px){#mpMsg{max-width:52vw}}
+#mpPvpCard .sub{margin-top:5px}#mpPvpB{width:100%;text-align:start;font-size:17px}#mpPvpB b{color:var(--mu)}#mpPvpB.on b{color:var(--ok)}
+#s-game.mpPv #cRep,#s-game.mpPv #cDual,#s-game.mpPv #cEvo,#s-game.mpPv #gHands,#s-game.mpPv #gCombo,#s-game.mpPv #gEv,#s-game.mpPv #dfTag,#s-game.mpPv .bar.xp,#s-game.mpPv #gLv,#s-game.mpPv #gCoin,#s-game.mpPv .khelp{display:none!important}
+#mpTeam.pv{gap:2px;min-width:108px}#mpTeam.pv .mpt{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:1px 5px;background:rgba(5,8,16,.6);border-left:3px solid var(--c)}#mpTeam.pv .mpt span{font:800 11px Orbitron,sans-serif;color:#fff;white-space:nowrap}@media(min-width:721px){#mpTeam.pv{min-width:150px;max-width:230px}#mpTeam.pv .mpt{font-size:15px;padding:2px 7px}#mpTeam.pv .mpt b{max-width:150px}#mpTeam.pv .mpt span{font-size:13px}#mpFeed{font-size:15px}#mpFeed i{font-size:12px}}
+#mpTeam.pv .mpt.me{background:rgba(255,255,255,.17)}#mpTeam.pv .mpt.ld b::before{content:'★ ';color:#ffd166}#mpTeam.pv .mpt.gn{opacity:.45}#mpTeam.pv .mpt.gn b{text-decoration:line-through}
+@media(max-width:720px){#mpTeam.pv{min-width:0}#mpTeam.pv .mpt{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:1px 4px}}
+#mpFeed{display:none;margin:4px auto 0;font:700 12px Rajdhani,sans-serif;color:#fff;background:rgba(5,8,16,.7);padding:2px 8px;width:max-content;max-width:min(92vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;direction:ltr}#mpFeed.on{display:block}#mpFeed i{font:900 10px Orbitron,sans-serif;font-style:normal;color:#ff4d6d;margin:0 5px}
+@media(max-width:720px){#mpFeed{max-width:52vw}}
+.mpvPl{flex:0 0 26px;font:900 18px Orbitron,sans-serif;color:var(--c);text-align:center}#mpvPay{color:#ffd166;font-weight:700}
 [dir=rtl] #mpTeam{direction:ltr}`;document.head.appendChild(st)}
 const MPERR={browser:'This browser cannot open multiplayer rooms. Update it, or open the game in a current version of Chrome, Safari, Firefox or Edge.',
  noservice:'The room service could not be reached. Check your internet connection and try again.',
@@ -14401,20 +14420,22 @@ function mpView(v,arg){const host=MP.role==='host';let h='',b=[{t:'Close',cls:'p
  if(v==='home'){const s=mpStat();h=`<h2 class="h2">Multiplayer Sector</h2><p>Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.</p>
   <div class="card" style="--c:#5dff9b"><h4>Create a room</h4><div class="fx">You get a room code to share with your friends.</div><div class="act"><button class="btn pri" data-act="mpCreate" id="mpBCreate">Create a room</button></div></div>
   <div class="card" style="--c:#3ef2ff"><h4>Join a room</h4><div class="fx">Type the room code your friend gave you.</div><div class="mpjoin"><input id="mpIn" class="mpin" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="Room code" aria-label="Room code"><button class="btn pri" data-act="mpJoin" id="mpBJoin">Join</button></div></div>
-  <div class="card"><div class="fx">Rooms are private. Only players who have the code can join, and there is no chat.</div><div class="sub">Team missions won: <b>${fmt(s.w)}</b></div><div class="act"><button class="btn sm" data-act="mpManGuest">Join with a long code</button></div></div>`}
+  <div class="card"><div class="fx">Rooms are private. Only players who have the code can join, and there is no chat.</div><div class="sub">Team missions won: <b>${fmt(s.w)}</b></div><div class="sub">PvP matches won: <b>${fmt(s.pw)}</b></div><div class="act"><button class="btn sm" data-act="mpManGuest">Join with a long code</button></div></div>`}
  else if(v==='busy'){h=`<div class="mpbusy"><div class="mpspin"></div><p id="mpBusyT">${arg}</p></div>`;b=[{t:'Cancel',f:()=>{const g=cur==='s-game';const inRoom=host&&MP.st==='lobby'&&MP.code;if(inRoom&&MP.manL&&MP.manL.mode===0){mpLinkDown(MP.manL);mpView('lobby');return}mpReset();MP.view='';if(g)showHub('deploy');else mpView('home')}}]}
  else if(v==='err'){h=`<h2 class="h2">Could not connect</h2><p id="mpErrT">${MPERR[arg]||MPERR.lost}</p>${['noservice','nolink','noroom'].includes(arg)?`<p class="sub" id="mpErrX">You can also use a long code instead of the room code.</p>`:''}`;
   b=[{t:'Close',f:mpClose},{t:'Try again',cls:'pri',keep:1,f:()=>mpView('home')}]}
  else if(v==='off'){h=`<h2 class="h2">Multiplayer is turned off</h2><p>A parent has turned off online multiplayer on this device.</p>`;b=[{t:'OK',cls:'pri',f:mpClose},{t:'Parental Controls',keep:1,f:()=>{MP.view='';ACT.pcOpen()}}]}
- else if(v==='lobby'){const n=MP.ro.length,inf=MP.inf?1:0;h=`<h2 class="h2">Multiplayer Sector</h2>
+ else if(v==='lobby'){const n=MP.ro.length,inf=MP.inf?1:0,pvp=MP.pvp?1:0;h=`<h2 class="h2">Multiplayer Sector</h2>
   ${MP.code?`<div class="card" style="--c:#5dff9b"><div class="sub">Room code</div><div class="mpcode" translate="no" id="mpCodeV">${MP.code}</div>${host?`<div class="fx">Tell your friends to open BATTLE GO, choose Multiplayer Sector and type this code.</div><div class="act"><button class="btn sm pri" data-act="mpCopy">Copy code</button></div>`:''}</div>`:''}
   ${host&&MP.bus&&!MP.bus.up()?`<div class="card" style="--c:#ffd166" id="mpNoSvc"><div class="fx">The room service cannot be reached right now, so the room code may not work. You can still invite friends with a long code.</div><div class="act"><button class="btn sm" data-act="mpRetry">Try again</button></div></div>`:''}
   <div class="sect">Team</div><div class="sub" id="mpCnt">Players ${n} / ${MPMAX}</div>
   <div class="mlist" id="mpRo">${MP.ro.map(p=>`<div class="irow mprow" style="--c:${MPCOL[p.slot]}"><i class="mpdot"></i><div><b translate="no" data-nm="${p.slot}"></b><div class="sub">Lv ${fmt(p.lvl)}${p.slot===0?' · Host':''}${p.slot===MP.slot?' · You':''}</div></div>${host&&p.slot?`<button class="btn sm" data-act="mpKick" data-arg="${p.slot}">Remove</button>`:'<span class="pill" style="color:var(--ok)">Ready</span>'}</div>`).join('')}</div>
   <div class="card" style="--c:#b48cff" id="mpInfCard">${host?`<div class="boosts"><button class="tog ${inf?'on':''}" data-act="mpInf" id="mpInfB" aria-pressed="${inf?'true':'false'}">Infinite mode: <b>${inf?'On':'Off'}</b></button></div>`:`<div class="fx" id="mpInfS">Infinite mode: <b>${inf?'On':'Off'}</b></div>`}
-   ${inf?`<div class="sub">Waves never stop and get harder. A boss comes every 5 waves.</div><div class="sub" id="mpInfR">${n>2?MPR4:MPR2}</div><div class="sub">A player who goes down has 15 seconds. A teammate must stand next to them to bring them back, or the run ends.</div><div class="sub">If the host leaves, the run ends for everyone.</div>`:`<div class="sub" id="mpInfR">The mission has 10 waves.</div>`}${host?'':`<div class="sub">Only the host can change this.</div>`}</div>
-  ${host?`<div class="act mpact"><button class="btn big pri" data-act="mpStart" id="mpBStart" ${n>=2?'':'disabled'}>Start mission</button></div><div class="sub" id="mpHint">${n>=2?'Everyone starts together. Nobody can join after the start.':'Waiting for at least one friend to join.'}</div><div class="act"><button class="btn sm" data-act="mpManHost">Invite with a long code</button></div>`:`<div class="card" id="mpWaitH"><div class="fx">Waiting for the host to start the mission.</div></div>`}
-  <p class="sub">Enemies get tougher with more players. Everyone keeps their own XP, coins and drops.</p>`;b=[{t:'Leave room',f:()=>ACT.mpLeave()}]}
+   ${inf?`<div class="sub">Waves never stop and get harder. A boss comes every 5 waves.</div><div class="sub" id="mpInfR">${n>2?MPR4:MPR2}</div><div class="sub">A player who goes down has 15 seconds. A teammate must stand next to them to bring them back, or the run ends.</div><div class="sub">If the host leaves, the run ends for everyone.</div>`:pvp?'':`<div class="sub" id="mpInfR">The mission has 10 waves.</div>`}${host?'':`<div class="sub">Only the host can change this.</div>`}</div>
+  <div class="card" style="--c:#ff6bd5" id="mpPvpCard">${host?`<div class="boosts"><button class="tog ${pvp?'on':''}" data-act="mpPvp" id="mpPvpB" aria-pressed="${pvp?'true':'false'}">PvP mode: <b>${pvp?'On':'Off'}</b></button></div>`:`<div class="fx" id="mpPvpS">PvP mode: <b>${pvp?'On':'Off'}</b></div>`}
+   ${pvp?`<div class="sub" id="mpPvpR">${MPVR1}</div><div class="sub">${MPVR2}</div><div class="sub">A knocked-out player comes back after 3 seconds.</div><div class="sub">${MPVRH}</div><div class="sub">PvP pays a small coin reward for 5 matches a day. No XP and no items.</div>`:`<div class="sub" id="mpPvpR">Players fight each other instead of the waves.</div>`}<div class="sub" id="mpPvpX">PvP and Infinite mode cannot be on together.</div>${host?'':`<div class="sub">Only the host can change this.</div>`}</div>
+  ${host?`<div class="act mpact"><button class="btn big pri" data-act="mpStart" id="mpBStart" ${n>=2?'':'disabled'}>${pvp?'Start PvP match':'Start mission'}</button></div><div class="sub" id="mpHint">${n>=2?'Everyone starts together. Nobody can join after the start.':'Waiting for at least one friend to join.'}</div><div class="act"><button class="btn sm" data-act="mpManHost">Invite with a long code</button></div>`:`<div class="card" id="mpWaitH"><div class="fx">Waiting for the host to start the mission.</div></div>`}
+  ${pvp?'':`<p class="sub">Enemies get tougher with more players. Everyone keeps their own XP, coins and drops.</p>`}`;b=[{t:'Leave room',f:()=>ACT.mpLeave()}]}
  else if(v==='manH'){h=`<h2 class="h2">Invite with a long code</h2><p class="sub">Use this when the room code does not connect. It links one friend at a time.</p>
   <div class="card"><h4>Copy this invite and send it to your friend</h4><textarea id="mpOut" class="mpta" readonly></textarea><div class="act"><button class="btn sm pri" data-act="mpCopyOut">Copy</button></div></div>
   <div class="card"><h4>Paste the reply your friend sends back</h4><textarea id="mpInT" class="mpta" autocomplete="off" spellcheck="false"></textarea><div class="act"><button class="btn sm pri" data-act="mpManAccept">Connect</button></div></div>`;
@@ -14436,31 +14457,36 @@ Object.assign(ACT,{
  mpCopy(){mpClip(MP.code)},mpCopyOut(){const o=$('#mpOut');if(o){o.focus();o.select();mpClip(o.value)}},
  mpRetry(){if(MP.bus){MP.bus.kick();setTimeout(()=>{if(MP.view==='lobby')mpView('lobby')},2500)}},
  mpLeave(){const g=cur==='s-game';mpReset();MP.view='';closeModal();if(g)showHub('deploy')},
- mpInf(){if(MP.role!=='host'||!MP.on||MP.st==='play')return;MP.inf=MP.inf?0:1;sfx('install');mpRoster()},
+ mpInf(){if(MP.role!=='host'||!MP.on||MP.st==='play')return;MP.inf=MP.inf?0:1;if(MP.inf)MP.pvp=0;sfx('install');mpRoster()},
+ mpPvp(){if(MP.role!=='host'||!MP.on||MP.st==='play')return;MP.pvp=MP.pvp?0:1;if(MP.pvp)MP.inf=0;sfx('install');mpRoster()},
  mpKick(s){if(MP.role!=='host')return;for(const k in MP.links){const L=MP.links[k];if(L.slot===+s&&L.slot>0)mpDeny(L,'kick')}},
  mpStart(){if(MP.role!=='host'||!MP.on||MP.st==='play'||MP.ro.length<2)return;for(const k in MP.links){const L=MP.links[k];if(L.slot<0)mpLinkDown(L)}MP.seed=1+Math.floor(Math.random()*2147483000);mpRoster('go');mpBegin()},
  mpManHost(){mpManHost()},mpManAccept(){mpManAccept()},mpManGuest(){if(!mpAllowed()){mpView('off');return}mpView('manG')},mpManReply(){mpManReply()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='mpIn'){e.preventDefault();ACT.mpJoin()}});
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='mpIn'){const v=t.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(v!==t.value)t.value=v}});
 {const _m=modal;modal=function(h,b){if(MP.view&&!MP.draw){MP.view='';if(MP.on&&!mpLive()&&MP.st!=='done')mpReset()}
+ const pv=G&&G.mpPvp&&G.over&&MP.pv&&MP.pv.res&&typeof h==='string'&&h.includes('<div class="res ')?MP.pv.res:null;if(pv)h=mpvResHtml(pv);
  const why=G&&G.mpInf&&G.over&&G.mpWhy&&typeof h==='string'&&h.includes('<div class="res lose">')?G.mpWhy:'';if(why)h=h.replace('>System failure</h2>','>Run over</h2><p id="mpWhy"></p>');
- const r=_m(h,b);if(why){const e=$('#mpWhy');if(e)e.textContent=why}return r}}
+ const r=_m(h,b);if(why){const e=$('#mpWhy');if(e)e.textContent=why}if(pv)mpvResFill(pv);return r}}
 {const _t=tDeploy;tDeploy=function(){let h=_t();const a=`data-act="deploy" data-arg="${MPSI}">Deploy</button>`;if(h.includes(a))h=h.replace(a,mpAllowed()?'data-act="mpOpen" id="mpCardB">Play together</button><span class="pill" style="color:#5dff9b">2 to 4 players</span>':'data-act="mpOpen" id="mpCardB">Turned off</button><span class="pill" style="color:var(--mu)">Parental Controls</span>');return h}}
-{const _s=startMission;startMission=function(si){if(+si===MPSI&&!MP.starting){mpOpen();return}if(MP.on&&!MP.starting)mpReset();return _s(si)}}
-{const _h=showHub;showHub=function(t){if(MP.on)mpReset();MP.view='';return _h(t)}}
+const mpvCls=on=>{const e=document.getElementById('s-game');if(e)e.classList.toggle('mpPv',!!on)};
+{const _s=startMission;startMission=function(si){if(+si===MPSI&&!MP.starting){mpOpen();return}if(MP.on&&!MP.starting)mpReset();mpvCls(0);return _s(si)}}
+{const _h=showHub;showHub=function(t){if(MP.on)mpReset();MP.view='';mpvCls(0);return _h(t)}}
 
 /* ---------- the mission ---------- */
 function mpBegin(){MP.st='play';MP.down=0;MP.downT=0;MP.menu=0;MP.solo=0;MP.sq=0;MP.pq=0;MP.eid=0;MP.bid=0;MP.maxE=0;MP.maxB=0;MP.pm=new Map();MP.ids=new Map();MP.gh=[];MP.kills=0;MP.kb=80;MP.kbT=performance.now();MP.bossW={};MP.sn=0;MP.sa=0;MP.pn=0;MP.tS=0;MP.tgT=0;MP.inter=0;MP.lag=0;MP.view='';
  MP.hostT=MP.t0=performance.now();MP.baseL=Math.max(1,Math.min(S.level,...MP.ro.map(p=>p.lvl)));MP.rem={};const now=performance.now();
  for(const p of MP.ro)if(p.slot!==MP.slot)MP.rem[p.slot]={slot:p.slot,p,x:WORLD/2,y:WORLD/2,tx:WORLD/2,ty:WORLD/2,face:1,mv:0,down:0,dash:0,hp:1,sn:-1,pn:-1,em:0,emote:null,q:0,last:now};
  for(const k in MP.links){MP.links[k].dm=new Map();MP.links[k].rx=now}
- MP.starting=1;try{startMission(MPSI)}finally{MP.starting=0}
+ /* a PvP match uses no XP Booster or Coin Magnet */
+ const ux=useXp,um=useMag;if(MP.pvp)useXp=useMag=false;MP.starting=1;try{startMission(MPSI)}finally{MP.starting=0;useXp=ux;useMag=um}
  if(!G||G.si!==MPSI){mpReset();return}
  G.df=null;dfTag();G.evT=1e9;G.ivT=1e9;G.hidden=null;
  MP.n0=MP.ro.length;MP.gone=0;MP.dead=0;MP.resc=0;MP.xT=0;if(MP.inf){G.mpInf=1;G.sec=Object.assign({},G.sec,{endless:1,waves:0});hud()}
  {let s=MP.seed|0||1;const r=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};G.decor=Array.from({length:80},()=>({x:r()*WORLD,y:r()*WORLD,r:16+r()*54,a:r()*TAU}))}
  const o=[[-70,-40],[70,-40],[-70,50],[70,50]][MP.slot]||[0,0];G.p.x+=o[0];G.p.y+=o[1];G.cam.x=G.p.x;G.cam.y=G.p.y;for(const k in MP.rem){const r=MP.rem[k],q=[[-70,-40],[70,-40],[-70,50],[70,50]][r.slot];r.x=r.tx=WORLD/2+q[0];r.y=r.ty=WORLD/2+q[1]}
- mpStat().n++;save();mpHudBuild();setTimeout(()=>{if(mpLive())banner('TEAM OF '+MP.ro.length,'#5dff9b')},1300)}
+ if(MP.pvp){mpvBegin();mpStat().pn++}else mpStat().n++;
+ save();mpHudBuild();if(G.mpPvp)banner('FIGHT','#ff6bd5');else setTimeout(()=>{if(mpLive())banner('TEAM OF '+MP.ro.length,'#5dff9b')},1300)}
 const mpCount=()=>Math.max(1,MP.ro.length);
 function mpAlive(){const a=[],now=performance.now();if(!MP.down)a.push(G.p);for(const k in MP.rem){const r=MP.rem[k];if(!r.down&&now-r.last<4000)a.push(r)}return a}
 function mpOthersAlive(){const now=performance.now();for(const k in MP.rem){const r=MP.rem[k];if(!r.down&&now-r.last<4000)return true}return false}
@@ -14474,11 +14500,11 @@ function mpEndRun(y,s){if(!mpLive()||G.over)return;if(G.mpInf){mpWhy(y,s);mpCast
 function mpLeft(){if(!mpLive()||!G.mpInf||G.over)return;MP.gone++;const lim=MP.n0>2?2:1;if(MP.gone<lim)toast('The run ends if one more player leaves.','#ffd166');else if(MP.role==='host')mpEndRun(2,-1)}
 function mpFinish(win){if(!mpLive()||G.over)return;MP.st='done';MP.down=0;MP.menu=0;if(win)mpStat().w++;mpHudClear();HD.pause.classList.remove('on');if(MP.solo)mpReset();endMission(!!win)}
 /* a guest whose host is gone keeps playing alone: its puppets become normal enemies. In Infinite mode the run ends instead. */
-function mpSolo(bye){if(!mpLive()||MP.role!=='guest')return;if(G.mpInf){mpWhy(bye?4:5);MP.solo=1;mpFinish(false);return}mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
+function mpSolo(bye){if(!mpLive()||MP.role!=='guest')return;if(G.mpPvp){MP.solo=1;mpvFinish(bye?4:5);return}if(G.mpInf){mpWhy(bye?4:5);MP.solo=1;mpFinish(false);return}mpNetClose();MP.role='host';MP.solo=1;MP.ro=MP.ro.filter(p=>p.slot===MP.slot);MP.rem={};let mx=0;
  for(const e of G.en.slice()){if(e.mid>mx)mx=e.mid;if(!e.pup)continue;e.pup=0;e.mpPend=0;e.tg=undefined;e.mpSpd=null;if(!e.boss){e.spd=e.mpSpd0||e.spd;e.noShoot=0}if(e.hp<=0)kill(e)}
  MP.eid=mx;MP.pm=new Map();G.spawnLeft=0;G.spawnT=.5;G.inter=0;G.vac=0;MP.inter=0;toast('The host left. You can finish the mission on your own.','#ffd166');mpHudBuild()}
-function mpMyState(){const p=G.p,em=G.emote?EMOTES.findIndex(e=>e.id===G.emote.id)+1:0;return [Math.round(p.x),Math.round(p.y),(p.moving?1:0)|(MP.down?2:0)|(p.dash>0?4:0)|(p.face>0?8:0),MP.down?(G.mpInf&&!MP.dead?Math.max(0,Math.min(MPDT,Math.ceil(MP.downT))):0):Math.max(1,Math.min(255,Math.ceil(p.hp/G.st.hp*255))),MP.sn,Math.round(MP.sa*100)/100,em,MP.pn]}
-function mpSetRem(r,s){if(!Array.isArray(s))return;const f=s[2]|0;r.tx=mpN(s[0],24,WORLD-24,r.tx);r.ty=mpN(s[1],24,WORLD-24,r.ty);r.mv=f&1;r.down=f&2?1:0;r.dash=f&4?1:0;r.face=f&8?1:-1;r.hp=mpN(s[3],0,255,255)/255;r.sa=mpN(s[5],-7,7,0);r.last=performance.now();r.dt=r.down?Math.round(mpN(s[3],0,MPDT,0)):0;if(!r.down)r.dnT=0;else if(!r.dnT)r.dnT=r.last;
+function mpMyState(){const p=G.p,em=G.emote?EMOTES.findIndex(e=>e.id===G.emote.id)+1:0,pv=G.mpPvp?MP.pv:null;return [Math.round(p.x),Math.round(p.y),(p.moving?1:0)|(MP.down?2:0)|(p.dash>0?4:0)|(p.face>0?8:0)|(pv&&p.inv>0?16:0),MP.down?(G.mpInf&&!MP.dead?Math.max(0,Math.min(MPDT,Math.ceil(MP.downT))):0):Math.max(1,Math.min(255,Math.ceil(p.hp/G.st.hp*255))),MP.sn,Math.round(MP.sa*100)/100,em,MP.pn].concat(pv?[pv.H,pv.B,pv.D]:[])}
+function mpSetRem(r,s){if(G.mpPvp){mpvSetRem(r,s);return}if(!Array.isArray(s))return;const f=s[2]|0;r.tx=mpN(s[0],24,WORLD-24,r.tx);r.ty=mpN(s[1],24,WORLD-24,r.ty);r.mv=f&1;r.down=f&2?1:0;r.dash=f&4?1:0;r.face=f&8?1:-1;r.hp=mpN(s[3],0,255,255)/255;r.sa=mpN(s[5],-7,7,0);r.last=performance.now();r.dt=r.down?Math.round(mpN(s[3],0,MPDT,0)):0;if(!r.down)r.dnT=0;else if(!r.dnT)r.dnT=r.last;
  const sn=s[4]&255,pn=s[7]&255,em=Math.round(mpN(s[6],0,EMOTES.length,0)),col=(POWERS[r.p.look.power]||POWERS.fire).col;
  if(r.sn>=0&&sn!==r.sn&&!r.down&&G.fx.length<420){const a=mpN(s[5],-7,7,0);line(r.x+Math.cos(a)*18,r.y-6+Math.sin(a)*18,r.x+Math.cos(a)*230,r.y-6+Math.sin(a)*230,col,.14,3)}r.sn=sn;
  if(r.pn>=0&&pn!==r.pn&&!r.down){ring(r.x,r.y,20,250,col,.6,10);ring(r.x,r.y,10,170,'#ffffff',.4,4)}r.pn=pn;
@@ -14524,7 +14550,7 @@ function mpOnSnap(m){const q=mpN(m.q,0,1e9,0);if(q<=MP.sq||G.over)return;MP.sq=q
  for(const e of[...MP.pm.values()])if(!seen.has(e.mid))mpPupGone(e);
  if(Array.isArray(m.b)){const cap=1.6*8*(1+.1*eLevel());for(const a of m.b.slice(0,100)){if(!Array.isArray(a))continue;const id=a[0];if(!Number.isInteger(id)||id<=MP.maxB)continue;MP.maxB=id;const x=mpN(a[1],-60,WORLD+60,null),y=mpN(a[2],-60,WORLD+60,null);if(x===null||y===null||G.eb.length>300)continue;
   G.eb.push({x,y,vx:mpN(a[3],-420,420,0),vy:mpN(a[4],-420,420,0),r:mpN(a[5],3,12,6),dmg:mpN(a[6],0,cap,0),life:4,col:typeof a[7]==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(a[7])?a[7]:'#ff4d6d',mid:id})}}
- if(Array.isArray(m.p))for(const a of m.p.slice(0,MPMAX)){if(!Array.isArray(a))continue;const r=MP.rem[a[0]];if(r)mpSetRem(r,a.slice(1))}}
+ if(Array.isArray(m.p))for(const a of m.p.slice(0,MPMAX)){if(!Array.isArray(a))continue;const r=Number.isInteger(a[0])?MP.rem[a[0]]:null;if(r)mpSetRem(r,a.slice(1))}}
 function mpPre(dt){const p=G.p;
  if(MP.down||MP.menu){for(const k in keys)keys[k]=0;joy.dx=joy.dy=0;aim.on=0}
  if(MP.down){p.hp=0;p.inv=Math.max(p.inv,.5);p.shield=0;G.shotT=Math.max(G.shotT,.5);G.spT=Math.max(G.spT,.3);p.dashCd=Math.max(p.dashCd,.3);G.dsT=Math.max(G.dsT,.3)}
@@ -14550,24 +14576,26 @@ function mpPost(dt){const p=G.p,now=performance.now(),k=1-Math.exp(-dt*14);G.slo
   if(G.mpInf)for(const i in MP.rem){const r=MP.rem[i];if(r.down&&r.dnT&&now-r.last<4000&&now-r.dnT>(MPDT+6)*1000){mpEndRun(1,r.slot);return}}}
  mpHudTick()}
 function mpDraw(c){for(const i in MP.rem){const r=MP.rem[i],pl=r.p,col=MPCOL[r.slot];if(!pl)continue;
-  c.save();c.globalAlpha=r.down?.35:1;let ok=0;if(pl.lookOk){try{drawHero(c,r.x,r.y,1,mpHeroOpt(pl.look,r));ok=1}catch(e){pl.lookOk=0}}
+  c.save();c.globalAlpha=r.down?.35:G.mpPvp&&r.prot&&Math.floor(G.t*10)%2?.5:1;let ok=0;if(pl.lookOk){try{drawHero(c,r.x,r.y,1,mpHeroOpt(pl.look,r));ok=1}catch(e){pl.lookOk=0}}
   if(!ok){c.fillStyle='#0b0f1a';c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(r.x,r.y,16,0,TAU);c.fill();c.stroke()}c.restore();
   c.save();c.strokeStyle=col;c.lineWidth=2;c.globalAlpha=.85;c.beginPath();c.ellipse(r.x,r.y+29,21,7,0,0,TAU);c.stroke();c.globalAlpha=1;
   c.font='700 12px Rajdhani, sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.8)';c.strokeText(pl.name,r.x,r.y-50);c.fillStyle=col;c.fillText(pl.name,r.x,r.y-50);
   c.fillStyle='rgba(0,0,0,.65)';c.fillRect(r.x-18,r.y-45,36,4);c.fillStyle=r.down?'#ff4d6d':col;c.fillRect(r.x-18,r.y-45,36*(r.down?1:r.hp),4);
   if(r.down){c.strokeStyle='#ff4d6d';c.lineWidth=4;c.beginPath();c.moveTo(r.x-11,r.y-15);c.lineTo(r.x+11,r.y+7);c.moveTo(r.x+11,r.y-15);c.lineTo(r.x-11,r.y+7);c.stroke()}c.restore();
+  if(G.mpPvp&&MP.pv.lead===r.slot)mpvStar(c,r.x,r.y-66);
   if(r.down&&G.mpInf){const nr=!MP.down&&Math.hypot(G.p.x-r.x,G.p.y-r.y)<MPRR;c.save();c.setLineDash([9,8]);c.lineWidth=3;c.strokeStyle=nr?'#5dff9b':'#ffd166';c.globalAlpha=.6+.3*Math.sin(G.t*7);c.beginPath();c.arc(r.x,r.y,MPRR,0,TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1;
    if(r.dt>0){c.font='900 22px Orbitron, sans-serif';c.textAlign='center';c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(r.dt,r.x,r.y-64);c.fillStyle=r.dt<=5?'#ff4d6d':'#ffd166';c.fillText(r.dt,r.x,r.y-64)}c.restore()}}
+ if(G.mpPvp)mpvDrawMe(c);
  if(MP.down&&G.mpInf&&!MP.dead){const p=G.p;c.save();c.setLineDash([9,8]);c.lineWidth=3;c.strokeStyle=MP.resc>0?'#5dff9b':'#ffd166';c.globalAlpha=.6+.3*Math.sin(G.t*7);c.beginPath();c.arc(p.x,p.y,MPRR,0,TAU);c.stroke();c.setLineDash([]);
   if(MP.resc>0){c.globalAlpha=1;c.lineWidth=5;c.strokeStyle='#5dff9b';c.beginPath();c.arc(p.x,p.y,MPRR,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,MP.resc/1.5));c.stroke()}c.restore()}}
 function mpArrows(){const c=cx;c.setTransform(DPR,0,0,DPR,0,0);for(const i in MP.rem){const r=MP.rem[i],bx=(r.x-G.cam.x)*ZOOM+W/2,by=(r.y-G.cam.y)*ZOOM+H/2;if(bx>=0&&bx<=W&&by>=0&&by<=H)continue;
   const a=Math.atan2(by-H/2,bx-W/2),ex=clamp(W/2+Math.cos(a)*W,26,W-26),ey=clamp(H/2+Math.sin(a)*H,96,H-26);c.save();c.translate(ex,ey);c.rotate(a);const sos=r.down&&G.mpInf;c.globalAlpha=sos?.65+.35*Math.sin(G.t*8):r.down?.5:.95;c.fillStyle=sos?'#ff4d6d':MPCOL[r.slot];c.beginPath();c.moveTo(13,0);c.lineTo(-7,-8);c.lineTo(-3,0);c.lineTo(-7,8);c.closePath();c.fill();c.restore()}}
 /* team panel: names go in with textContent only */
-function mpHudBuild(){mpHudClear();if(!mpLive())return;const t=document.createElement('div');t.id='mpTeam';for(const i in MP.rem){const r=MP.rem[i],row=document.createElement('div');row.className='mpt';row.style.setProperty('--c',MPCOL[r.slot]);
+function mpHudBuild(){mpHudClear();if(!mpLive())return;if(G.mpPvp){mpvHudBuild();return}const t=document.createElement('div');t.id='mpTeam';for(const i in MP.rem){const r=MP.rem[i],row=document.createElement('div');row.className='mpt';row.style.setProperty('--c',MPCOL[r.slot]);
   const b=document.createElement('b');b.setAttribute('translate','no');b.textContent=r.p?r.p.name:'';const bar=document.createElement('i'),f=document.createElement('u'),em=document.createElement('em');bar.appendChild(f);row.append(b,bar,em);r.el=row;r.elF=f;r.elS=em;r.shown=null;t.appendChild(row)}
  const hl=document.querySelector('#s-game .hud .hl');if(hl)hl.appendChild(t);const m=document.createElement('div');m.id='mpMsg';const hc=document.querySelector('#s-game .hud .hc');if(hc)hc.appendChild(m);MP.hudT=0;MP.msgTx=null;mpHudTick(1)}
-function mpHudClear(){for(const id of['mpTeam','mpMsg']){const e=document.getElementById(id);if(e)e.remove()}}
-function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0)<200)return;MP.hudT=now;
+function mpHudClear(){for(const id of['mpTeam','mpMsg','mpFeed']){const e=document.getElementById(id);if(e)e.remove()}}
+function mpHudTick(force){if(G&&G.mpPvp){mpvHudTick(force);return}const now=performance.now();if(!force&&now-(MP.hudT||0)<200)return;MP.hudT=now;
  for(const i in MP.rem){const r=MP.rem[i];if(!r.el)continue;const dn=r.down||now-r.last>=4000,cd=G.mpInf&&r.down&&r.dt>0?r.dt:0,key=(dn?'d'+cd:'u')+Math.round(r.hp*20);if(key===r.shown)continue;r.shown=key;r.el.classList.toggle('dn',!!dn);r.elF.style.width=(dn?100:Math.round(r.hp*100))+'%';const tx=dn?'DOWN'+(cd?' · '+cd:''):'';if(r.elS.textContent!==tx)r.elS.textContent=tx}
  const m=document.getElementById('mpMsg');if(!m)return;let tx='';if(MP.down)tx='YOU ARE DOWN'+(mpOthersAlive()?' · '+Math.max(1,Math.ceil(MP.downT)):'');else if(MP.lag&&MP.role==='guest')tx='Waiting for the host';else if(G.mpInf){for(const i in MP.rem){const r=MP.rem[i];if(r.down&&now-r.last<4000){tx='A teammate is down. Stand next to them.';break}}}
  if(MP.msgTx!==tx){MP.msgTx=tx;m.textContent=tx}m.classList.toggle('on',!!tx)}
@@ -14575,10 +14603,12 @@ function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0
 /* ---------- engine hooks: they only act inside a live team mission ---------- */
 {const _e=eLevel;eLevel=function(){return G&&G.sec.mp?Math.max(1,(MP.on&&MP.baseL||S.level)*.8)+(G.wave-1)*1.2+(G.mpInf&&G.wave>10?(G.wave-10)*.8:0):_e()}}
 /* the wave line shows an infinity mark in Infinite mode (drawn by CSS, so it adds no text to translate) */
-{const _h=hud;hud=function(){_h();const on=!!(G&&G.mpInf);if(HD.wave.classList.contains('mpI')!==on)HD.wave.classList.toggle('mpI',on)}}
+{const _h=hud;hud=function(){const pv=G&&G.mpPvp?MP.pv:null;if(pv)G.kills=pv.ko[MP.slot]|0;_h();const on=!!(G&&G.mpInf);if(HD.wave.classList.contains('mpI')!==on)HD.wave.classList.toggle('mpI',on);
+ if(pv){const t=Math.max(0,Math.ceil(pv.tm));HD.wave.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}}}
 /* Infinite mode keeps the normal mission's order of new enemy types in the first waves */
 {const _p=pool;pool=function(){if(!G||!G.mpInf)return _p();const s=G.sec;s.endless=0;try{return _p()}finally{s.endless=1}}}
 {const _n=nextWave;nextWave=function(){if(!mpLive())return _n();
+ if(MP.pvp&&MP.starting||G.mpPvp){G.wave=1;G.spawnLeft=1;G.spawnT=9;return}
  if(MP.role==='guest'){if(!G.wave){G.wave=1;G.bossOn=0;banner('WAVE 1',G.sec.col);sfx('wave');S.c.maxWave=Math.max(S.c.maxWave,1);hud()}G.spawnLeft=1;G.spawnT=9;return}
  _n();if(!G||G.over||!mpLive())return;G.spawnLeft=Math.max(1,Math.round(G.spawnLeft*(1+.6*(mpCount()-1))))}}
 {const _x=enemyExtra;enemyExtra=function(e){_x(e);if(mpLive()&&!e.boss){const m=1+.35*(mpCount()-1);e.hp*=m;e.max*=m}}}
@@ -14590,14 +14620,20 @@ function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0
 {const _k=kill;kill=function(e){if(mpLive()&&MP.role==='host'&&e&&!e.dead&&!e.boss){const ti=MPT.indexOf(e.type);if(ti>=0){if(!e.mid)e.mid=++MP.eid;MP.gh.push([e.mid,ti,Math.round(e.x),Math.round(e.y),0,4,performance.now()])}}
  if(mpLive()&&MP.role==='guest'&&e&&e.pup){if(!e.mpPend){e.mpPend=1;e.mpPt=performance.now();e.mpD+=e.max*.05}if(e.T&&e.T.bomb){e.frz=Math.max(e.frz,.8);e.mpD+=e.max*3}e.mpDt=G.t;return}return _k(e)}}
 {const _n=nearest;nearest=function(pt,range,skip){return mpLive()&&MP.down?null:_n(pt,range,skip)}}
-{const _f=fireShot;fireShot=function(tx,ty){if(mpLive()){MP.sn=(MP.sn+1)&255;MP.sa=Math.atan2(ty-G.p.y,tx-G.p.x)}return _f(tx,ty)}}
-{const _p=usePower;usePower=function(){if(!mpLive())return _p();if(MP.down)return;const t=G.spT;_p();if(G&&t<=0&&G.spT>0)MP.pn=(MP.pn+1)&255}}
-{const _r=repair;repair=function(){if(mpLive()&&MP.down)return;return _r()}}
-{const _u=update;update=function(dt){if(!mpLive())return _u(dt);mpPre(dt);_u(dt);if(mpLive()&&!G.over)mpPost(dt)}}
+{const _f=fireShot;fireShot=function(tx,ty){if(mpLive()&&G.mpPvp)return;if(mpLive()){MP.sn=(MP.sn+1)&255;MP.sa=Math.atan2(ty-G.p.y,tx-G.p.x)}return _f(tx,ty)}}
+{const _p=usePower;usePower=function(){if(!mpLive())return _p();if(G.mpPvp){mpvPower();return}if(MP.down)return;const t=G.spT;_p();if(G&&t<=0&&G.spT>0)MP.pn=(MP.pn+1)&255}}
+{const _r=repair;repair=function(){if(mpLive()&&(MP.down||G.mpPvp))return;return _r()}}
+{const _d=dash;dash=function(){if(mpLive()&&G.mpPvp){mpvDash();return}return _d()}}
+{const _e=evolve;evolve=function(){if(mpLive()&&G.mpPvp)return;return _e()}}
+{const _d=dualStrike;dualStrike=function(){if(mpLive()&&G.mpPvp)return;return _d()}}
+{const _d=damagePlayer;damagePlayer=function(d){if(G&&G.mpPvp)return;return _d(d)}}
+{const _x=expRenderUnder;expRenderUnder=function(c){if(G&&G.mpPvp&&MP.pv)mpvFloor(c);return _x(c)}}
+{const _u=update;update=function(dt){if(!mpLive())return _u(dt);if(G.mpPvp){mpvPre(dt);_u(dt);if(mpLive()&&!G.over)mpvPost(dt);return}mpPre(dt);_u(dt);if(mpLive()&&!G.over)mpPost(dt)}}
 {const _r=render;render=function(){_r();if(mpLive())mpArrows()}}
 {const _c=cpRender;cpRender=function(c){_c(c);if(mpLive())mpDraw(c)}}
 {const _e=endMission;endMission=function(win,abort){if(!mpLive()||G.over)return _e(win,abort);
- if(abort){MP.st='done';mpHudClear();mpReset();return _e(win,abort)}
+ if(abort){if(G.mpPvp)MP.pv.res=mpvResult(0,1);MP.st='done';mpHudClear();mpReset();return _e(win,abort)}
+ if(G.mpPvp)return;
  if(win){if(MP.role==='guest')return;mpCast(mpSnap(performance.now()));mpCast({t:'end',w:1});mpFinish(true);return}
  if(MP.down)return;if(mpOthersAlive()){mpGoDown();return}
  if(MP.role==='host'){mpEndRun(3,-1);return}
@@ -14606,10 +14642,152 @@ function mpHudTick(force){const now=performance.now();if(!force&&now-(MP.hudT||0
 {const _p=pause;pause=function(){const h=HD.pause.querySelector('h2');let n=$('#mpPNote');
  let r=$('#mpPRule');if(!mpLive()||G.over){if(h&&MP.pTxt){h.textContent='Paused';MP.pTxt=0}if(n)n.style.display='none';if(r)r.style.display='none';return _p()}
  if(HD.pause.classList.contains('on')){resume();return}
- if(!n){n=document.createElement('p');n.id='mpPNote';n.textContent='The fight goes on while this menu is open.';if(h)h.after(n)}n.style.display='block';if(h){h.textContent='Team menu';MP.pTxt=1}
- if(!r){r=document.createElement('div');r.id='mpPRule';n.after(r)}r.textContent='';if(G.mpInf)for(const t of[MP.n0>2?MPR4:MPR2].concat(MP.role==='host'?['If the host leaves, the run ends for everyone.']:[])){const d=document.createElement('p');d.textContent=t;r.appendChild(d)}r.style.display=G.mpInf?'block':'none';
+ if(!n){n=document.createElement('p');n.id='mpPNote';n.textContent='The fight goes on while this menu is open.';if(h)h.after(n)}n.style.display='block';if(h){h.textContent=G.mpPvp?'Match menu':'Team menu';MP.pTxt=1}
+ if(!r){r=document.createElement('div');r.id='mpPRule';n.after(r)}r.textContent='';const rl=G.mpPvp?[MPVR1,MPVRL].concat(MP.role==='host'?[MPVRH]:[]):G.mpInf?[MP.n0>2?MPR4:MPR2].concat(MP.role==='host'?['If the host leaves, the run ends for everyone.']:[]):[];for(const t of rl){const d=document.createElement('p');d.textContent=t;r.appendChild(d)}r.style.display=rl.length?'block':'none';
  MP.menu=1;HD.pause.classList.add('on');pauseBtns();aim.on=0;joy.id=null;HD.joy.style.display='none';for(const k in keys)keys[k]=0}}
 {const _r=resume;resume=function(){MP.menu=0;return _r()}}
+
+/* ---------- PvP: every player for themselves ---------- */
+const mpvArr=v=>{const o=[0,0,0,0];if(Array.isArray(v))for(let i=0;i<MPMAX;i++)o[i]=Math.floor(mpN(v[i],0,1e6,0));return o};
+const mpvSum=a=>a[0]+a[1]+a[2]+a[3];
+function mpvLos(x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy||1;for(const q of MPVPIL){const t=clamp(((q[0]-x1)*dx+(q[1]-y1)*dy)/l2,0,1),ex=x1+dx*t-q[0],ey=y1+dy*t-q[1];if(ex*ex+ey*ey<(q[2]+5)**2)return false}return true}
+/* the standard kit replaces everything a save would bring into a mission */
+function mpvBegin(){const p=G.p,now=performance.now();G.mpPvp=1;G.sec=Object.assign({},G.sec,{name:'PvP Arena',col:'#ff6bd5',fl:'#0d0814',waves:1,endless:0});G.wave=1;G.spawnLeft=1;G.spawnT=9;
+ Object.assign(G.st,MPVST);G.hands=[];G.mounted=[];G.cps=[];G.drs=[];G.wep=null;G.treas=[];G.kk={};G.boostXp=0;G.boostCoin=0;G.en=[];G.eb=[];
+ HD.hc.innerHTML='';HD.dash.style.display='';HD.sec.textContent=G.sec.name;mpvCls(1);
+ MP.pv={hp:MPVHP,ko:[0,0,0,0],dd:[0,0,0,0],H:[0,0,0,0],B:[0,0,0,0],D:[0,0,0,0],pl:MP.ro.map(q=>({slot:q.slot,name:q.name})),gone:{},t0:now,tm:MPVTIME,fAt:now+2500,pAt:0,dAt:0,dshT:0,respAt:0,px:0,py:0,dsh:0,
+  fe:[],fq:0,fs:0,feK:-1,feV:0,feT:0,feN:0,feS:-1,dS:{},lead:-1,rowEl:null,res:null};
+ const sp=MPVSP[MP.slot]||MPVSP[0];p.x=sp[0];p.y=sp[1];p.hp=MPVHP;p.inv=2.5;p.shield=0;G.cam.x=p.x;G.cam.y=p.y;
+ for(const k in MP.rem){const r=MP.rem[k],q=MPVSP[r.slot]||MPVSP[0];Object.assign(r,{x:q[0],y:q[1],tx:q[0],ty:q[1],hS:0,bS:0,tok:3,btok:1,tokT:now,mvB:260,vx:0,vy:0,H:[0,0,0,0],B:[0,0,0,0],prot:1,got:0,hp:1,dnT:0})}
+ hud()}
+function mpvPre(dt){const p=G.p,pv=MP.pv,now=performance.now();Object.assign(G.st,MPVST);G.spT=Math.max(0,(pv.pAt-now)/1000);p.dashCd=Math.max(0,(pv.dAt-now)/1000);
+ mpPre(dt);G.spawnLeft=1;G.spawnT=9;G.inter=0;G.shotT=9;G.dsT=Math.max(G.dsT,1);p.shield=0;p.chill=0;G.bliz=0;
+ if(G.en.length)G.en=[];if(G.eb.length)G.eb=[];if(G.orbs.length)G.orbs=[];if(G.hands.length)G.hands=[];if(G.mounted.length)G.mounted=[];if(G.cps&&G.cps.length)G.cps=[];if(G.drs&&G.drs.length)G.drs=[];
+ if(!MP.down)p.hp=pv.hp;pv.px=p.x;pv.py=p.y;pv.dsh=p.dash>0;if(pv.dsh)pv.dshT=now}
+function mpvPost(dt){dt=Math.max(0,dt);const p=G.p,pv=MP.pv,now=performance.now(),k=1-Math.exp(-dt*14),A=MPVA;G.slowT=0;Object.assign(G.st,MPVST);p.shield=0;
+ /* own movement: the standard speed only, inside the walls, around the pillars */
+ if(MP.down){p.x=pv.px;p.y=pv.py;p.hp=0}
+ else{const dx=p.x-pv.px,dy=p.y-pv.py,d=Math.hypot(dx,dy),mx=Math.max(0,MPVSPD*(pv.dsh?3.4:1)*dt*1.02+.5);if(d>mx&&d>0){p.x=pv.px+dx/d*mx;p.y=pv.py+dy/d*mx}p.hp=pv.hp}
+ p.x=clamp(p.x,A.x0+18,A.x1-18);p.y=clamp(p.y,A.y0+18,A.y1-18);
+ for(const q of MPVPIL){const dx=p.x-q[0],dy=p.y-q[1],d=Math.hypot(dx,dy),m=q[2]+16;if(d<m){if(d<.01)p.x=q[0]+m;else{p.x=q[0]+dx/d*m;p.y=q[1]+dy/d*m}}}
+ for(const i in MP.rem){const r=MP.rem[i],ox=r.x,oy=r.y;r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;if(dt>0){const f=Math.min(1,dt*8);r.vx+=(clamp((r.x-ox)/dt,-800,800)-r.vx)*f;r.vy+=(clamp((r.y-oy)/dt,-800,800)-r.vy)*f}if(r.emote&&(r.emote.k+=dt/1.6)>=1)r.emote=null}
+ if(MP.down){if(now>=pv.respAt)mpvRespawn()}
+ else if(now>=pv.fAt){const a=mpvAim();if(a!==null){pv.fAt=now+MPVFIRE*1000;mpvFire(a)}}
+ mpvBolts(now);
+ if(MP.role==='guest'){const L=MP.links.h,gap=L&&L.mode===2?140:66;if(L&&now-MP.tS>=gap){MP.tS=now;mpSend(L,{t:'p',q:++MP.pq,s:mpMyState()},1)}
+  if(now-MP.hostT>10000){mpSolo();return}else if(now-MP.hostT>3000)MP.lag=1}
+ else{pv.tm=MPVTIME-(now-pv.t0)/1000;if(pv.tm<=0){pv.tm=0;mpvEnd(2);return}
+  const fast=now-MP.tS>=66,slow=now-(MP.tR||0)>=150;if(fast||slow){const s=mpvSnap(now);for(const i in MP.links){const L=MP.links[i];if(L.slot<0)continue;if(L.mode===1&&fast)mpSend(L,s,1);else if(L.mode===2&&slow)mpSend(L,s,1)}if(fast)MP.tS=now;if(slow)MP.tR=now}}
+ mpvHudTick()}
+/* the standard blaster: aims itself at the nearest opponent in range and in sight, or where the mouse is held */
+function mpvAim(){const p=G.p,now=performance.now();if(aim.on)return Math.atan2(G.cam.y+(aim.y-H/2)/ZOOM-p.y+6,G.cam.x+(aim.x-W/2)/ZOOM-p.x);
+ let b=null,bd=MPVRNG*MPVRNG;for(const i in MP.rem){const r=MP.rem[i];if(r.down||r.prot||now-r.last>=4000)continue;const d=(r.x-p.x)**2+(r.y-p.y)**2;if(d<bd&&mpvLos(p.x,p.y,r.x,r.y)){bd=d;b=r}}
+ if(!b)return null;const t=Math.sqrt(bd)/MPVBSPD*.9;return Math.atan2(b.y+b.vy*t-p.y,b.x+b.vx*t-p.x)}
+function mpvBolt(slot,x,y,a,pw){if(G.pb.length>160)return;G.pb.push({kind:'mpv',mpv:slot,x:x+Math.cos(a)*16,y:y-6+Math.sin(a)*16,vx:Math.cos(a)*MPVBSPD,vy:Math.sin(a)*MPVBSPD,r:5,col:MPCOL[slot]||'#ffffff',core:((POWERS[pw]||POWERS.fire).b||{}).core||'#ffffff',long:1.7,life:MPVRNG/MPVBSPD,dmg:0,pierce:0,hit:new Set()})}
+function mpvFire(a){const p=G.p;MP.sn=(MP.sn+1)&255;MP.sa=a;mpvBolt(MP.slot,p.x,p.y,a,S.power);if(Math.abs(Math.cos(a))>.15)p.face=Math.cos(a)>0?1:-1;sfx('shoot')}
+/* a bolt of mine that touches an opponent on my screen is a hit I claim; bolts of other players are only drawn here */
+function mpvBolts(now){const p=G.p,pv=MP.pv,A=MPVA;let gone=0;
+ for(const b of G.pb){if(b.mpv===undefined){b.dead=1;gone=1;continue}if(b.dead)continue;
+  let wall=b.x<A.x0||b.x>A.x1||b.y<A.y0||b.y>A.y1;if(!wall)for(const q of MPVPIL)if((b.x-q[0])**2+(b.y-q[1])**2<(q[2]+b.r)**2){wall=1;break}
+  if(wall){b.dead=1;gone=1;if(G.fx.length<400)emit(b.x,b.y,b.col,3,90,.2,2);continue}
+  if(b.mpv===MP.slot){for(const i in MP.rem){const r=MP.rem[i];if(r.down||r.prot||r.dash||now-r.last>=4000)continue;if((b.x-r.x)**2+(b.y-r.y+6)**2<529){b.dead=1;gone=1;pv.H[r.slot]++;if(G.fx.length<400)emit(b.x,b.y,b.col,5,150,.25,2.5);sfx('hit');break}}}
+  else if(!MP.down&&p.inv<=0&&p.dash<=0&&(b.x-p.x)**2+(b.y-p.y+6)**2<529){b.dead=1;gone=1}
+  else for(const i in MP.rem){const r=MP.rem[i];if(r.slot===b.mpv||r.down||r.prot||r.dash)continue;if((b.x-r.x)**2+(b.y-r.y+6)**2<529){b.dead=1;gone=1;if(G.fx.length<400)emit(b.x,b.y,b.col,4,120,.2,2);break}}}
+ if(gone)G.pb=G.pb.filter(b=>!b.dead)}
+function mpvPower(){if(!G||G.over||MP.down)return;const p=G.p,pv=MP.pv,now=performance.now();if(now<pv.pAt){sfx('err');return}pv.pAt=now+MPVPCD*1000;G.spT=MPVPCD;MP.pn=(MP.pn+1)&255;
+ const col=MPCOL[MP.slot];ring(p.x,p.y,20,MPVBR,col,.5,10);ring(p.x,p.y,10,MPVBR*.7,'#ffffff',.35,4);emit(p.x,p.y,(POWERS[S.power]||POWERS.fire).col,30,320,.6,3);sfx('power');G.shake=Math.max(G.shake,8);
+ for(const i in MP.rem){const r=MP.rem[i];if(r.down||r.prot||r.dash||now-r.last>=4000)continue;if(Math.hypot(r.x-p.x,r.y-p.y)<MPVBR+14){pv.B[r.slot]++;if(G.fx.length<400)emit(r.x,r.y-6,col,8,180,.3,3)}}hud()}
+function mpvDash(){if(!G||G.over||MP.down)return;const p=G.p,pv=MP.pv,now=performance.now();if(now<pv.dAt||p.dash>0)return;pv.dAt=now+MPVDCD*1000;p.dash=.2;p.dashCd=MPVDCD;p.dashHit=new Set();sfx('dash');ring(p.x,p.y,10,50,'#ffffff',.25,3)}
+/* hits another player claims on me. My device takes its own fixed damage, and only when the claim is possible:
+   the attacker is close enough on my screen, and no faster than the blaster (a bucket of 3, one more every 0.4 s) or the burst (one every 8 s) */
+function mpvTake(r,n,burst,now){const p=G.p,pv=MP.pv,el=Math.max(0,(now-r.tokT)/1000);r.tokT=now;r.tok=Math.min(3,r.tok+el/MPVFIRE);r.btok=Math.min(1,r.btok+el/(MPVPCD-1));
+ if(G.over||MP.down||p.inv>0||p.dash>0||now-pv.dshT<250||r.down&&now-r.dnT>1200)return;const d=Math.hypot(r.x-p.x,r.y-p.y);
+ if(burst){if(r.btok<1||d>MPVBR+110)return;r.btok-=1;mpvHurt(MPVBDMG,r.slot)}
+ else{if(d>MPVRNG+220)return;const k=Math.min(n,Math.floor(r.tok));if(k<1)return;r.tok-=k;mpvHurt(k*MPVDMG,r.slot)}}
+function mpvHurt(d,by){const p=G.p,pv=MP.pv;if(MP.down||G.over)return;pv.hp=Math.max(0,pv.hp-d);p.hp=pv.hp;floater(p.x,p.y-30,'-'+d,'#ff4d6d',0);sfx('hurt');G.shake=Math.max(G.shake,d>20?10:5);if(G.fx.length<400)emit(p.x,p.y-6,MPCOL[by]||'#ff4d6d',6,160,.3,2.5);if(pv.hp<=0)mpvKO(by);else hud()}
+function mpvKO(by){const p=G.p,pv=MP.pv;MP.down=1;pv.hp=0;p.hp=0;p.inv=1;p.dash=0;pv.respAt=performance.now()+MPVRESP*1000;if(Number.isInteger(by)&&by>=0&&by<MPMAX&&by!==MP.slot)pv.D[by]++;
+ aim.on=0;banner('KNOCKED OUT','#ff4d6d');sfx('boom');ring(p.x,p.y,8,110,'#ff4d6d',.5,6);emit(p.x,p.y,MPCOL[MP.slot],40,300,.8,4);G.shake=Math.max(G.shake,14);hud();
+ if(MP.role==='host')mpvScore(by,MP.slot);mpvHudTick(1)}
+function mpvRespawn(){const p=G.p,pv=MP.pv;let best=MPVSP[MP.slot]||MPVSP[0],bd=-1;for(const q of MPVSP){let m=1e9;for(const i in MP.rem){const r=MP.rem[i];if(r.down)continue;m=Math.min(m,Math.hypot(r.tx-q[0],r.ty-q[1]))}if(m>bd){bd=m;best=q}}
+ p.x=best[0];p.y=best[1];G.cam.x=p.x;G.cam.y=p.y;pv.hp=MPVHP;p.hp=MPVHP;MP.down=0;p.inv=1.5;p.dash=0;pv.fAt=performance.now()+500;ring(p.x,p.y,10,120,'#5dff9b',.5,6);sfx('heal');hud();mpvHudTick(1)}
+/* another player's state. Positions stay in the arena and cannot move faster than the standard kit allows (a budget that refills at
+   330 a second), except for the jump to a spawn point after at least 2 seconds knocked out. */
+function mpvSetRem(r,s){if(!Array.isArray(s)||!MP.pv)return;const now=performance.now(),A=MPVA,f=s[2]|0,dn=f&2?1:0,el=Math.min(4,Math.max(0,(now-r.last)/1000));
+ let x=mpN(s[0],A.x0+18,A.x1-18,r.tx),y=mpN(s[1],A.y0+18,A.y1-18,r.ty);
+ if(r.got&&!(r.down&&!dn&&r.dnT&&now-r.dnT>=2000)){r.mvB=Math.min(260+330*el,r.mvB+330*el);const dx=x-r.tx,dy=y-r.ty,d=Math.hypot(dx,dy);if(d>r.mvB){x=r.tx+dx/d*r.mvB;y=r.ty+dy/d*r.mvB;r.mvB=0}else r.mvB-=d}
+ else{r.x=x;r.y=y;r.mvB=260;r.vx=r.vy=0}
+ r.got=1;r.tx=x;r.ty=y;r.mv=f&1;r.dash=f&4?1:0;r.face=f&8?1:-1;r.prot=f&16?1:0;r.hp=mpN(s[3],0,255,255)/255;r.sa=mpN(s[5],-7,7,0);r.last=now;r.dt=0;
+ const col=MPCOL[r.slot];
+ if(dn&&!r.down){r.dnT=now;if(G.fx.length<400){ring(r.x,r.y,8,100,'#ff4d6d',.45,5);emit(r.x,r.y,col,26,260,.7,3)}}else if(!dn&&r.down&&G.fx.length<400)ring(r.x,r.y,10,110,'#5dff9b',.45,5);
+ r.down=dn;if(!dn)r.dnT=0;
+ const sn=s[4]&255,pn=s[7]&255,em=Math.round(mpN(s[6],0,EMOTES.length,0));
+ if(r.sn>=0&&sn!==r.sn&&!dn){const n=Math.min(2,(sn-r.sn)&255);for(let i=0;i<n;i++)mpvBolt(r.slot,r.x,r.y,r.sa,r.p&&r.p.look.power)}r.sn=sn;
+ if(r.pn>=0&&pn!==r.pn&&!dn&&G.fx.length<400){ring(r.x,r.y,20,MPVBR,col,.5,10);ring(r.x,r.y,10,MPVBR*.7,'#ffffff',.35,4)}r.pn=pn;
+ if(em!==r.em){r.em=em;r.emote=em?{id:EMOTES[em-1].id,k:0}:null}
+ const Hh=mpvArr(s[8]),Bb=mpvArr(s[9]);r.H=Hh;r.B=Bb;
+ if(Hh[MP.slot]>r.hS){const n=Hh[MP.slot]-r.hS;r.hS=Hh[MP.slot];mpvTake(r,n,0,now)}
+ if(Bb[MP.slot]>r.bS){const n=Bb[MP.slot]-r.bS;r.bS=Bb[MP.slot];mpvTake(r,n,1,now)}
+ if(MP.role==='host'&&mpLive()&&!G.over)mpvDeaths(r.slot,mpvArr(s[10]),now)}
+/* host: the score. A knocked-out player reports who knocked them out; at most one knockout every 2.5 s is counted per player. */
+function mpvScore(k,v){const pv=MP.pv;if(!pv||G.over||!mpLive())return;const ok=k!==v&&pv.pl.some(q=>q.slot===k);if(ok)pv.ko[k]++;pv.dd[v]++;pv.fe.push([++pv.fq,ok?k:-1,v]);if(pv.fe.length>4)pv.fe.shift();mpvFeed(ok?k:-1,v);mpvHudTick(1);if(ok&&pv.ko[k]>=MPVKO)mpvEnd(1)}
+function mpvDeaths(v,D,now){const pv=MP.pv,o=pv.dS[v]||(pv.dS[v]={c:[0,0,0,0],tok:2,t:now});o.tok=Math.min(2,o.tok+(now-o.t)/2500);o.t=now;
+ for(let i=0;i<MPMAX;i++){let n=D[i]-o.c[i];if(n<=0)continue;o.c[i]=D[i];if(i===v)continue;while(n-->0&&o.tok>=1&&mpLive()&&!G.over){o.tok--;mpvScore(i,v)}}}
+function mpvFeed(k,v){const pv=MP.pv;pv.feK=k;pv.feV=v;pv.feT=performance.now();pv.feN++;if(k===MP.slot&&G&&!G.over){floater(G.p.x,G.p.y-52,'+1 KO','#ffd166',1);sfx('lvl')}}
+function mpvSnap(now){const pv=MP.pv,pl=[[MP.slot].concat(mpMyState().slice(0,10))];
+ for(const i in MP.rem){const r=MP.rem[i],st=now-r.last>=4000;pl.push([r.slot,Math.round(r.tx),Math.round(r.ty),(r.mv?1:0)|(r.down||st?2:0)|(r.dash?4:0)|(r.face>0?8:0)|(r.prot?16:0),st?0:Math.round(r.hp*255),r.sn<0?0:r.sn,r.sa||0,r.em,r.pn<0?0:r.pn,r.H,r.B])}
+ return {t:'s',q:++MP.sq,w:1,pv:1,p:pl,k:pv.ko,d:pv.dd,tm:Math.max(0,Math.ceil(pv.tm)),fe:pv.fe}}
+/* guest: the host's numbers are clamped, only ever go up, and my own knockouts can never be more than the hits I landed */
+function mpvScoreIn(m){const pv=MP.pv,k=mpvArr(m.k),d=mpvArr(m.d);for(let i=0;i<MPMAX;i++){pv.ko[i]=Math.min(MPVKO,Math.max(pv.ko[i],k[i]));pv.dd[i]=Math.min(999,Math.max(pv.dd[i],d[i]))}
+ const c=mpvSum(pv.H)+mpvSum(pv.B);if(pv.ko[MP.slot]>c)pv.ko[MP.slot]=c}
+function mpvOnSnap(m){const q=mpN(m.q,0,1e9,0),pv=MP.pv;if(q<=MP.sq||G.over||!pv)return;MP.sq=q;MP.hostT=performance.now();MP.lag=0;
+ if(Array.isArray(m.p))for(const a of m.p.slice(0,MPMAX)){if(!Array.isArray(a))continue;const r=Number.isInteger(a[0])?MP.rem[a[0]]:null;if(r)mpvSetRem(r,a.slice(1));if(G.over)return}
+ mpvScoreIn(m);pv.tm=mpN(m.tm,0,MPVTIME,pv.tm);
+ if(Array.isArray(m.fe))for(const e of m.fe.slice(0,4)){if(!Array.isArray(e))continue;const s=mpN(e[0],0,1e6,0);if(s<=pv.fs)continue;pv.fs=s;mpvFeed(Math.round(mpN(e[1],-1,MPMAX-1,-1)),Math.round(mpN(e[2],0,MPMAX-1,0)))}}
+/* how a match ends: 1 a player reached the knockouts, 2 time is up, 3 the other players left, 4 the host left, 5 the host's connection was lost */
+function mpvGone(){if(!mpLive()||!G.mpPvp||G.over||MP.role!=='host')return;const pv=MP.pv;if(pv.pl.filter(q=>!pv.gone[q.slot]).length<2)mpvEnd(3);else mpvHudTick(1)}
+function mpvEnd(y){if(!mpLive()||G.over||!G.mpPvp)return;const pv=MP.pv;mpCast(mpvSnap(performance.now()));mpCast({t:'end',pv:1,y,k:pv.ko,d:pv.dd,g:Object.keys(pv.gone).map(Number)});mpvFinish(y)}
+function mpvEndIn(m){const pv=MP.pv;mpvScoreIn(m);if(Array.isArray(m.g))for(const g of m.g.slice(0,MPMAX))if(Number.isInteger(g)&&g>=0&&g<MPMAX&&g!==MP.slot)pv.gone[g]=1;mpvFinish(Math.round(mpN(m.y,1,3,3)))}
+function mpvResult(y,left){const pv=MP.pv,rows=pv.pl.map(q=>({slot:q.slot,name:q.name,ko:pv.ko[q.slot]|0,dd:pv.dd[q.slot]|0,gone:pv.gone[q.slot]||left&&q.slot===MP.slot?1:0,me:q.slot===MP.slot?1:0}));
+ rows.sort((a,b)=>a.gone-b.gone||b.ko-a.ko||a.dd-b.dd||a.slot-b.slot);rows.forEach((r,i)=>{const q=rows[i-1];r.pl=q&&q.gone===r.gone&&q.ko===r.ko&&q.dd===r.dd?q.pl:i+1});
+ const me=rows.find(r=>r.me)||rows[0];return {y,left:left?1:0,rows,place:me.pl,tie:rows.filter(r=>r.pl===me.pl).length,coins:0,win:0,draw:0}}
+/* the reward is worked out here, on this device: coins only, the one-wave bonus of a solo endless run (25 x (1 + level / 20)),
+   doubled for the only winner of a full match, and only for the first MPVPAY matches of the day */
+function mpvDay(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
+function mpvPay(win){const s=mpStat(),d=mpvDay();if(d>s.pd){s.pd=d;s.pc=0}else if(d<s.pd)s.pd=d;if(s.pc>=MPVPAY)return 0;s.pc++;return Math.round(25*(1+S.level/20))*(win?2:1)}
+function mpvFinish(y){if(!mpLive()||G.over||!G.mpPvp)return;const pv=MP.pv,now=performance.now(),full=y===1?Math.max(...pv.ko)>=MPVKO:y===2?now-pv.t0>=(MPVTIME-8)*1000:false;if(y<3&&!full)y=0;
+ const R=mpvResult(y,0);R.win=full&&R.place===1&&R.tie===1?1:0;R.draw=full&&R.place===1&&R.tie>1?1:0;if(R.win)mpStat().pw++;R.coins=mpvPay(R.win);pv.res=R;
+ MP.st='done';MP.down=0;MP.menu=0;mpHudClear();HD.pause.classList.remove('on');if(MP.solo)mpReset();
+ if(R.coins){S.coins+=R.coins;S.c.coinsEarned+=R.coins;G.coins+=R.coins}
+ const sf=S.set.sfx;S.set.sfx=0;try{endMission(false)}finally{S.set.sfx=sf}save();
+ banner(R.win?'YOU WIN':'MATCH OVER',R.win?'#5dff9b':'#ffd166');sfx(R.win?'win':'lose')}
+/* results: names go in with textContent only */
+function mpvResHtml(R){const T=R.left?'You left the match':R.win?'You won!':R.draw?'Draw':'Match over';
+ return `<div class="res ${R.win?'win':'lose'}"><h2 class="h2">${T}</h2><p id="mpWhy" style="display:none"></p><p class="sub" id="mpvPay">${R.left?MPVRL:R.coins?'PvP reward: '+fmt(R.coins)+' coins':'No reward this time. Only 5 PvP matches a day pay coins.'}</p>
+ <div class="card" style="margin-top:12px"><div class="mlist" id="mpvRes">${R.rows.map(r=>`<div class="irow mprow" style="--c:${MPCOL[r.slot]}"><span class="mpvPl" translate="no">${r.pl}</span><i class="mpdot"></i><div><b translate="no" data-pn="${r.slot}"></b><div class="sub">${[r.me?'You':'',r.gone?'Left':''].filter(Boolean).join(' · ')}</div></div><span class="pill">${r.ko} KO</span></div>`).join('')}</div></div>
+ <div class="card"><div class="hstats rec"><div><span>Coins gained</span><b>${fmt(R.coins||0)}</b></div></div></div></div>`}
+function mpvResFill(R){for(const el of MOD.querySelectorAll('[data-pn]')){const r=R.rows.find(q=>q.slot===+el.dataset.pn);el.textContent=r?r.name:''}
+ const e=$('#mpWhy'),y=R.y,top=R.rows[0],tx=R.left?'':y===1?(top.me?'You reached 5 knockouts.':top.name+' reached 5 knockouts.'):y===2?'Time is up.':y===3?'The other players left the match.':y===4?'The host left the match.':y===5?'The connection to the host was lost.':'';if(e&&tx){e.textContent=tx;e.style.display=''}}
+/* scoreboard, knockout line and messages */
+function mpvHudBuild(){const pv=MP.pv;if(!pv)return;const t=document.createElement('div');t.id='mpTeam';t.className='pv';pv.rowEl={};
+ for(const q of pv.pl){const row=document.createElement('div'),b=document.createElement('b'),n=document.createElement('span');row.className='mpt'+(q.slot===MP.slot?' me':'');row.style.setProperty('--c',MPCOL[q.slot]);b.setAttribute('translate','no');b.textContent=q.name;n.setAttribute('translate','no');row.append(b,n);pv.rowEl[q.slot]={row,n,k:''};t.appendChild(row)}
+ const hl=document.querySelector('#s-game .hud .hl');if(hl)hl.appendChild(t);const hc=document.querySelector('#s-game .hud .hc');
+ if(hc){const m=document.createElement('div');m.id='mpMsg';const f=document.createElement('div');f.id='mpFeed';f.setAttribute('translate','no');hc.append(m,f)}MP.hudT=0;MP.msgTx=null;pv.feS=-1;mpvHudTick(1)}
+function mpvHudTick(force){const now=performance.now(),pv=MP.pv;if(!pv||!pv.rowEl||!G||G.over)return;if(!force&&now-(MP.hudT||0)<200)return;MP.hudT=now;
+ const rows=mpvResult(0,0).rows;pv.lead=rows[0]&&rows[0].ko>0&&!rows[0].gone&&(!rows[1]||rows[1].pl!==1)?rows[0].slot:-1;
+ rows.forEach((r,i)=>{const e=pv.rowEl[r.slot];if(!e)return;const key=i+'|'+r.ko+'|'+r.gone+'|'+(pv.lead===r.slot);if(key===e.k)return;e.k=key;e.n.textContent=r.ko+' / '+MPVKO;e.row.classList.toggle('gn',!!r.gone);e.row.classList.toggle('ld',pv.lead===r.slot);e.row.style.order=i});
+ const m=document.getElementById('mpMsg');if(m){let tx='';if(MP.down)tx='KNOCKED OUT · '+Math.max(1,Math.ceil((pv.respAt-now)/1000));else if(MP.lag&&MP.role==='guest')tx='Waiting for the host';if(MP.msgTx!==tx){MP.msgTx=tx;m.textContent=tx}m.classList.toggle('on',!!tx)}
+ const f=document.getElementById('mpFeed');if(f){const on=pv.feT&&now-pv.feT<3500;if(on&&pv.feS!==pv.feN){pv.feS=pv.feN;f.textContent='';const nm=s=>{const q=pv.pl.find(x=>x.slot===s),b=document.createElement('b');b.textContent=q?q.name:'';b.style.color=MPCOL[s]||'#fff';return b};
+   if(pv.feK>=0){const i=document.createElement('i');i.textContent='KO';f.append(nm(pv.feK),i,nm(pv.feV))}else f.append(nm(pv.feV))}f.classList.toggle('on',!!on)}}
+/* the arena: walls, pillars and the spawn pads, drawn under the pilots */
+function mpvFloor(c){const A=MPVA,col=G.sec.col;c.save();c.fillStyle='rgba(2,3,8,.74)';c.fillRect(0,0,WORLD,A.y0);c.fillRect(0,A.y1,WORLD,WORLD-A.y1);c.fillRect(0,A.y0,A.x0,A.y1-A.y0);c.fillRect(A.x1,A.y0,WORLD-A.x1,A.y1-A.y0);
+ c.shadowColor=col;c.shadowBlur=16;c.strokeStyle=col;c.lineWidth=5;c.strokeRect(A.x0,A.y0,A.x1-A.x0,A.y1-A.y0);c.shadowBlur=0;
+ c.lineWidth=3;c.globalAlpha=.4;for(const q of MP.pv.pl){const s=MPVSP[q.slot];if(!s)continue;c.strokeStyle=MPCOL[q.slot];c.beginPath();c.arc(s[0],s[1],34,0,TAU);c.stroke()}c.globalAlpha=1;
+ for(const q of MPVPIL){c.fillStyle='#1a0f29';c.strokeStyle=col;c.lineWidth=3;c.beginPath();for(let i=0;i<8;i++){const a=i/8*TAU+.3927;c.lineTo(q[0]+Math.cos(a)*q[2],q[1]+Math.sin(a)*q[2])}c.closePath();c.fill();c.stroke();c.globalAlpha=.4;c.beginPath();c.arc(q[0],q[1],q[2]*.55,0,TAU);c.stroke();c.globalAlpha=1}
+ c.restore()}
+function mpvStar(c,x,y){c.save();c.fillStyle='#ffd166';c.strokeStyle='rgba(0,0,0,.8)';c.lineWidth=2;c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i/10*TAU,r=i%2?3.4:8;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath();c.stroke();c.fill();c.restore()}
+function mpvDrawMe(c){const p=G.p,pv=MP.pv;if(pv.lead===MP.slot&&!MP.down)mpvStar(c,p.x,p.y-58);
+ if(MP.down&&!G.over){c.save();c.strokeStyle='#ff4d6d';c.lineWidth=4;c.beginPath();c.moveTo(p.x-11,p.y-15);c.lineTo(p.x+11,p.y+7);c.moveTo(p.x+11,p.y-15);c.lineTo(p.x-11,p.y+7);c.stroke();
+  const n=Math.max(1,Math.ceil((pv.respAt-performance.now())/1000));c.font='900 22px Orbitron, sans-serif';c.textAlign='center';c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(n,p.x,p.y-52);c.fillStyle='#ffd166';c.fillText(n,p.x,p.y-52);c.restore()}}
 /* Multiplayer strings: MPK is the English source, one line per key. Each MPI18 block has one line per MPK line, in the same order (same rule as I18K/I18T). */
 const MPK=`Play one mission as a team with 2 to 4 friends online. Each player uses their own phone or PC.
 Play together
@@ -14697,7 +14875,37 @@ A teammate is down. Stand next to them.
 DOWN
 Waiting for the host
 The fight goes on while this menu is open.
-Team menu`.split('\n');
+Team menu
+PvP mode
+Players fight each other instead of the waves.
+Every player fights for themselves. The first to 5 knockouts wins, or the most knockouts after 3 minutes.
+Everyone has the same health and the same blaster. Levels, weapons, companions and bought items give no advantage.
+A knocked-out player comes back after 3 seconds.
+If the host leaves, the match ends for everyone.
+PvP pays a small coin reward for 5 matches a day. No XP and no items.
+PvP and Infinite mode cannot be on together.
+Start PvP match
+PvP matches won
+KNOCKED OUT
+FIGHT
+YOU WIN
+MATCH OVER
+{0} left the match
+Match menu
+You won!
+Draw
+Match over
+You left the match
+{0} reached 5 knockouts.
+You reached 5 knockouts.
+Time is up.
+The other players left the match.
+The host left the match.
+PvP reward: {0} coins
+No reward this time. Only 5 PvP matches a day pay coins.
+A match you leave pays no reward.
+Left
+This also turns off PvP matches.`.split('\n');
 I18P.unshift([/^(.{1,14}) was not rescued in time\.$/,MPK[74],1]);
 const MPI18={
 ar:`العب مهمة واحدة كفريق مع 2 إلى 4 أصدقاء عبر الإنترنت. كل لاعب يستخدم هاتفه أو حاسوبه.
@@ -14786,7 +14994,37 @@ ar:`العب مهمة واحدة كفريق مع 2 إلى 4 أصدقاء عبر 
 سقط
 بانتظار المضيف
 القتال مستمر وهذه القائمة مفتوحة.
-قائمة الفريق`,
+قائمة الفريق
+وضع PvP
+اللاعبون يقاتلون بعضهم بدلاً من الموجات.
+كل لاعب يقاتل لنفسه. يفوز أول من يصل إلى 5 ضربات قاضية، أو صاحب أكثر الضربات القاضية بعد 3 دقائق.
+الجميع لديهم نفس الصحة ونفس السلاح. المستويات والأسلحة والمرافقون والأغراض المشتراة لا تعطي أي أفضلية.
+اللاعب الذي يُهزم يعود بعد 3 ثوانٍ.
+إذا غادر المضيف، تنتهي المباراة للجميع.
+يمنح PvP مكافأة صغيرة من العملات لـ 5 مباريات في اليوم. بلا خبرة وبلا أغراض.
+لا يمكن تشغيل PvP والوضع اللانهائي معاً.
+بدء مباراة PvP
+مباريات PvP التي فزت بها
+تمت هزيمتك
+قاتل
+لقد فزت
+انتهت المباراة
+{0} غادر المباراة
+قائمة المباراة
+لقد فزت!
+تعادل
+انتهت المباراة
+لقد غادرت المباراة
+{0} وصل إلى 5 ضربات قاضية.
+لقد وصلت إلى 5 ضربات قاضية.
+انتهى الوقت.
+اللاعبون الآخرون غادروا المباراة.
+المضيف غادر المباراة.
+مكافأة PvP: {0} عملة
+لا مكافأة هذه المرة. فقط 5 مباريات PvP في اليوم تمنح عملات.
+المباراة التي تغادرها لا تمنح مكافأة.
+غادر
+هذا يوقف مباريات PvP أيضاً.`,
 he:`שחקו משימה אחת כצוות עם 2 עד 4 חברים ברשת. כל שחקן משתמש בטלפון או במחשב שלו.
 שחקו יחד
 2 עד 4 שחקנים
@@ -14873,7 +15111,37 @@ he:`שחקו משימה אחת כצוות עם 2 עד 4 חברים ברשת. כ�
 נפל
 ממתין למארח
 הקרב נמשך בזמן שהתפריט הזה פתוח.
-תפריט צוות`,
+תפריט צוות
+מצב PvP
+השחקנים נלחמים זה בזה במקום בגלים.
+כל שחקן נלחם בשביל עצמו. הראשון שמגיע ל-5 נוקאאוטים מנצח, או מי שיש לו הכי הרבה נוקאאוטים אחרי 3 דקות.
+לכולם יש אותם חיים ואותו נשק. רמות, כלי נשק, בני לוויה ופריטים שנקנו לא נותנים יתרון.
+שחקן שהופל חוזר אחרי 3 שניות.
+אם המארח עוזב, הקרב נגמר לכולם.
+PvP נותן פרס קטן של מטבעות על 5 קרבות ביום. בלי XP ובלי פריטים.
+אי אפשר להפעיל את PvP ואת המצב האינסופי יחד.
+התחלת קרב PvP
+קרבות PvP שניצחתם
+הופלתם
+הילחמו
+ניצחתם
+הקרב נגמר
+{0} עזב את הקרב
+תפריט קרב
+ניצחתם!
+תיקו
+הקרב נגמר
+עזבתם את הקרב
+{0} הגיע ל-5 נוקאאוטים.
+הגעתם ל-5 נוקאאוטים.
+הזמן נגמר.
+השחקנים האחרים עזבו את הקרב.
+המארח עזב את הקרב.
+פרס PvP: {0} מטבעות
+אין פרס הפעם. רק 5 קרבות PvP ביום נותנים מטבעות.
+קרב שעוזבים לא נותן פרס.
+עזב
+זה מכבה גם את קרבות PvP.`,
 fa:`یک مأموریت را به‌صورت تیمی با ۲ تا ۴ دوست آنلاین بازی کنید. هر بازیکن از گوشی یا رایانهٔ خودش استفاده می‌کند.
 با هم بازی کنید
 ۲ تا ۴ بازیکن
@@ -14960,7 +15228,37 @@ fa:`یک مأموریت را به‌صورت تیمی با ۲ تا ۴ دوست �
 از پا افتاده
 در انتظار میزبان
 تا وقتی این منو باز است، نبرد ادامه دارد.
-منوی تیم`,
+منوی تیم
+حالت PvP
+بازیکنان به‌جای موج‌ها با یکدیگر می‌جنگند.
+هر بازیکن برای خودش می‌جنگد. اولین کسی که به ۵ ناک‌اوت برسد برنده است، یا کسی که بعد از ۳ دقیقه بیشترین ناک‌اوت را دارد.
+همه سلامتی یکسان و سلاح یکسان دارند. سطح، سلاح‌ها، همراهان و اقلام خریداری‌شده هیچ برتری‌ای نمی‌دهند.
+بازیکن ناک‌اوت‌شده بعد از ۳ ثانیه برمی‌گردد.
+اگر میزبان برود، مسابقه برای همه تمام می‌شود.
+PvP برای ۵ مسابقه در روز جایزهٔ کوچکی از سکه می‌دهد. بدون XP و بدون آیتم.
+PvP و حالت بی‌پایان نمی‌توانند با هم روشن باشند.
+شروع مسابقهٔ PvP
+مسابقه‌های PvP برنده‌شده
+ناک‌اوت شدید
+بجنگید
+برنده شدید
+مسابقه تمام شد
+{0} مسابقه را ترک کرد
+منوی مسابقه
+برنده شدید!
+مساوی
+مسابقه تمام شد
+مسابقه را ترک کردید
+{0} به ۵ ناک‌اوت رسید.
+به ۵ ناک‌اوت رسیدید.
+وقت تمام شد.
+بازیکنان دیگر مسابقه را ترک کردند.
+میزبان مسابقه را ترک کرد.
+جایزهٔ PvP: {0} سکه
+این بار جایزه‌ای نیست. فقط ۵ مسابقهٔ PvP در روز سکه می‌دهد.
+مسابقه‌ای که ترک کنید جایزه ندارد.
+ترک کرد
+این کار مسابقه‌های PvP را هم خاموش می‌کند.`,
 es:`Juega una misión en equipo con 2 a 4 amigos en línea. Cada jugador usa su propio teléfono o PC.
 Jugar juntos
 De 2 a 4 jugadores
@@ -15047,7 +15345,37 @@ Un compañero ha caído. Ponte a su lado.
 CAÍDO
 Esperando al anfitrión
 El combate sigue mientras este menú está abierto.
-Menú del equipo`,
+Menú del equipo
+Modo PvP
+Los jugadores luchan entre sí en lugar de contra las oleadas.
+Cada jugador lucha por su cuenta. Gana el primero en conseguir 5 derribos, o quien tenga más derribos tras 3 minutos.
+Todos tienen la misma salud y el mismo bláster. Los niveles, las armas, los compañeros y los objetos comprados no dan ventaja.
+Un jugador derribado vuelve después de 3 segundos.
+Si el anfitrión se va, el combate termina para todos.
+El PvP da una pequeña recompensa de monedas en 5 combates al día. Sin XP ni objetos.
+El PvP y el modo infinito no pueden estar activados a la vez.
+Empezar combate PvP
+Combates PvP ganados
+DERRIBADO
+A LUCHAR
+HAS GANADO
+FIN DEL COMBATE
+{0} ha dejado el combate
+Menú del combate
+¡Has ganado!
+Empate
+Fin del combate
+Has dejado el combate
+{0} ha conseguido 5 derribos.
+Has conseguido 5 derribos.
+Se acabó el tiempo.
+Los demás jugadores han dejado el combate.
+El anfitrión ha dejado el combate.
+Recompensa PvP: {0} monedas
+Esta vez no hay recompensa. Solo 5 combates PvP al día dan monedas.
+Un combate que abandonas no da recompensa.
+Se fue
+Esto también desactiva los combates PvP.`,
 fr:`Jouez une mission en équipe avec 2 à 4 amis en ligne. Chaque joueur utilise son propre téléphone ou PC.
 Jouer ensemble
 2 à 4 joueurs
@@ -15134,7 +15462,37 @@ Un coéquipier est à terre. Placez-vous à côté de lui.
 À TERRE
 En attente de l'hôte
 Le combat continue pendant que ce menu est ouvert.
-Menu d'équipe`,
+Menu d'équipe
+Mode PvP
+Les joueurs s'affrontent au lieu de combattre les vagues.
+Chacun se bat pour soi. Le premier à 5 K.-O. gagne, ou celui qui en a le plus après 3 minutes.
+Tout le monde a la même santé et le même blaster. Les niveaux, les armes, les compagnons et les objets achetés ne donnent aucun avantage.
+Un joueur mis K.-O. revient après 3 secondes.
+Si l'hôte part, le match se termine pour tout le monde.
+Le PvP donne une petite récompense en pièces pour 5 matchs par jour. Pas d'XP ni d'objets.
+Le PvP et le mode infini ne peuvent pas être activés ensemble.
+Lancer le match PvP
+Matchs PvP gagnés
+VOUS ÊTES K.-O.
+COMBATTEZ
+VICTOIRE
+MATCH TERMINÉ
+{0} a quitté le match
+Menu du match
+Vous avez gagné !
+Égalité
+Match terminé
+Vous avez quitté le match
+{0} a atteint 5 K.-O.
+Vous avez atteint 5 K.-O.
+Le temps est écoulé.
+Les autres joueurs ont quitté le match.
+L'hôte a quitté le match.
+Récompense PvP : {0} pièces
+Pas de récompense cette fois. Seuls 5 matchs PvP par jour rapportent des pièces.
+Un match que vous quittez ne rapporte aucune récompense.
+Parti
+Cela désactive aussi les matchs PvP.`,
 de:`Spiele eine Mission im Team mit 2 bis 4 Freunden online. Jeder Spieler nutzt sein eigenes Handy oder seinen eigenen PC.
 Zusammen spielen
 2 bis 4 Spieler
@@ -15221,7 +15579,37 @@ Ein Mitspieler ist am Boden. Stell dich neben ihn.
 AM BODEN
 Warte auf den Gastgeber
 Der Kampf geht weiter, solange dieses Menü offen ist.
-Team-Menü`,
+Team-Menü
+PvP-Modus
+Die Spieler kämpfen gegeneinander statt gegen die Wellen.
+Jeder kämpft für sich. Wer zuerst 5 K.o. erzielt, gewinnt, oder wer nach 3 Minuten die meisten K.o. hat.
+Alle haben die gleiche Gesundheit und den gleichen Blaster. Level, Waffen, Begleiter und gekaufte Gegenstände bringen keinen Vorteil.
+Wer K.o. geht, kommt nach 3 Sekunden zurück.
+Wenn der Gastgeber geht, endet das Match für alle.
+PvP gibt für 5 Matches am Tag eine kleine Münzbelohnung. Keine EP und keine Gegenstände.
+PvP und Endlosmodus können nicht gleichzeitig an sein.
+PvP-Match starten
+Gewonnene PvP-Matches
+DU BIST K.O.
+KÄMPFT
+DU GEWINNST
+MATCH VORBEI
+{0} hat das Match verlassen
+Match-Menü
+Du hast gewonnen!
+Unentschieden
+Match vorbei
+Du hast das Match verlassen
+{0} hat 5 K.o. erreicht.
+Du hast 5 K.o. erreicht.
+Die Zeit ist um.
+Die anderen Spieler haben das Match verlassen.
+Der Gastgeber hat das Match verlassen.
+PvP-Belohnung: {0} Münzen
+Diesmal keine Belohnung. Nur 5 PvP-Matches am Tag bringen Münzen.
+Ein Match, das du verlässt, bringt keine Belohnung.
+Gegangen
+Das schaltet auch PvP-Matches aus.`,
 pt:`Jogue uma missão em equipe com 2 a 4 amigos online. Cada jogador usa o próprio celular ou PC.
 Jogar juntos
 2 a 4 jogadores
@@ -15308,7 +15696,37 @@ Um colega caiu. Fique ao lado dele.
 CAÍDO
 Aguardando o anfitrião
 A luta continua enquanto este menu está aberto.
-Menu da equipe`,
+Menu da equipe
+Modo PvP
+Os jogadores lutam entre si em vez de enfrentar as ondas.
+Cada jogador luta por si. Vence o primeiro a conseguir 5 nocautes, ou quem tiver mais nocautes após 3 minutos.
+Todos têm a mesma vida e o mesmo blaster. Níveis, armas, companheiros e itens comprados não dão vantagem.
+Um jogador nocauteado volta depois de 3 segundos.
+Se o anfitrião sair, a luta termina para todos.
+O PvP dá uma pequena recompensa em moedas por 5 lutas por dia. Sem XP e sem itens.
+O PvP e o modo infinito não podem ficar ligados juntos.
+Iniciar luta PvP
+Lutas PvP vencidas
+NOCAUTEADO
+LUTE
+VOCÊ VENCEU
+FIM DA LUTA
+{0} saiu da luta
+Menu da luta
+Você venceu!
+Empate
+Fim da luta
+Você saiu da luta
+{0} chegou a 5 nocautes.
+Você chegou a 5 nocautes.
+O tempo acabou.
+Os outros jogadores saíram da luta.
+O anfitrião saiu da luta.
+Recompensa PvP: {0} moedas
+Sem recompensa desta vez. Só 5 lutas PvP por dia dão moedas.
+Uma luta que você abandona não dá recompensa.
+Saiu
+Isso também desliga as lutas PvP.`,
 it:`Gioca una missione in squadra con 2-4 amici online. Ogni giocatore usa il proprio telefono o PC.
 Gioca insieme
 Da 2 a 4 giocatori
@@ -15395,7 +15813,37 @@ Un compagno è a terra. Mettiti accanto a lui.
 A TERRA
 In attesa dell'host
 Il combattimento continua mentre questo menu è aperto.
-Menu squadra`,
+Menu squadra
+Modalità PvP
+I giocatori combattono tra loro invece che contro le ondate.
+Ognuno combatte per sé. Vince chi arriva per primo a 5 KO, oppure chi ne ha di più dopo 3 minuti.
+Tutti hanno la stessa salute e lo stesso blaster. Livelli, armi, compagni e oggetti acquistati non danno alcun vantaggio.
+Un giocatore messo KO torna dopo 3 secondi.
+Se l'host se ne va, l'incontro finisce per tutti.
+Il PvP dà una piccola ricompensa in monete per 5 incontri al giorno. Niente XP e niente oggetti.
+PvP e modalità infinita non possono essere attivi insieme.
+Avvia incontro PvP
+Incontri PvP vinti
+SEI KO
+COMBATTI
+HAI VINTO
+INCONTRO FINITO
+{0} ha lasciato l'incontro
+Menu incontro
+Hai vinto!
+Pareggio
+Incontro finito
+Hai lasciato l'incontro
+{0} è arrivato a 5 KO.
+Sei arrivato a 5 KO.
+Tempo scaduto.
+Gli altri giocatori hanno lasciato l'incontro.
+L'host ha lasciato l'incontro.
+Ricompensa PvP: {0} monete
+Nessuna ricompensa questa volta. Solo 5 incontri PvP al giorno danno monete.
+Un incontro che abbandoni non dà ricompensa.
+Uscito
+Questo disattiva anche gli incontri PvP.`,
 nl:`Speel één missie als team met 2 tot 4 vrienden online. Elke speler gebruikt zijn eigen telefoon of pc.
 Samen spelen
 2 tot 4 spelers
@@ -15482,7 +15930,37 @@ Een teamgenoot ligt neer. Ga naast hem staan.
 NEER
 Wachten op de host
 Het gevecht gaat door terwijl dit menu open is.
-Teammenu`,
+Teammenu
+PvP-modus
+Spelers vechten tegen elkaar in plaats van tegen de golven.
+Iedereen vecht voor zichzelf. Wie als eerste 5 knock-outs heeft, wint, of wie na 3 minuten de meeste heeft.
+Iedereen heeft dezelfde gezondheid en dezelfde blaster. Levels, wapens, metgezellen en gekochte items geven geen voordeel.
+Een speler die knock-out gaat, komt na 3 seconden terug.
+Als de host weggaat, eindigt de wedstrijd voor iedereen.
+PvP geeft een kleine muntenbeloning voor 5 wedstrijden per dag. Geen XP en geen items.
+PvP en Oneindige modus kunnen niet samen aan staan.
+PvP-wedstrijd starten
+Gewonnen PvP-wedstrijden
+KNOCK-OUT
+VECHT
+JIJ WINT
+WEDSTRIJD VOORBIJ
+{0} heeft de wedstrijd verlaten
+Wedstrijdmenu
+Je hebt gewonnen!
+Gelijkspel
+Wedstrijd voorbij
+Je hebt de wedstrijd verlaten
+{0} heeft 5 knock-outs bereikt.
+Je hebt 5 knock-outs bereikt.
+De tijd is om.
+De andere spelers hebben de wedstrijd verlaten.
+De host heeft de wedstrijd verlaten.
+PvP-beloning: {0} munten
+Deze keer geen beloning. Alleen 5 PvP-wedstrijden per dag leveren munten op.
+Een wedstrijd die je verlaat, levert geen beloning op.
+Weg
+Dit zet ook PvP-wedstrijden uit.`,
 pl:`Zagraj jedną misję jako drużyna z 2 do 4 znajomych online. Każdy gracz korzysta z własnego telefonu lub komputera.
 Grajcie razem
 Od 2 do 4 graczy
@@ -15569,7 +16047,37 @@ Ktoś z drużyny leży. Stań obok niego.
 LEŻY
 Czekanie na gospodarza
 Walka trwa, gdy to menu jest otwarte.
-Menu drużyny`,
+Menu drużyny
+Tryb PvP
+Gracze walczą ze sobą zamiast z falami.
+Każdy gracz walczy sam za siebie. Wygrywa ten, kto pierwszy zdobędzie 5 nokautów, albo kto ma ich najwięcej po 3 minutach.
+Wszyscy mają takie samo zdrowie i taki sam blaster. Poziomy, bronie, towarzysze i kupione przedmioty nie dają przewagi.
+Znokautowany gracz wraca po 3 sekundach.
+Jeśli gospodarz wyjdzie, mecz kończy się dla wszystkich.
+PvP daje małą nagrodę w monetach za 5 meczów dziennie. Bez XP i bez przedmiotów.
+PvP i tryb nieskończony nie mogą być włączone razem.
+Rozpocznij mecz PvP
+Wygrane mecze PvP
+NOKAUT
+WALCZ
+WYGRYWASZ
+KONIEC MECZU
+{0} opuszcza mecz
+Menu meczu
+Wygrywasz!
+Remis
+Koniec meczu
+Opuszczasz mecz
+{0} ma 5 nokautów.
+Masz 5 nokautów.
+Czas minął.
+Pozostali gracze opuścili mecz.
+Gospodarz opuścił mecz.
+Nagroda PvP: {0} monet
+Tym razem bez nagrody. Tylko 5 meczów PvP dziennie daje monety.
+Mecz, który opuszczasz, nie daje nagrody.
+Wyszedł
+To wyłącza też mecze PvP.`,
 ru:`Пройдите одну миссию командой с 2–4 друзьями онлайн. Каждый играет на своём телефоне или ПК.
 Играть вместе
 От 2 до 4 игроков
@@ -15656,7 +16164,37 @@ ru:`Пройдите одну миссию командой с 2–4 друзь�
 ВЫБЫЛ
 Ждём хозяина
 Бой продолжается, пока это меню открыто.
-Меню команды`,
+Меню команды
+Режим PvP
+Игроки сражаются друг с другом, а не с волнами.
+Каждый игрок сам за себя. Побеждает тот, кто первым сделает 5 нокаутов, или у кого их больше через 3 минуты.
+У всех одинаковое здоровье и одинаковый бластер. Уровни, оружие, спутники и купленные предметы не дают преимущества.
+Нокаутированный игрок возвращается через 3 секунды.
+Если хозяин уйдёт, матч закончится для всех.
+PvP даёт небольшую награду монетами за 5 матчей в день. Без опыта и без предметов.
+PvP и бесконечный режим нельзя включить вместе.
+Начать матч PvP
+Выигранные матчи PvP
+НОКАУТ
+В БОЙ
+ПОБЕДА
+МАТЧ ОКОНЧЕН
+{0} покидает матч
+Меню матча
+Вы победили!
+Ничья
+Матч окончен
+Вы покинули матч
+{0}: 5 нокаутов.
+Вы сделали 5 нокаутов.
+Время вышло.
+Остальные игроки покинули матч.
+Хозяин покинул матч.
+Награда PvP: {0} монет
+В этот раз без награды. Монеты дают только 5 матчей PvP в день.
+Матч, который вы покинули, не даёт награды.
+Вышел
+Это также отключает матчи PvP.`,
 uk:`Пройдіть одну місію командою з 2–4 друзями онлайн. Кожен грає на власному телефоні або ПК.
 Грати разом
 Від 2 до 4 гравців
@@ -15743,7 +16281,37 @@ uk:`Пройдіть одну місію командою з 2–4 друзям�
 ВИБУВ
 Чекаємо на господаря
 Бій триває, поки це меню відкрите.
-Меню команди`,
+Меню команди
+Режим PvP
+Гравці б'ються один з одним, а не з хвилями.
+Кожен гравець сам за себе. Перемагає той, хто першим зробить 5 нокаутів, або в кого їх більше через 3 хвилини.
+У всіх однакове здоров'я й однаковий бластер. Рівні, зброя, супутники та куплені предмети не дають переваги.
+Нокаутований гравець повертається через 3 секунди.
+Якщо господар піде, матч закінчиться для всіх.
+PvP дає невелику нагороду монетами за 5 матчів на день. Без досвіду й без предметів.
+PvP і нескінченний режим не можна ввімкнути разом.
+Почати матч PvP
+Виграні матчі PvP
+НОКАУТ
+ДО БОЮ
+ПЕРЕМОГА
+МАТЧ ЗАКІНЧЕНО
+{0} залишає матч
+Меню матчу
+Ви перемогли!
+Нічия
+Матч закінчено
+Ви залишили матч
+{0}: 5 нокаутів.
+Ви зробили 5 нокаутів.
+Час вийшов.
+Інші гравці залишили матч.
+Господар залишив матч.
+Нагорода PvP: {0} монет
+Цього разу без нагороди. Монети дають лише 5 матчів PvP на день.
+Матч, який ви залишили, не дає нагороди.
+Вийшов
+Це також вимикає матчі PvP.`,
 tr:`Bir görevi 2 ila 4 arkadaşınla çevrimiçi takım olarak oyna. Her oyuncu kendi telefonunu veya bilgisayarını kullanır.
 Birlikte oyna
 2 ila 4 oyuncu
@@ -15830,7 +16398,37 @@ Bir takım arkadaşın yerde. Yanında dur.
 YERDE
 Oda sahibi bekleniyor
 Bu menü açıkken savaş devam eder.
-Takım menüsü`,
+Takım menüsü
+PvP modu
+Oyuncular dalgalar yerine birbirleriyle savaşır.
+Her oyuncu kendisi için savaşır. 5 nakavta ilk ulaşan kazanır, ya da 3 dakika sonra en çok nakavtı olan.
+Herkesin canı ve silahı aynıdır. Seviyeler, silahlar, yoldaşlar ve satın alınan eşyalar avantaj sağlamaz.
+Nakavt olan oyuncu 3 saniye sonra geri döner.
+Oda sahibi ayrılırsa maç herkes için biter.
+PvP, günde 5 maç için küçük bir altın ödülü verir. XP ve eşya yok.
+PvP ve Sonsuz mod birlikte açık olamaz.
+PvP maçını başlat
+Kazanılan PvP maçları
+NAKAVT OLDUN
+SAVAŞ
+KAZANDIN
+MAÇ BİTTİ
+{0} maçtan ayrıldı
+Maç menüsü
+Kazandın!
+Berabere
+Maç bitti
+Maçtan ayrıldın
+{0} 5 nakavta ulaştı.
+5 nakavta ulaştın.
+Süre doldu.
+Diğer oyuncular maçtan ayrıldı.
+Oda sahibi maçtan ayrıldı.
+PvP ödülü: {0} altın
+Bu sefer ödül yok. Günde yalnızca 5 PvP maçı altın verir.
+Ayrıldığın maç ödül vermez.
+Ayrıldı
+Bu, PvP maçlarını da kapatır.`,
 el:`Παίξτε μία αποστολή ως ομάδα με 2 έως 4 φίλους online. Κάθε παίκτης χρησιμοποιεί το δικό του κινητό ή υπολογιστή.
 Παίξτε μαζί
 2 έως 4 παίκτες
@@ -15917,7 +16515,37 @@ Online παιχνίδι με φίλους
 ΕΚΤΟΣ ΜΑΧΗΣ
 Αναμονή για τον οικοδεσπότη
 Η μάχη συνεχίζεται όσο αυτό το μενού είναι ανοιχτό.
-Μενού ομάδας`,
+Μενού ομάδας
+Λειτουργία PvP
+Οι παίκτες πολεμούν μεταξύ τους αντί για τα κύματα.
+Κάθε παίκτης παίζει για τον εαυτό του. Κερδίζει όποιος φτάσει πρώτος τα 5 νοκ άουτ, ή όποιος έχει τα περισσότερα μετά από 3 λεπτά.
+Όλοι έχουν την ίδια ζωή και το ίδιο όπλο. Τα επίπεδα, τα όπλα, οι σύντροφοι και τα αγορασμένα αντικείμενα δεν δίνουν πλεονέκτημα.
+Ένας παίκτης που βγαίνει νοκ άουτ επιστρέφει μετά από 3 δευτερόλεπτα.
+Αν φύγει ο οικοδεσπότης, ο αγώνας τελειώνει για όλους.
+Το PvP δίνει μια μικρή ανταμοιβή σε νομίσματα για 5 αγώνες την ημέρα. Χωρίς XP και χωρίς αντικείμενα.
+Το PvP και η Ατελείωτη λειτουργία δεν μπορούν να είναι ενεργά μαζί.
+Έναρξη αγώνα PvP
+Νίκες σε αγώνες PvP
+ΝΟΚ ΑΟΥΤ
+ΜΑΧΗ
+ΝΙΚΗΣΑΤΕ
+ΤΕΛΟΣ ΑΓΩΝΑ
+Ο παίκτης {0} έφυγε από τον αγώνα
+Μενού αγώνα
+Νικήσατε!
+Ισοπαλία
+Τέλος αγώνα
+Φύγατε από τον αγώνα
+Ο παίκτης {0} έφτασε τα 5 νοκ άουτ.
+Φτάσατε τα 5 νοκ άουτ.
+Ο χρόνος τελείωσε.
+Οι άλλοι παίκτες έφυγαν από τον αγώνα.
+Ο οικοδεσπότης έφυγε από τον αγώνα.
+Ανταμοιβή PvP: {0} νομίσματα
+Καμία ανταμοιβή αυτή τη φορά. Μόνο 5 αγώνες PvP την ημέρα δίνουν νομίσματα.
+Ένας αγώνας που εγκαταλείπετε δεν δίνει ανταμοιβή.
+Έφυγε
+Αυτό απενεργοποιεί και τους αγώνες PvP.`,
 cs:`Zahrajte si jednu misi jako tým se 2 až 4 kamarády online. Každý hráč používá svůj telefon nebo počítač.
 Hrát společně
 2 až 4 hráči
@@ -16004,7 +16632,37 @@ Spoluhráč je mimo boj. Postavte se vedle něj.
 MIMO BOJ
 Čeká se na hostitele
 Boj pokračuje, i když je tato nabídka otevřená.
-Nabídka týmu`,
+Nabídka týmu
+Režim PvP
+Hráči bojují proti sobě místo proti vlnám.
+Každý hráč bojuje sám za sebe. Vyhrává ten, kdo první získá 5 knockoutů, nebo kdo jich má po 3 minutách nejvíc.
+Všichni mají stejné zdraví a stejný blaster. Úrovně, zbraně, společníci ani koupené předměty nedávají žádnou výhodu.
+Knockoutovaný hráč se vrátí po 3 sekundách.
+Když hostitel odejde, zápas končí pro všechny.
+PvP dává malou odměnu v mincích za 5 zápasů denně. Žádné XP a žádné předměty.
+PvP a nekonečný režim nemohou být zapnuté zároveň.
+Spustit zápas PvP
+Vyhrané zápasy PvP
+KNOCKOUT
+DO BOJE
+VYHRÁLI JSTE
+KONEC ZÁPASU
+{0} opouští zápas
+Nabídka zápasu
+Vyhráli jste!
+Remíza
+Konec zápasu
+Opustili jste zápas
+{0} má 5 knockoutů.
+Máte 5 knockoutů.
+Čas vypršel.
+Ostatní hráči opustili zápas.
+Hostitel opustil zápas.
+Odměna PvP: {0} mincí
+Tentokrát bez odměny. Mince dává jen 5 zápasů PvP denně.
+Zápas, který opustíte, nedává odměnu.
+Odešel
+Tím se vypnou i zápasy PvP.`,
 ro:`Joacă o misiune în echipă cu 2 până la 4 prieteni online. Fiecare jucător își folosește propriul telefon sau PC.
 Jucați împreună
 2 până la 4 jucători
@@ -16091,7 +16749,37 @@ Un coechipier este la pământ. Stai lângă el.
 LA PĂMÂNT
 Se așteaptă gazda
 Lupta continuă cât timp acest meniu este deschis.
-Meniul echipei`,
+Meniul echipei
+Mod PvP
+Jucătorii se luptă între ei în loc să lupte cu valurile.
+Fiecare jucător luptă pentru el. Câștigă primul care ajunge la 5 knockouturi sau cel care are cele mai multe după 3 minute.
+Toți au aceeași viață și același blaster. Nivelurile, armele, companionii și obiectele cumpărate nu dau niciun avantaj.
+Un jucător făcut knockout revine după 3 secunde.
+Dacă gazda pleacă, meciul se termină pentru toți.
+PvP dă o mică recompensă în monede pentru 5 meciuri pe zi. Fără XP și fără obiecte.
+PvP și modul infinit nu pot fi pornite împreună.
+Pornește meciul PvP
+Meciuri PvP câștigate
+KNOCKOUT
+LUPTĂ
+AI CÂȘTIGAT
+MECI TERMINAT
+{0} a părăsit meciul
+Meniul meciului
+Ai câștigat!
+Egalitate
+Meci terminat
+Ai părăsit meciul
+{0} a ajuns la 5 knockouturi.
+Ai ajuns la 5 knockouturi.
+Timpul a expirat.
+Ceilalți jucători au părăsit meciul.
+Gazda a părăsit meciul.
+Recompensă PvP: {0} monede
+Nicio recompensă de data aceasta. Doar 5 meciuri PvP pe zi dau monede.
+Un meci pe care îl părăsești nu dă recompensă.
+A plecat
+Aceasta oprește și meciurile PvP.`,
 sv:`Spela ett uppdrag som ett lag med 2 till 4 vänner online. Varje spelare använder sin egen telefon eller dator.
 Spela tillsammans
 2 till 4 spelare
@@ -16178,7 +16866,37 @@ En lagkamrat är nere. Ställ dig bredvid.
 NERE
 Väntar på värden
 Striden fortsätter medan den här menyn är öppen.
-Lagmeny`,
+Lagmeny
+PvP-läge
+Spelarna slåss mot varandra i stället för mot vågorna.
+Alla spelar för sig själva. Först till 5 knockouter vinner, eller den som har flest efter 3 minuter.
+Alla har samma hälsa och samma blaster. Nivåer, vapen, följeslagare och köpta föremål ger ingen fördel.
+En spelare som blir knockad kommer tillbaka efter 3 sekunder.
+Om värden lämnar slutar matchen för alla.
+PvP ger en liten myntbelöning för 5 matcher om dagen. Ingen XP och inga föremål.
+PvP och Oändligt läge kan inte vara på samtidigt.
+Starta PvP-match
+Vunna PvP-matcher
+KNOCKAD
+SLÅSS
+DU VANN
+MATCHEN ÄR SLUT
+{0} lämnade matchen
+Matchmeny
+Du vann!
+Oavgjort
+Matchen är slut
+Du lämnade matchen
+{0} nådde 5 knockouter.
+Du nådde 5 knockouter.
+Tiden är slut.
+De andra spelarna lämnade matchen.
+Värden lämnade matchen.
+PvP-belöning: {0} mynt
+Ingen belöning den här gången. Bara 5 PvP-matcher om dagen ger mynt.
+En match du lämnar ger ingen belöning.
+Lämnade
+Detta stänger också av PvP-matcher.`,
 zh:`与 2 到 4 位好友在线组队完成一场任务。每位玩家使用自己的手机或电脑。
 一起玩
 2 到 4 名玩家
@@ -16265,7 +16983,37 @@ zh:`与 2 到 4 位好友在线组队完成一场任务。每位玩家使用自�
 倒下
 正在等待房主
 此菜单打开时战斗仍在继续。
-队伍菜单`,
+队伍菜单
+PvP 模式
+玩家互相对战，而不是对抗一波波敌人。
+每位玩家各自为战。先取得 5 次击倒的玩家获胜，或 3 分钟后击倒最多的玩家获胜。
+所有人的生命值和武器都相同。等级、武器、伙伴和购买的物品都不会带来优势。
+被击倒的玩家 3 秒后回到场上。
+如果房主离开，所有人的对战都会结束。
+PvP 每天有 5 场对战可获得少量金币奖励。没有经验，也没有物品。
+PvP 和无尽模式不能同时开启。
+开始 PvP 对战
+获胜的 PvP 对战
+你被击倒了
+开战
+你赢了
+对战结束
+{0} 离开了对战
+对战菜单
+你赢了！
+平局
+对战结束
+你离开了对战
+{0} 取得了 5 次击倒。
+你取得了 5 次击倒。
+时间到。
+其他玩家离开了对战。
+房主离开了对战。
+PvP 奖励：{0} 金币
+这次没有奖励。每天只有 5 场 PvP 对战可获得金币。
+中途离开的对战没有奖励。
+已离开
+这也会关闭 PvP 对战。`,
 'zh-TW':`與 2 到 4 位好友線上組隊完成一場任務。每位玩家使用自己的手機或電腦。
 一起玩
 2 到 4 名玩家
@@ -16352,7 +17100,37 @@ zh:`与 2 到 4 位好友在线组队完成一场任务。每位玩家使用自�
 倒下
 正在等待房主
 此選單開啟時戰鬥仍在繼續。
-隊伍選單`,
+隊伍選單
+PvP 模式
+玩家互相對戰，而不是對抗一波波敵人。
+每位玩家各自為戰。先取得 5 次擊倒的玩家獲勝，或 3 分鐘後擊倒最多的玩家獲勝。
+所有人的生命值和武器都相同。等級、武器、夥伴和購買的物品都不會帶來優勢。
+被擊倒的玩家 3 秒後回到場上。
+如果房主離開，所有人的對戰都會結束。
+PvP 每天有 5 場對戰可獲得少量金幣獎勵。沒有經驗，也沒有物品。
+PvP 和無盡模式不能同時開啟。
+開始 PvP 對戰
+獲勝的 PvP 對戰
+你被擊倒了
+開戰
+你贏了
+對戰結束
+{0} 離開了對戰
+對戰選單
+你贏了！
+平手
+對戰結束
+你離開了對戰
+{0} 取得了 5 次擊倒。
+你取得了 5 次擊倒。
+時間到。
+其他玩家離開了對戰。
+房主離開了對戰。
+PvP 獎勵：{0} 金幣
+這次沒有獎勵。每天只有 5 場 PvP 對戰可獲得金幣。
+中途離開的對戰沒有獎勵。
+已離開
+這也會關閉 PvP 對戰。`,
 ja:`2〜4人の友だちとオンラインでチームを組み、1つのミッションをプレイします。各プレイヤーは自分のスマホかPCを使います。
 いっしょにプレイ
 2〜4人
@@ -16439,7 +17217,37 @@ ja:`2〜4人の友だちとオンラインでチームを組み、1つのミッ�
 ダウン
 ホストを待っています
 このメニューを開いている間も戦闘は続きます。
-チームメニュー`,
+チームメニュー
+PvPモード
+プレイヤー同士が戦います。ウェーブはありません。
+全員が自分のために戦います。先に5回ノックアウトした人の勝ち、または3分後にノックアウトが一番多い人の勝ちです。
+全員の体力とブラスターは同じです。レベル、武器、仲間、購入したアイテムで有利にはなりません。
+ノックアウトされたプレイヤーは3秒後に戻ります。
+ホストが抜けると、全員の試合が終了します。
+PvPでは1日5試合まで少しのコインがもらえます。XPやアイテムはもらえません。
+PvPと無限モードは同時にオンにできません。
+PvP試合を開始
+PvP試合の勝利数
+ノックアウトされました
+ファイト
+あなたの勝ち
+試合終了
+{0} が試合を離れました
+試合メニュー
+あなたの勝ちです！
+引き分け
+試合終了
+試合を離れました
+{0} が5回ノックアウトしました。
+5回ノックアウトしました。
+時間切れです。
+他のプレイヤーが試合を離れました。
+ホストが試合を抜けました。
+PvP報酬：{0} コイン
+今回は報酬がありません。コインがもらえるPvP試合は1日5試合までです。
+途中で抜けた試合は報酬がありません。
+退出
+PvP試合もオフになります。`,
 ko:`친구 2~4명과 온라인으로 팀을 이뤄 하나의 임무를 플레이하세요. 각자 자기 휴대폰이나 PC를 사용합니다.
 함께 플레이
 2~4명
@@ -16526,7 +17334,37 @@ ko:`친구 2~4명과 온라인으로 팀을 이뤄 하나의 임무를 플레이
 쓰러짐
 방장을 기다리는 중
 이 메뉴가 열려 있는 동안에도 전투는 계속됩니다.
-팀 메뉴`,
+팀 메뉴
+PvP 모드
+플레이어들이 웨이브 대신 서로 싸웁니다.
+모든 플레이어가 각자 싸웁니다. 먼저 5번 쓰러뜨린 플레이어가 이기거나, 3분 뒤 가장 많이 쓰러뜨린 플레이어가 이깁니다.
+모두 체력과 블래스터가 같습니다. 레벨, 무기, 동료, 구매한 아이템은 유리하게 작용하지 않습니다.
+쓰러진 플레이어는 3초 뒤에 돌아옵니다.
+방장이 나가면 모두의 경기가 끝납니다.
+PvP는 하루 5경기까지 적은 코인 보상을 줍니다. XP와 아이템은 없습니다.
+PvP와 무한 모드는 함께 켤 수 없습니다.
+PvP 경기 시작
+승리한 PvP 경기
+녹아웃되었습니다
+싸워라
+승리
+경기 종료
+{0} 님이 경기를 떠났습니다
+경기 메뉴
+이겼습니다!
+무승부
+경기 종료
+경기를 떠났습니다
+{0} 님이 5번 쓰러뜨렸습니다.
+5번 쓰러뜨렸습니다.
+시간이 다 됐습니다.
+다른 플레이어들이 경기를 떠났습니다.
+방장이 경기를 떠났습니다.
+PvP 보상: {0} 코인
+이번에는 보상이 없습니다. 하루 5번의 PvP 경기만 코인을 줍니다.
+중간에 떠난 경기는 보상이 없습니다.
+나감
+PvP 경기도 함께 꺼집니다.`,
 hi:`2 से 4 दोस्तों के साथ ऑनलाइन एक टीम बनकर एक मिशन खेलें। हर खिलाड़ी अपना फ़ोन या PC इस्तेमाल करता है।
 साथ खेलें
 2 से 4 खिलाड़ी
@@ -16613,7 +17451,37 @@ hi:`2 से 4 दोस्तों के साथ ऑनलाइन एक 
 गिरा
 होस्ट का इंतज़ार है
 यह मेनू खुला रहने पर भी लड़ाई चलती रहती है।
-टीम मेनू`,
+टीम मेनू
+PvP मोड
+खिलाड़ी वेव की जगह एक-दूसरे से लड़ते हैं।
+हर खिलाड़ी अपने लिए लड़ता है। जो पहले 5 नॉकआउट करे वह जीतता है, या 3 मिनट बाद जिसके सबसे ज़्यादा नॉकआउट हों।
+सबकी सेहत और ब्लास्टर एक जैसे हैं। लेवल, हथियार, साथी और खरीदी गई चीज़ों से कोई फ़ायदा नहीं मिलता।
+नॉकआउट हुआ खिलाड़ी 3 सेकंड बाद वापस आता है।
+अगर होस्ट चला जाता है, तो सबके लिए मैच खत्म हो जाता है।
+PvP दिन में 5 मैचों के लिए सिक्कों का छोटा इनाम देता है। कोई XP नहीं और कोई आइटम नहीं।
+PvP और अनंत मोड एक साथ चालू नहीं हो सकते।
+PvP मैच शुरू करें
+जीते गए PvP मैच
+आप नॉकआउट हो गए
+लड़ो
+आप जीत गए
+मैच खत्म
+{0} ने मैच छोड़ दिया
+मैच मेनू
+आप जीत गए!
+बराबरी
+मैच खत्म
+आपने मैच छोड़ दिया
+{0} ने 5 नॉकआउट पूरे किए।
+आपने 5 नॉकआउट पूरे किए।
+समय खत्म।
+बाकी खिलाड़ियों ने मैच छोड़ दिया।
+होस्ट ने मैच छोड़ दिया।
+PvP इनाम: {0} सिक्के
+इस बार कोई इनाम नहीं। दिन में सिर्फ़ 5 PvP मैच सिक्के देते हैं।
+जिस मैच को आप छोड़ते हैं उसका कोई इनाम नहीं मिलता।
+चला गया
+इससे PvP मैच भी बंद हो जाते हैं।`,
 id:`Mainkan satu misi sebagai tim bersama 2 sampai 4 teman secara online. Tiap pemain memakai ponsel atau PC sendiri.
 Main bersama
 2 sampai 4 pemain
@@ -16700,7 +17568,37 @@ Seorang teman tim tumbang. Berdirilah di sebelahnya.
 TUMBANG
 Menunggu tuan rumah
 Pertarungan terus berjalan selama menu ini terbuka.
-Menu tim`,
+Menu tim
+Mode PvP
+Pemain saling bertarung, bukan melawan gelombang.
+Setiap pemain bertarung untuk dirinya sendiri. Yang pertama mencapai 5 KO menang, atau yang KO-nya terbanyak setelah 3 menit.
+Semua punya darah dan blaster yang sama. Level, senjata, pendamping, dan barang yang dibeli tidak memberi keuntungan.
+Pemain yang KO kembali setelah 3 detik.
+Jika tuan rumah keluar, pertandingan berakhir untuk semua.
+PvP memberi hadiah koin kecil untuk 5 pertandingan sehari. Tanpa XP dan tanpa barang.
+PvP dan Mode tanpa batas tidak bisa menyala bersamaan.
+Mulai pertandingan PvP
+Pertandingan PvP yang dimenangkan
+KAMU KO
+BERTARUNG
+KAMU MENANG
+PERTANDINGAN SELESAI
+{0} meninggalkan pertandingan
+Menu pertandingan
+Kamu menang!
+Seri
+Pertandingan selesai
+Kamu meninggalkan pertandingan
+{0} mencapai 5 KO.
+Kamu mencapai 5 KO.
+Waktu habis.
+Pemain lain meninggalkan pertandingan.
+Tuan rumah meninggalkan pertandingan.
+Hadiah PvP: {0} koin
+Kali ini tidak ada hadiah. Hanya 5 pertandingan PvP sehari yang memberi koin.
+Pertandingan yang kamu tinggalkan tidak memberi hadiah.
+Keluar
+Ini juga mematikan pertandingan PvP.`,
 ms:`Main satu misi sebagai pasukan bersama 2 hingga 4 rakan dalam talian. Setiap pemain menggunakan telefon atau PC sendiri.
 Main bersama
 2 hingga 4 pemain
@@ -16787,7 +17685,37 @@ Seorang rakan pasukan tumbang. Berdiri di sebelahnya.
 TUMBANG
 Menunggu hos
 Pertempuran diteruskan semasa menu ini terbuka.
-Menu pasukan`,
+Menu pasukan
+Mod PvP
+Pemain berlawan sesama sendiri, bukan melawan gelombang.
+Setiap pemain berlawan untuk diri sendiri. Yang pertama mencapai 5 KO menang, atau yang paling banyak KO selepas 3 minit.
+Semua orang ada nyawa dan blaster yang sama. Tahap, senjata, teman dan barang yang dibeli tidak memberi kelebihan.
+Pemain yang KO kembali selepas 3 saat.
+Jika hos keluar, perlawanan tamat untuk semua.
+PvP memberi ganjaran syiling kecil untuk 5 perlawanan sehari. Tiada XP dan tiada barang.
+PvP dan Mod tanpa had tidak boleh dihidupkan bersama.
+Mulakan perlawanan PvP
+Perlawanan PvP yang dimenangi
+ANDA KO
+LAWAN
+ANDA MENANG
+PERLAWANAN TAMAT
+{0} meninggalkan perlawanan
+Menu perlawanan
+Anda menang!
+Seri
+Perlawanan tamat
+Anda meninggalkan perlawanan
+{0} mencapai 5 KO.
+Anda mencapai 5 KO.
+Masa tamat.
+Pemain lain meninggalkan perlawanan.
+Hos meninggalkan perlawanan.
+Ganjaran PvP: {0} syiling
+Tiada ganjaran kali ini. Hanya 5 perlawanan PvP sehari memberi syiling.
+Perlawanan yang anda tinggalkan tidak memberi ganjaran.
+Keluar
+Ini juga mematikan perlawanan PvP.`,
 vi:`Chơi một nhiệm vụ theo đội với 2 đến 4 người bạn trực tuyến. Mỗi người chơi dùng điện thoại hoặc PC của riêng mình.
 Chơi cùng nhau
 2 đến 4 người chơi
@@ -16874,7 +17802,37 @@ Một đồng đội đã gục. Hãy đứng cạnh họ.
 ĐÃ GỤC
 Đang chờ chủ phòng
 Trận đấu vẫn tiếp diễn khi menu này đang mở.
-Menu đội`,
+Menu đội
+Chế độ PvP
+Người chơi đấu với nhau thay vì đánh các đợt quái.
+Mỗi người chơi tự chiến đấu cho mình. Ai hạ gục 5 lần trước sẽ thắng, hoặc ai hạ gục nhiều nhất sau 3 phút.
+Mọi người có cùng lượng máu và cùng một khẩu súng. Cấp độ, vũ khí, bạn đồng hành và vật phẩm đã mua không tạo lợi thế.
+Người chơi bị hạ gục sẽ quay lại sau 3 giây.
+Nếu chủ phòng rời đi, trận đấu kết thúc với mọi người.
+PvP thưởng một ít xu cho 5 trận mỗi ngày. Không có XP và không có vật phẩm.
+Không thể bật PvP và Chế độ vô tận cùng lúc.
+Bắt đầu trận PvP
+Trận PvP đã thắng
+BẠN BỊ HẠ GỤC
+CHIẾN ĐẤU
+BẠN THẮNG
+TRẬN ĐẤU KẾT THÚC
+{0} đã rời trận đấu
+Menu trận đấu
+Bạn đã thắng!
+Hòa
+Trận đấu kết thúc
+Bạn đã rời trận đấu
+{0} đã hạ gục 5 lần.
+Bạn đã hạ gục 5 lần.
+Hết giờ.
+Những người chơi khác đã rời trận đấu.
+Chủ phòng đã rời trận đấu.
+Thưởng PvP: {0} xu
+Lần này không có thưởng. Mỗi ngày chỉ 5 trận PvP được thưởng xu.
+Trận đấu bạn rời đi sẽ không có thưởng.
+Đã rời
+Mục này cũng tắt các trận PvP.`,
 th:`เล่นหนึ่งภารกิจเป็นทีมกับเพื่อน 2 ถึง 4 คนทางออนไลน์ ผู้เล่นแต่ละคนใช้โทรศัพท์หรือ PC ของตัวเอง
 เล่นด้วยกัน
 ผู้เล่น 2 ถึง 4 คน
@@ -16961,8 +17919,39 @@ th:`เล่นหนึ่งภารกิจเป็นทีมกับ�
 ล้ม
 กำลังรอเจ้าของห้อง
 การต่อสู้ยังดำเนินต่อขณะเมนูนี้เปิดอยู่
-เมนูทีม`};
+เมนูทีม
+โหมด PvP
+ผู้เล่นสู้กันเองแทนการสู้กับเวฟ
+ผู้เล่นทุกคนสู้เพื่อตัวเอง คนแรกที่น็อกเอาต์ได้ 5 ครั้งเป็นผู้ชนะ หรือคนที่น็อกเอาต์ได้มากที่สุดเมื่อครบ 3 นาที
+ทุกคนมีพลังชีวิตและปืนเหมือนกัน เลเวล อาวุธ เพื่อนคู่หู และไอเทมที่ซื้อมาไม่ทำให้ได้เปรียบ
+ผู้เล่นที่ถูกน็อกเอาต์จะกลับมาหลัง 3 วินาที
+ถ้าเจ้าของห้องออก แมตช์จะจบสำหรับทุกคน
+PvP ให้รางวัลเหรียญเล็กน้อยสำหรับ 5 แมตช์ต่อวัน ไม่มี XP และไม่มีไอเทม
+เปิด PvP และโหมดไม่สิ้นสุดพร้อมกันไม่ได้
+เริ่มแมตช์ PvP
+แมตช์ PvP ที่ชนะ
+คุณถูกน็อกเอาต์
+สู้
+คุณชนะ
+จบแมตช์
+{0} ออกจากแมตช์แล้ว
+เมนูแมตช์
+คุณชนะ!
+เสมอ
+จบแมตช์
+คุณออกจากแมตช์แล้ว
+{0} น็อกเอาต์ครบ 5 ครั้ง
+คุณน็อกเอาต์ครบ 5 ครั้ง
+หมดเวลา
+ผู้เล่นคนอื่นออกจากแมตช์แล้ว
+เจ้าของห้องออกจากแมตช์
+รางวัล PvP: {0} เหรียญ
+ครั้งนี้ไม่มีรางวัล มีเพียง 5 แมตช์ PvP ต่อวันที่ให้เหรียญ
+แมตช์ที่คุณออกกลางคันไม่มีรางวัล
+ออกแล้ว
+ตัวเลือกนี้ปิดแมตช์ PvP ด้วย`};
 I18P.unshift([/^Players (\d+) \/ (\d+)$/,MPK[39]],[/^TEAM OF (\d+)$/,MPK[62]],[/^(.{1,14}) left the team$/,MPK[58],1]);
+I18P.unshift([/^(.{1,14}) left the match$/,MPK[101],1],[/^(.{1,14}) reached 5 knockouts\.$/,MPK[107],1],[/^PvP reward: (.{1,12}) coins$/,MPK[112],1]);
 {const add=(c,m)=>{const t=MPI18[c];if(t){const L=t.split('\n');MPK.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
 
