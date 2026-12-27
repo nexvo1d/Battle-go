@@ -21558,12 +21558,17 @@ ar:`المستوى الأقصى هو 4,000.
  The play area of those sectors is twice as wide and twice as tall (WORLD 3,600 instead of 1,800).
  Older sectors, team missions and PvP stay at 1,800. WORLD is a let so this module can set it
  before a mission starts and put it back when the player returns to the hub. Enemies still spawn
- just off the screen, so a bigger map does not make them take longer to arrive. Hidden rooms and
- secret treasures are spread with the larger map. Decorations keep the same density. */
+ just off the screen, so a bigger map does not make them take longer to arrive. If a spawn beside a
+ wall would otherwise jump to the far edge, it is placed just off the screen on a side that still
+ has room. Hidden rooms and secret treasures are spread with the larger map. Decorations keep the
+ same density. */
 const WORLD0=1800,WORLD4=3600;
 const BIGMAP=new Set(['Aurora Gate','Iron Cathedral','Plasma Marsh','Frost Nebula','Null Expanse','Null Breach','Obsidian Court','Storm Archive','Void Orchard','Star Cemetery','Apex Horizon']);
 function bmSpread(o,pad){if(!o)return;const k=WORLD/WORLD0;o.x=clamp(WORLD/2+(o.x-WORLD/2)*k,pad,WORLD-pad);o.y=clamp(WORLD/2+(o.y-WORLD/2)*k,pad,WORLD-pad)}
+function bmSpawn(){const p=G.p,d=Math.hypot(W,H)/ZOOM*.55+40;for(let i=0;i<16;i++){const a=rand(0,TAU),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;if(x>=30&&x<=WORLD-30&&y>=30&&y<=WORLD-30&&d2({x,y},p)>=300*300)return{x,y}}
+ return{x:clamp(p.x+(p.x>WORLD/2?-d:d),30,WORLD-30),y:clamp(p.y+(p.y>WORLD/2?-d:d),30,WORLD-30)}}
 {const _s=startMission;startMission=function(si){const sec=SECTORS[si];WORLD=(sec&&BIGMAP.has(sec.name))?WORLD4:WORLD0;return _s(si)}}
+{const _e=spawnEnemy;spawnEnemy=function(type,x,y){if(x==null&&G&&WORLD>WORLD0){const q=bmSpawn();x=q.x;y=q.y}return _e(type,x,y)}}
 {const _b=buildWorld;buildWorld=function(){_b();if(!G||WORLD<=WORLD0)return;
  if(G.hidden)bmSpread(G.hidden,120);
  if(G.treas)for(const t of G.treas)bmSpread(t,100);
