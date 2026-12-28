@@ -940,7 +940,7 @@ function menuLoop(ts){requestAnimationFrame(menuLoop);if(cur==='s-game'||documen
 function menuDraw(t){if(cur==='s-title')drawTitle(t);else if(cur==='s-hub'){drawPreview(t);if(tab==='skins'&&t-skT>.1){skT=t;drawSkins(t)}if(tab==='shop')drawBundles(t);if(tab==='companions')drawCpCards(t);if(tab==='workshop')drawWsCards(t);if(tab==='bosses')drawWbCards(t);if(tab==='events')evCountdowns(t);if(tab==='premium')premDraw(t)}}
 
 /* ================= GAME ENGINE ================= */
-const cv=$('#game'),cx=cv.getContext('2d'),WORLD=1800;
+const cv=$('#game'),cx=cv.getContext('2d');let WORLD=1800;
 let W=innerWidth,H=innerHeight,ZOOM=1,G=null;
 const keys={},joy={id:null,sx:0,sy:0,dx:0,dy:0},aim={on:0,x:0,y:0};
 const HD={hp:$('#gHp'),sh:$('#gSh'),hpT:$('#gHpT'),xp:$('#gXp'),lv:$('#gLv'),sec:$('#gSec'),wave:$('#gWave'),boss:$('#gBoss'),bossN:$('#gBossN'),bossF:$('#gBossF'),coin:$('#gCoin'),kills:$('#gKills'),pow:$('#cPow'),powN:$('#cPowN'),dash:$('#cDash'),rep:$('#cRep'),repN:$('#cRepN'),banner:$('#banner'),pause:$('#pause'),dual:$('#cDual'),hc:$('#gHands'),joy:$('#joy'),knob:$('#knob')};
@@ -21553,6 +21553,29 @@ ar:`المستوى الأقصى هو 4,000.
 حافة متشققة من Null Expanse. التحدي: تنفجر الشقوق من الأرض، فاخرج من الدوائر المتوهجة. البوابات تنقلك إلى مكان آخر على الخريطة.`};
 {const add=(c,m)=>{const t=LV4I18[c];if(t){const L=t.split('\n');LV4K.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+
+/* ================= BIGGER MAPS: the 11 sectors from level 2,200 to 4,000 =================
+ The play area of those sectors is twice as wide and twice as tall (WORLD 3,600 instead of 1,800).
+ Older sectors, team missions and PvP stay at 1,800. WORLD is a let so this module can set it
+ before a mission starts and put it back when the player returns to the hub. Enemies still spawn
+ just off the screen, so a bigger map does not make them take longer to arrive. If a spawn beside a
+ wall would otherwise jump to the far edge, it is placed just off the screen on a side that still
+ has room. After a wave finishes spawning, any enemy left far away hurries toward the player so the
+ wave can finish. Hidden rooms and secret treasures are spread with the larger map. Decorations keep
+ the same density. */
+const WORLD0=1800,WORLD4=3600;
+const BIGMAP=new Set(['Aurora Gate','Iron Cathedral','Plasma Marsh','Frost Nebula','Null Expanse','Null Breach','Obsidian Court','Storm Archive','Void Orchard','Star Cemetery','Apex Horizon']);
+function bmSpread(o,pad){if(!o)return;const k=WORLD/WORLD0;o.x=clamp(WORLD/2+(o.x-WORLD/2)*k,pad,WORLD-pad);o.y=clamp(WORLD/2+(o.y-WORLD/2)*k,pad,WORLD-pad)}
+function bmSpawn(){const p=G.p,d=Math.hypot(W,H)/ZOOM*.55+40;for(let i=0;i<16;i++){const a=rand(0,TAU),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;if(x>=30&&x<=WORLD-30&&y>=30&&y<=WORLD-30&&d2({x,y},p)>=300*300)return{x,y}}
+ return{x:clamp(p.x+(p.x>WORLD/2?-d:d),30,WORLD-30),y:clamp(p.y+(p.y>WORLD/2?-d:d),30,WORLD-30)}}
+{const _s=startMission;startMission=function(si){const sec=SECTORS[si];WORLD=(sec&&BIGMAP.has(sec.name))?WORLD4:WORLD0;return _s(si)}}
+{const _e=spawnEnemy;spawnEnemy=function(type,x,y){if(x==null&&G&&WORLD>WORLD0){const q=bmSpawn();x=q.x;y=q.y}return _e(type,x,y)}}
+{const _u=update;update=function(dt){const boosted=[];if(G&&WORLD>WORLD0&&!G.over){for(const e of G.en){if(e.dead)continue;if((G.spawnLeft<=0||e.boss)&&Math.hypot(e.x-G.p.x,e.y-G.p.y)>900){boosted.push(e,e.spd);e.spd=Math.max(e.spd,620)}}}const r=_u(dt);for(let i=0;i<boosted.length;i+=2)boosted[i].spd=boosted[i+1];return r}}
+{const _b=buildWorld;buildWorld=function(){_b();if(!G||WORLD<=WORLD0)return;
+ if(G.hidden)bmSpread(G.hidden,120);
+ if(G.treas)for(const t of G.treas)bmSpread(t,100);
+ if(G.decor&&G.decor.length){const n=G.decor.length,extra=Math.round(n*(WORLD/WORLD0*WORLD/WORLD0-1));for(let i=0;i<extra;i++)G.decor.push({x:rand(0,WORLD),y:rand(0,WORLD),r:rand(22,70),a:rand(0,TAU),s:Math.random()})}}}
+{const _h=showHub;showHub=function(t){WORLD=WORLD0;return _h(t)}}
 
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
