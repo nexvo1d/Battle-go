@@ -21577,6 +21577,106 @@ function bmSpawn(){const p=G.p,d=Math.hypot(W,H)/ZOOM*.55+40;for(let i=0;i<16;i+
  if(G.decor&&G.decor.length){const n=G.decor.length,extra=Math.round(n*(WORLD/WORLD0*WORLD/WORLD0-1));for(let i=0;i<extra;i++)G.decor.push({x:rand(0,WORLD),y:rand(0,WORLD),r:rand(22,70),a:rand(0,TAU),s:Math.random()})}}}
 {const _h=showHub;showHub=function(t){WORLD=WORLD0;return _h(t)}}
 
+/* ================= TUTORIAL FOCUS: hide what this step does not need =================
+ While the guided tutorial is on, unused hub tabs, panels, battle buttons and offers are hidden.
+ Nothing is deleted. Hide state lives only in the page, never in the save, so a reload cannot
+ leave anything stuck hidden. Finish, skip, title screen, or any other exit puts every tab and
+ button back. Language choice stays available. */
+{const st=document.createElement('style');st.textContent=`.tfhide{display:none!important}
+body.tutfocus #emoRow,body.tutfocus #s-game [data-act=emoBar],body.tutfocus #emoBar,body.tutfocus #cDual,body.tutfocus #cEvo,body.tutfocus #gHands,body.tutfocus #gCombo,body.tutfocus #gEv,body.tutfocus #afkHud{display:none!important}
+body.tutfocus.tf-nopause #s-game [data-act=pause]{display:none!important}
+body.tutfocus.tf-nopow #cPow{display:none!important}
+body.tutfocus.tf-nodash #cDash{display:none!important}
+body.tutfocus.tf-norep #cRep{display:none!important}
+body.tutfocus.tf-nokhelp #s-game .khelp{display:none!important}
+body.tutfocus #pause [data-act=toggleSfx],body.tutfocus #pause [data-act=toggleMusic]{display:none!important}`;document.head.appendChild(st)}
+const TFSAVE=new Set(['saveSys','saveExport','saveCopy','saveKeep','saveImport','savePaste','saveFresh']);
+const TFBATTLE=new Set(['move','shoot','special','dash','repair','home']);
+function tfNeedTab(id){
+ if(id==='devIntro'||id==='arm')return'lab';
+ if(id==='deployTab'||id==='deployGo'||id==='diffOpen'||id==='diffEasy')return'deploy';
+ if(TFSAVE.has(id))return'system';
+ if(id==='upgrades')return'shop';
+ if(id==='companions')return'companions';
+ if(id==='rewards')return'rewards';
+ return''}
+function tfKeepTabs(id){const k=new Set(['system']);if(cur==='s-hub'&&tab)k.add(tab);const n=tfNeedTab(id);if(n)k.add(n);if(id==='deployTab')k.add('lab');return k}
+function tfMark(el,hide){if(el)el.classList.toggle('tfhide',!!hide)}
+function tfClear(){if(!document.body.classList.contains('tutfocus'))return;
+ document.body.classList.remove('tutfocus','tf-nopause','tf-nopow','tf-nodash','tf-norep','tf-nokhelp');
+ document.body.removeAttribute('data-tf');
+ $$('.tfhide').forEach(el=>el.classList.remove('tfhide'));
+ if(cur==='s-hub')renderHub()}
+function tfHub(id){const keep=tfKeepTabs(id);
+ $$('#tabs button').forEach(b=>tfMark(b,!keep.has(b.dataset.arg)));
+ const openTab=id==='deployTab'||id==='saveSys'||id==='upgrades'||id==='companions'||id==='rewards'||(id==='diffOpen'&&tab!=='deploy');
+ if(!openTab&&cur==='s-hub'&&tab!=='system'){const n=tfNeedTab(id);if(n&&tab!==n){tab=n;renderHub();return}}
+ if((id==='arm'||id==='devIntro')&&tab==='lab'){
+  $$('#content .card').forEach(el=>tfMark(el,!el.querySelector('[data-act=install][data-arg=arm]')));
+  $$('#content .sect').forEach(el=>tfMark(el,1));
+  $$('#content .grid').forEach(g=>tfMark(g,![...g.querySelectorAll('.card')].some(c=>!c.classList.contains('tfhide'))));
+ }
+ if(cur==='s-hub'&&tab==='deploy'&&id!=='deployGo'&&id!=='deployTab'&&id!=='diffOpen'&&id!=='diffEasy'){
+  $$('#content .card.sector,#content .boosts,#content .dfbar,#content .sect,#content .sub').forEach(el=>tfMark(el,1));
+ }
+ if(id==='deployGo'&&tab==='deploy'){
+  $$('#content .card.sector').forEach(c=>{const b=c.querySelector('[data-act=deploy][data-arg="0"]');tfMark(c,!b)});
+  $$('#content .boosts,#content .dfbar,#content .sect').forEach(el=>tfMark(el,1));
+  $$('#content .sub').forEach(el=>{if(el.previousElementSibling&&el.previousElementSibling.classList.contains('boosts'))tfMark(el,1)});
+ }
+ if((id==='diffOpen'||id==='diffEasy')&&tab==='deploy'){
+  $$('#content .card.sector,#content .boosts,#content .sect,#content .sub').forEach(el=>tfMark(el,1));
+  $$('#content .dfbar').forEach(el=>tfMark(el,0));
+ }
+ if(TFSAVE.has(id)||tab==='system'){
+  $$('#content .sect,#content .boosts').forEach(el=>tfMark(el,1));
+  $$('#content .card').forEach(el=>tfMark(el,!el.querySelector('[data-act=langOpen],[data-act=export],[data-act=import]')));
+  $$('#content [data-act=reset],#content [data-act=savenow],#content [data-act=tutReplay],#content [data-act=saveLesson]').forEach(el=>tfMark(el,1));
+  const hideImp=id==='saveExport'||id==='saveCopy'||id==='saveKeep',hideExp=id==='saveImport'||id==='savePaste'||id==='saveFresh';
+  $$('#content [data-act=import]').forEach(el=>tfMark(el,hideImp));
+  $$('#content [data-act=export]').forEach(el=>tfMark(el,hideExp));
+ }
+ if(id==='upgrades'&&tab==='shop'){
+  $$('#content .card').forEach(el=>tfMark(el,!el.querySelector('[data-act=buyStat]')));
+  $$('#content .sect,.bundle,#content .card.bundle').forEach(el=>tfMark(el,1));
+  $$('#content .grid').forEach(g=>tfMark(g,![...g.querySelectorAll('.card')].some(c=>!c.classList.contains('tfhide'))));
+ }
+}
+function tfBattle(id){const b=TFBATTLE.has(id);
+ document.body.classList.toggle('tf-nopause',b&&id!=='home');
+ document.body.classList.toggle('tf-nopow',b&&id!=='special');
+ document.body.classList.toggle('tf-nodash',b&&id!=='dash');
+ document.body.classList.toggle('tf-norep',b&&id!=='repair');
+ document.body.classList.toggle('tf-nokhelp',b&&id!=='move')}
+function tfModal(id){
+ if(id==='diffEasy'||id==='diffOpen')$$('#modal .dfc').forEach(el=>tfMark(el,el.dataset.arg!=='easy'&&el.dataset.arg!==S.diff));
+ if(TFSAVE.has(id))$$('#modal [data-act=svPaste]').forEach(el=>tfMark(el,id!=='savePaste'));
+}
+function tfUncover(){const card=$('#tutCard'),el=typeof tutTarget==='function'?tutTarget():null;if(!card||!el||card.offsetParent===null)return;
+ const cr=card.getBoundingClientRect(),er=el.getBoundingClientRect();
+ if(cr.right<er.left||cr.left>er.right||cr.bottom<er.top||cr.top>er.bottom)return;
+ if(er.top+er.height/2>innerHeight*0.45){card.style.top=Math.max(78,Math.round((($('#hubNote.on')||{}).getBoundingClientRect?.().bottom||70)+8))+'px';card.style.bottom='auto'}
+ else{card.style.top='auto';card.style.bottom='max(12px,env(safe-area-inset-bottom))'}}
+function tfApply(){if(!TUT.on){tfClear();return}
+ const id=tutId();document.body.classList.add('tutfocus');document.body.dataset.tf=id;
+ if(cur==='s-hub'){tfHub(id);if(typeof renderNote==='function')renderNote()}
+ else $$('#tabs button').forEach(b=>b.classList.remove('tfhide'));
+ tfBattle(id);tfModal(id);tfUncover()}
+{const _d=tutDraw;tutDraw=function(){_d();tfApply()}}
+{const _r=renderHub;renderHub=function(){_r();if(TUT.on)tfApply()}}
+{const _s=startMission;startMission=function(si){_s(si);if(TUT.on)tfApply()}}
+{const _h=hud;hud=function(){_h();if(TUT.on)tfBattle(tutId())}}
+{const _f=tutFinish;tutFinish=function(skipped){_f(skipped);tfClear()}}
+{const _t=tutStop;tutStop=function(){_t();tfClear()}}
+{const _n=hubNotes;hubNotes=function(){const L=_n();if(!TUT.on&&!tutNeed())return L;const id=TUT.on?tutId():'';return L.filter(x=>x.id==='loaded'||(x.id==='welcome'&&(!TUT.on||id==='devIntro'||id==='arm')))}}
+{const _to=toast;toast=function(m,c){if((TUT.on||tutNeed())&&/^LIVE EVENT/.test(String(m||'')))return;_to(m,c)}}
+{const _m=msHubEnter;msHubEnter=function(){if(TUT.on){grantMilestones(0);msPending=[];return}_m()}}
+{const _e=evHubEnter;evHubEnter=function(){if(TUT.on){evHubEnter.shown=1;return}_e()}}
+{const _v=startEvent;startEvent=function(){if(TUT.on)return;_v()}}
+{const _u=evUpdate;evUpdate=function(dt){if(TUT.on)return;_u(dt)}}
+{const _o=modal;modal=function(html,btns){if(TUT.on&&Array.isArray(btns))btns=btns.filter(b=>b.t!=='Deploy again');_o(html,btns);if(TUT.on)tfModal(tutId())}}
+{const _p=pause;pause=function(){if(TUT.on&&TFBATTLE.has(tutId())&&tutId()!=='home'&&!document.hidden)return;_p();if(TUT.on)tfApply()}}
+
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
 }
