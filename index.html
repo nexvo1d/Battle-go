@@ -1202,7 +1202,7 @@ addEventListener('keydown',e=>{const tag=e.target&&e.target.tagName;if(tag==='IN
 addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;aim.on=0});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G&&!G.over)pause();save()}});
-addEventListener('pagehide',save);
+addEventListener('pagehide',()=>save());
 
 /* ================= EXPANSION: DATA ================= */
 const fr=x=>x-Math.floor(x),sr=i=>fr(Math.sin(i*127.1+311.7)*43758.5453);
@@ -21823,6 +21823,21 @@ es:`Ir a un sector`,
 ar:`الانتقال إلى قطاع`};
 {const add=(c,m)=>{const t=S50I18[c];if(t){const L=t.split('\n');S50K.forEach((k,i)=>{const v=(L[i]||'').trim();if(v&&!m.has(k))m.set(k,v)})}return m};
  const _m=i18map;i18map=function(c){const had=!!I18D[c],m=_m(c);return had?m:add(c,m)};for(const c in I18D)add(c,I18D[c]);I18C.clear()}
+
+/* ================= SAVE SYNC: a stale tab must not overwrite newer progress =================
+ The game saves when a tab is hidden or closed. If the same save is open in two tabs, the older
+ tab still holds the progress from when it was opened. Closing or hiding that tab used to write
+ the old copy over the newer save, wiping coins, upgrades, purchases and other progress.
+ A tab now skips that write when the stored save changed and this tab has not changed its own
+ copy. When the stale tab is shown again and is not in a mission, it reloads the newer save. */
+let SAVE_DISK=null,SAVE_MEM=null;
+function saveSnap(){try{SAVE_DISK=localStorage.getItem(KEY);SAVE_MEM=JSON.stringify(S)}catch(e){}}
+function saveDiskNewer(){try{const cur=localStorage.getItem(KEY);return !!(SAVE_DISK&&cur&&cur!==SAVE_DISK&&JSON.stringify(S)===SAVE_MEM)}catch(e){return false}}
+{const _l=load;load=function(){_l();saveSnap()}}
+{const _s=save;save=function(){if(saveDiskNewer())return;_s();saveSnap()}}
+{const _a=applySave;applySave=function(o,msg){_a(o,msg);saveSnap()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||G||!saveDiskNewer())return;
+ try{load();if(S.power){if(cur==='s-hub'){renderHub();renderTop()}else initTitle()}else initTitle()}catch(e){}});
 
 /* ================= BOOT ================= */
 load();initTitle();resize();requestAnimationFrame(menuLoop);setTimeout(cloudInit,50);setTimeout(wepDedupe,1200);
